@@ -4330,22 +4330,85 @@ class _CreateCastingProjectScreenState extends State<CreateCastingProjectScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Post Casting Project')),
-    body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20),
-      children: [
-        _input(_title, 'Project title *', validator: (v) =>
-          v == null || v.trim().length < 3 ? 'Title likhein' : null),
-        _input(_category, 'Talent category *', validator: (v) =>
-          v == null || v.trim().length < 2 ? 'Category likhein' : null),
-        _input(_description, 'Project description *', lines: 5, validator: (v) =>
-          v == null || v.trim().length < 20 ? 'Kam se kam 20 characters likhein' : null),
-        _input(_city, 'City *', validator: (v) =>
-          v == null || v.trim().length < 2 ? 'City likhein' : null),
-        _input(_compensation, 'Compensation (optional)'),
-        _input(_audition, 'Audition details (optional)', lines: 3),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'PUBLISHING...' : 'PUBLISH PROJECT')),
-      ])),
+    body: JarvisGlassBackdrop(
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+          children: [
+            JarvisGlassCard(
+              padding: const EdgeInsets.all(18),
+              borderRadius: 23,
+              child: Row(
+                children: [
+                  Container(
+                    width: 49,
+                    height: 49,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      color: const Color(0xFFB28AFF).withOpacity(.18),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: const Icon(Icons.movie_creation_outlined,
+                      color: Color(0xFFE0D2FF), size: 25),
+                  ),
+                  const SizedBox(width: 13),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Create a casting opportunity',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 4),
+                        Text('Share the role details so artists can discover and apply.',
+                          style: TextStyle(color: Colors.white70, height: 1.35)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            JarvisGlassCard(
+              padding: const EdgeInsets.all(17),
+              borderRadius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('PROJECT DETAILS',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      letterSpacing: 1.3, fontWeight: FontWeight.w800,
+                      color: Colors.white70)),
+                  const SizedBox(height: 14),
+                  _input(_title, 'Project title *', validator: (v) =>
+                    v == null || v.trim().length < 3 ? 'Title likhein' : null),
+                  _input(_category, 'Talent category *', validator: (v) =>
+                    v == null || v.trim().length < 2 ? 'Category likhein' : null),
+                  _input(_description, 'Project description *', lines: 5, validator: (v) =>
+                    v == null || v.trim().length < 20 ? 'Kam se kam 20 characters likhein' : null),
+                  _input(_city, 'City *', validator: (v) =>
+                    v == null || v.trim().length < 2 ? 'City likhein' : null),
+                  _input(_compensation, 'Compensation (optional)'),
+                  _input(_audition, 'Audition details (optional)', lines: 3),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                        ? const SizedBox(width: 17, height: 17,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.publish_rounded),
+                      label: Text(_saving ? 'PUBLISHING...' : 'PUBLISH PROJECT'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
