@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .dependencies import get_current_user
 from .models import CastingApplication, CastingCompletion, CastingProject, CastingReview, CastingReviewReport, Notification, User
+from .push_delivery import dispatch_notification
 
 router = APIRouter(prefix="/api/v1", tags=["casting completion and ratings"])
 
@@ -86,6 +87,7 @@ def _get_participation(application_id: int, user: User, db: Session):
 )
 def confirm_casting_completion(
     application_id: int,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -101,6 +103,7 @@ def confirm_casting_completion(
 
     now = datetime.now(timezone.utc)
     newly_confirmed = False
+    created_notifications: list[Notification] = []
     if user.id == project.hirer_user_id:
         if completion.hirer_confirmed_at is None:
             completion.hirer_confirmed_at = now
@@ -115,14 +118,16 @@ def confirm_casting_completion(
         actor_label = "Artist"
 
     if newly_confirmed:
-        db.add(Notification(
+        notification = Notification(
             user_id=recipient_user_id,
             title="Casting completion confirmation",
             body=f"{actor_label} ne casting engagement complete hone ki confirmation di hai. Apni confirmation review karein.",
             kind="casting_completion_confirmation",
             related_type="casting_application",
             related_id=application.id,
-        ))
+        )
+        db.add(notification)
+        created_notifications.append(notification)
 
     if completion.hirer_confirmed_at is not None and completion.artist_confirmed_at is not None:
         if completion.completed_at is None:
@@ -131,17 +136,22 @@ def confirm_casting_completion(
                 (project.hirer_user_id, "Casting engagement completed"),
                 (application.artist_user_id, "Casting engagement completed"),
             ):
-                db.add(Notification(
+                notification = Notification(
                     user_id=participant_id,
                     title=title,
                     body="Dono participants ne completion confirm kar diya hai. Ab aap ek doosre ko rating aur review de sakte hain.",
                     kind="casting_completed",
                     related_type="casting_application",
                     related_id=application.id,
-                ))
+                )
+                db.add(notification)
+                created_notifications.append(notification)
 
     db.commit()
     db.refresh(completion)
+    for notification in created_notifications:
+        db.refresh(notification)
+        background_tasks.add_task(dispatch_notification, notification.id)
     return CompletionResponse(
         application_id=application.id,
         hirer_confirmed=completion.hirer_confirmed_at is not None,
@@ -182,6 +192,7 @@ def get_casting_completion(
 def create_casting_review(
     application_id: int,
     payload: CastingReviewCreate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -205,16 +216,19 @@ def create_casting_review(
         comment=payload.comment.strip() if payload.comment and payload.comment.strip() else None,
     )
     db.add(review)
-    db.add(Notification(
+    notification = Notification(
         user_id=reviewee_user_id,
         title="New casting review received",
         body="Aapke completed casting engagement par naya rating aur review mila hai.",
         kind="casting_review_received",
         related_type="casting_application",
         related_id=application.id,
-    ))
+    )
+    db.add(notification)
     db.commit()
     db.refresh(review)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return review
 
 
