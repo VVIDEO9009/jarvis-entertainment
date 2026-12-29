@@ -113,7 +113,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _organization = TextEditingController();
   final _organizationType = TextEditingController();
   final _api = ApiService();
-  final _storage = AuthStorage();
   bool _loading = false;
   bool _hidePassword = true;
   bool get _isArtist => widget.role == 'artist';
