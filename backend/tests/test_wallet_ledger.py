@@ -3,7 +3,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base
+from fastapi.testclient import TestClient
+
+from app.database import Base, get_db
+from app.dependencies import get_current_user
+from app.main import app
 from app.models import User, WalletAccount, WalletLedgerEntry
 from app.wallet_service import post_wallet_entry, wallet_balance_paise
 
@@ -78,3 +82,25 @@ def test_wallet_ledger_rejects_idempotency_key_reuse_for_different_amount(db):
             reference_type="test", reference_id="payment-2",
             idempotency_key="wallet-test-reused-key", description="Changed request",
         )
+
+
+
+def test_wallet_read_apis_start_with_zero_balance_and_no_payment_activation(db):
+    session, user = db
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            wallet = client.get("/api/v1/wallet")
+            transactions = client.get("/api/v1/wallet/transactions")
+        assert wallet.status_code == 200
+        assert wallet.json()["balance_paise"] == 0
+        assert wallet.json()["payments_enabled"] is False
+        assert transactions.status_code == 200
+        assert transactions.json()["items"] == []
+    finally:
+        app.dependency_overrides.clear()
