@@ -101,3 +101,19 @@ def test_artist_match_does_not_reward_unmentioned_skills_or_languages():
     assert score == 0
     assert not any("Relevant listed skills" in reason for reason in reasons)
     assert not any("listed language" in reason for reason in reasons)
+
+
+
+def test_artist_match_supports_unicode_language_names():
+    score, reasons = score_artist_for_project(
+        artist_category="Actor",
+        artist_city="Ayodhya",
+        portfolio_count=0,
+        project_category="Actor",
+        project_city="Ayodhya",
+        project_text="हिंदी भाषा में अभिनय करने वाला कलाकार चाहिए।",
+        artist_skills="अभिनय",
+        artist_languages="हिंदी, अंग्रेज़ी",
+    )
+    assert score >= 85
+    assert any("listed language" in reason for reason in reasons)
