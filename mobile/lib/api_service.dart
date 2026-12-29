@@ -30,13 +30,52 @@ class ApiService {
     required String email, required String password,
   }) => _post('/api/v1/auth/login', {'email': email, 'password': password});
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> getMyProfile(String token) =>
+      _send('GET', '/api/v1/profile/me', token: token);
+
+  Future<Map<String, dynamic>> updateArtistProfile({
+    required String token,
+    required String fullName,
+    String? phone,
+    String? category,
+    String? city,
+  }) => _send('PUT', '/api/v1/profile/artist', token: token, body: {
+    'full_name': fullName,
+    'phone': _emptyToNull(phone),
+    'category': _emptyToNull(category),
+    'city': _emptyToNull(city),
+  });
+
+  Future<Map<String, dynamic>> updateHirerProfile({
+    required String token,
+    required String fullName,
+    String? phone,
+    String? organizationName,
+    String? organizationType,
+  }) => _send('PUT', '/api/v1/profile/hirer', token: token, body: {
+    'full_name': fullName,
+    'phone': _emptyToNull(phone),
+    'organization_name': _emptyToNull(organizationName),
+    'organization_type': _emptyToNull(organizationType),
+  });
+
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
+      _send('POST', path, body: body);
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    String? token,
+    Map<String, dynamic>? body,
+  }) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl$path'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      ).timeout(const Duration(seconds: 20));
+      final headers = <String, String>{'Content-Type': 'application/json'};
+      if (token != null) headers['Authorization'] = 'Bearer $token';
+      final uri = Uri.parse('$baseUrl$path');
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      final streamed = await request.send().timeout(const Duration(seconds: 20));
+      final response = await http.Response.fromStream(streamed);
       final decoded = response.body.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(response.body) as Map<String, dynamic>;
