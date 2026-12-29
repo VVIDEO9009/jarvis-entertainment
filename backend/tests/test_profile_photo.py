@@ -12,6 +12,7 @@ from app.models import (
     ArtistProfileVisibility,
     HirerProfile,
     PortfolioItem,
+    PhotoVerification,
     UploadedMedia,
     User,
     UserProfilePhoto,
@@ -68,6 +69,12 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
             media_url="https://cdn.example.test/work.jpg",
             is_public=True,
         ),
+        PhotoVerification(
+            user_id=artist.id,
+            profile_photo_url="https://cdn.example.test/profile.jpg",
+            selfie_url="https://cdn.example.test/selfie.jpg",
+            status="approved",
+        ),
     ])
     db.commit()
 
@@ -89,6 +96,7 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
             assert mine.json()["user"]["profile_photo_url"] == (
                 f"/api/v1/portfolio/uploads/{media.id}"
             )
+            assert mine.json()["user"]["is_verified"] is True
 
             # A different account cannot attach another user's uploaded image.
             current["user"] = hirer
@@ -110,6 +118,24 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
             current["user"] = hirer
             hidden_photo = client.get(f"/api/v1/portfolio/uploads/{media.id}")
             assert hidden_photo.status_code == 404
+
+            # Changing the profile photo removes the old approval badge.
+            second_media = UploadedMedia(
+                owner_user_id=artist.id,
+                storage_name="replacement-photo.jpg",
+                mime_type="image/jpeg",
+            )
+            db.add(second_media)
+            db.commit()
+            db.refresh(second_media)
+            (tmp_path / second_media.storage_name).write_bytes(b"replacement")
+            current["user"] = artist
+            changed = client.put(
+                "/api/v1/profile/photo", json={"upload_id": second_media.id}
+            )
+            assert changed.status_code == 200
+            refreshed = client.get("/api/v1/profile/me")
+            assert refreshed.json()["user"]["is_verified"] is False
     finally:
         app.dependency_overrides.clear()
         db.close()
