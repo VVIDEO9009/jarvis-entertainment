@@ -115,6 +115,48 @@ class ApiService {
     },
   );
 
+  Future<List<Map<String, dynamic>>> getMyImageReviews(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/portfolio/image-reviews/mine'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Image review status load nahi hua.');
+  }
+
+  Future<Map<String, dynamic>> appealImageReview({
+    required String token, required int reviewId, required String reason,
+  }) => _send('POST', '/api/v1/portfolio/image-reviews/$reviewId/appeal',
+      token: token, body: {'reason': reason.trim()});
+
+  Future<List<Map<String, dynamic>>> getAdminImageReviews(
+    String token, {String status = 'pending'}
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/v1/admin/image-reviews')
+        .replace(queryParameters: {'status': status});
+    final response = await http.get(uri, headers: {'Authorization': 'Bearer $token'})
+        .timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Image reviews load nahi hue.');
+  }
+
+  Future<Map<String, dynamic>> reviewAdminImage({
+    required String token, required int reviewId, required String decision,
+    String? reviewNote,
+  }) => _send('PATCH', '/api/v1/admin/image-reviews/$reviewId',
+      token: token, body: {
+        'decision': decision,
+        'review_note': _emptyToNull(reviewNote),
+      });
+
   Future<List<Map<String, dynamic>>> getAdminUsers(
     String token, {String role = 'all', String? search}
   ) async {
