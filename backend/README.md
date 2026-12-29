@@ -53,8 +53,11 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 - `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters.
 - `PUT /api/v1/casting-projects/{project_id}` — owning hirer edits a project.
 - `PATCH /api/v1/casting-projects/{project_id}/close` — owning hirer closes a project.
+- `POST /api/v1/casting-projects/{project_id}/applications` — artist applies with a short introduction; one application per artist per project.
+- `GET /api/v1/casting-projects/my-applications` — artist lists their own applications.
+- `GET /api/v1/casting-projects/{project_id}/applications` — owning hirer views applicants and their application messages.
 
-Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Applications and messaging will be implemented as separate features.
+Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Application status management, direct messaging, and artist contact-sharing controls remain future features.
 
 Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link.
 
