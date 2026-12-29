@@ -2854,66 +2854,217 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('My Applications'),
-      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+      actions: [
+        IconButton(
+          tooltip: 'Refresh applications',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!, textAlign: TextAlign.center))
-        : _applications.isEmpty
-          ? const Center(child: Text('Aapne abhi kisi project mein apply nahi kiya.'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: _applications.length,
-              itemBuilder: (context, index) {
-                final item = _applications[index];
-                final status = item['status'] as String? ?? 'submitted';
-                return JarvisGlassCard(
-                  child: ListTile(
-                    leading: const Icon(Icons.assignment_outlined),
-                    title: Text(item['project_title'] as String? ?? 'Casting project'),
-                    subtitle: Text(
-                      (item['project_category'] ?? 'Talent').toString() + ' • ' +
-                      (item['project_city'] ?? '').toString() +
-                      '\nStatus: ' + status.toUpperCase() +
-                      '\n' + (item['message'] ?? '').toString() +
-                      _auditionSummary(item['audition']),
-                    ),
-                    isThreeLine: true,
-                    trailing: Wrap(
-                      spacing: 4,
+    body: JarvisGlassBackdrop(
+      child: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: JarvisGlassCard(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 38),
+                      const SizedBox(height: 12),
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('RETRY'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : _applications.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: JarvisGlassCard(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (status == 'selected')
-                          IconButton(
-                            tooltip: 'Confirm completion and review',
-                            icon: const Icon(Icons.task_alt),
-                            onPressed: () => _confirmCastingAndReview(
-                              context, _api, _storage, item['id'] as int,
-                            ),
-                          ),
-                        if (status == 'submitted' || status == 'shortlisted')
-                          IconButton(
-                            tooltip: 'Withdraw application',
-                            icon: const Icon(Icons.undo),
-                            onPressed: () => _withdraw(item),
-                          ),
-                        if (status != 'withdrawn')
-                          IconButton(
-                            tooltip: 'Open secure casting chat',
-                            icon: const Icon(Icons.lock_outline),
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => CastingChatScreen(
-                                applicationId: item['id'] as int,
-                                title: item['project_title'] as String? ?? 'Casting project',
-                              ),
-                            )),
-                          ),
+                        const Icon(Icons.assignment_outlined, size: 46),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Abhi koi application nahi hai',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Casting opportunities explore karke apna pehla application bhejein.',
+                          textAlign: TextAlign.center,
+                        ),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: [
+                  JarvisGlassCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.work_history_outlined, size: 30),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your casting journey',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 3),
+                              Text('${_applications.length} application${_applications.length == 1 ? '' : 's'} submitted'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._applications.map((item) {
+                    final status = (item['status'] as String? ?? 'submitted').toLowerCase();
+                    final statusLabel = status.replaceAll('_', ' ').toUpperCase();
+                    final projectTitle = item['project_title'] as String? ?? 'Casting project';
+                    final category = (item['project_category'] ?? 'Talent').toString();
+                    final city = (item['project_city'] ?? '').toString();
+                    final message = (item['message'] ?? '').toString();
+                    final canWithdraw = status == 'submitted' || status == 'shortlisted';
+                    final isSelected = status == 'selected';
+                    return JarvisGlassCard(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: const Icon(Icons.movie_creation_outlined),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      projectTitle,
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text([category, city].where((v) => v.trim().isNotEmpty).join(' • ')),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                    ? Colors.green.withValues(alpha: 0.14)
+                                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isSelected ? Colors.green.withValues(alpha: 0.35) : Theme.of(context).colorScheme.outline.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Text(statusLabel, style: Theme.of(context).textTheme.labelSmall),
+                              ),
+                              if (item['audition'] is Map)
+                                const Chip(
+                                  avatar: Icon(Icons.event_available, size: 16),
+                                  label: Text('AUDITION UPDATE'),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                            ],
+                          ),
+                          if (message.trim().isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(message),
+                          ],
+                          if (_auditionSummary(item['audition']).trim().isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(_auditionSummary(item['audition']).trim()),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (isSelected)
+                                FilledButton.tonalIcon(
+                                  onPressed: () => _confirmCastingAndReview(
+                                    context, _api, _storage, item['id'] as int,
+                                  ),
+                                  icon: const Icon(Icons.task_alt),
+                                  label: const Text('COMPLETE & REVIEW'),
+                                ),
+                              if (status != 'withdrawn')
+                                OutlinedButton.icon(
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => CastingChatScreen(
+                                        applicationId: item['id'] as int,
+                                        title: projectTitle,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.lock_outline),
+                                  label: const Text('SECURE CHAT'),
+                                ),
+                              if (canWithdraw)
+                                TextButton.icon(
+                                  onPressed: () => _withdraw(item),
+                                  icon: const Icon(Icons.undo),
+                                  label: const Text('WITHDRAW'),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+    ),
   );
 }
 
