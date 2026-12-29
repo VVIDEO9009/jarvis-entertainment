@@ -295,6 +295,19 @@ class ApiService {
     'DELETE', '/api/v1/profile/artists/$artistUserId/follow', token: token,
   );
 
+  Future<Map<String, dynamic>> updateProfilePhoto({
+    required String token,
+    required int uploadId,
+  }) => _send(
+    'PUT', '/api/v1/profile/photo',
+    token: token,
+    body: {'upload_id': uploadId},
+  );
+
+  Future<void> deleteProfilePhoto(String token) async {
+    await _send('DELETE', '/api/v1/profile/photo', token: token);
+  }
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
