@@ -768,7 +768,7 @@ class _PublicArtistPortfolioScreenState
                     subtitle: Text(
                       '$artist • $category' +
                       (city.isEmpty ? '' : ' • $city') +
-                      (description.isEmpty ? '' : '\\n$description'),
+                      (description.isEmpty ? '' : '\n$description'),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
