@@ -30,6 +30,42 @@ class ApiService {
     required String email, required String password,
   }) => _post('/api/v1/auth/login', {'email': email, 'password': password});
 
+
+  Future<bool> isAdmin(String token) async {
+    try {
+      final result = await _send('GET', '/api/v1/admin/me', token: token);
+      return result['is_admin'] == true;
+    } on ApiException {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> getAdminOverview(String token) =>
+      _send('GET', '/api/v1/admin/overview', token: token);
+
+  Future<List<Map<String, dynamic>>> getAdminMessageReports(
+    String token, {String status = 'pending'}
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/v1/admin/message-reports')
+        .replace(queryParameters: {'status': status});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Reports load nahi ho paayi.');
+  }
+
+  Future<Map<String, dynamic>> reviewAdminMessageReport({
+    required String token, required int reportId, required String decision,
+  }) => _send(
+    'PATCH', '/api/v1/admin/message-reports/$reportId',
+    token: token, body: {'decision': decision},
+  );
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
