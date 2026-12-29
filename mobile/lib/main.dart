@@ -2715,6 +2715,26 @@ class _PublicArtistPortfolioScreenState
 
 }
 
+class PublicArtistProfileScreen extends StatefulWidget {
+  const PublicArtistProfileScreen({super.key, required this.artistUserId});
+  final int artistUserId;
+
+  @override
+  State<PublicArtistProfileScreen> createState() =>
+      _PublicArtistProfileScreenState();
+}
+
+Widget _profileTag(String label) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(.09),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: Colors.white24),
+  ),
+  child: Text(label,
+    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+);
+
 class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
@@ -3592,6 +3612,20 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
       ),
     ),
   );
+}
+
+class CastingChatScreen extends StatefulWidget {
+  const CastingChatScreen({
+    super.key,
+    required this.applicationId,
+    required this.title,
+  });
+
+  final int applicationId;
+  final String title;
+
+  @override
+  State<CastingChatScreen> createState() => _CastingChatScreenState();
 }
 
 class _CastingChatScreenState extends State<CastingChatScreen> {
