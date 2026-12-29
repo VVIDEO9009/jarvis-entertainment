@@ -2320,7 +2320,6 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
   bool _loading = true;
   bool _sending = false;
   String? _error;
-  int _lastId = 0;
 
   @override
   void initState() {
