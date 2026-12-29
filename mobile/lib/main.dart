@@ -2427,6 +2427,15 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
           token: token,
           filePath: _selectedImage!.path,
         );
+        if (uploaded['status'] == 'pending_review') {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text(
+              'Photo private review mein bhej di gayi hai. Approval ke baad status dekh sakte hain.')),
+          );
+          Navigator.pop(context, true);
+          return;
+        }
         mediaUrl = uploaded['media_url'] as String;
       }
       await _api.addPortfolioItem(
