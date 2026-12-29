@@ -112,25 +112,40 @@ def browse_open_casting_projects(
         CastingProject.status == "open", User.is_active.is_(True)
     )
     if q and q.strip():
-        # Search the full casting brief, not only its title. Escape SQL LIKE
-        # wildcards so user input is treated as literal search text.
-        term = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{term}%"
-        query = query.filter(or_(
-            CastingProject.title.ilike(pattern, escape="\\"),
-            CastingProject.category.ilike(pattern, escape="\\"),
-            CastingProject.city.ilike(pattern, escape="\\"),
-            CastingProject.description.ilike(pattern, escape="\\"),
-            CastingProject.audition_details.ilike(pattern, escape="\\"),
-        ))
-        relevance = (
-            case((CastingProject.title.ilike(pattern, escape="\\"), 100), else_=0)
-            + case((CastingProject.category.ilike(pattern, escape="\\"), 60), else_=0)
-            + case((CastingProject.city.ilike(pattern, escape="\\"), 40), else_=0)
-            + case((CastingProject.description.ilike(pattern, escape="\\"), 20), else_=0)
-            + case((CastingProject.audition_details.ilike(pattern, escape="\\"), 10), else_=0)
+        # Deterministic multi-term search: every meaningful term must occur in
+        # at least one brief field, so "actor lucknow" can match category + city.
+        # SQL LIKE wildcards are escaped and user text is never treated as SQL.
+        import re
+
+        raw_terms = re.findall(r"[a-zA-Z0-9]+", q.strip().lower())
+        stop_words = {"the", "and", "for", "with", "looking", "need", "needed", "casting", "project"}
+        terms = list(dict.fromkeys(
+            term for term in raw_terms if len(term) > 1 and term not in stop_words
+        ))[:8]
+        fields = (
+            (CastingProject.title, 100),
+            (CastingProject.category, 60),
+            (CastingProject.city, 40),
+            (CastingProject.description, 20),
+            (CastingProject.audition_details, 10),
         )
-        query = query.order_by(relevance.desc(), CastingProject.id.desc())
+        if terms:
+            relevance = 0
+            for term in terms:
+                escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                pattern = f"%{escaped}%"
+                term_match = or_(*[
+                    field.ilike(pattern, escape="\\") for field, _ in fields
+                ])
+                query = query.filter(term_match)
+                relevance += sum(
+                    (case((field.ilike(pattern, escape="\\"), weight), else_=0)
+                     for field, weight in fields),
+                    start=0,
+                )
+            query = query.order_by(relevance.desc(), CastingProject.id.desc())
+        else:
+            query = query.order_by(CastingProject.id.desc())
     else:
         query = query.order_by(CastingProject.id.desc())
     if category and category.strip():
