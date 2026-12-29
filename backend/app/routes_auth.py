@@ -139,6 +139,9 @@ def register_hirer(payload: HirerRegister, db: Session = Depends(get_db)):
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).strip().lower()
+    # Use the socket peer only. If deployed behind a reverse proxy, configure Uvicorn's
+    # --proxy-headers with an explicit --forwarded-allow-ips list; never trust
+    # arbitrary X-Forwarded-For values from clients.
     client_ip = request.client.host if request.client else "unknown"
     now = datetime.now(timezone.utc)
     user = db.scalar(select(User).where(User.email == normalized_email))
