@@ -152,7 +152,8 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             )
             assert own_report.status_code == 403
 
-            current["user"] = outsider
+            # The review recipient may report it; a review author may not.
+            current["user"] = artist
             report = client.post(
                 f"/api/v1/casting-reviews/{hirer_review.json()['id']}/reports",
                 json={"reason": "spam", "details": "Please review this content."},
