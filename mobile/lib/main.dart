@@ -2595,15 +2595,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _stat(String label, dynamic value, IconData icon) => Expanded(
-    child: JarvisGlassCard(child: Padding(
+    child: JarvisGlassCard(
       padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 22),
-        const SizedBox(height: 10),
-        Text('$value', style: Theme.of(context).textTheme.headlineSmall),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-      ]),
-    )),
+      borderRadius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 37,
+            height: 37,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withOpacity(.14)),
+            ),
+            child: Icon(icon, size: 20, color: const Color(0xFFD8C5FF)),
+          ),
+          const SizedBox(height: 12),
+          Text('$value',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            )),
+          const SizedBox(height: 2),
+          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Colors.white70,
+          )),
+        ],
+      ),
+    ),
   );
 
   @override
