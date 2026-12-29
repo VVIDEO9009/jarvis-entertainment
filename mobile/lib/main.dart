@@ -2765,7 +2765,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     return {'Authorization': 'Bearer ' + token};
   }
 
-  Widget _profileMetric(String label, String value, {IconData? icon}) {
+  Widget _profileTag(String label) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(.09),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: Colors.white24),
+  ),
+  child: Text(label,
+    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+);
+
+Widget _profileMetric(String label, String value, {IconData? icon}) {
     return Column(
       children: [
         Row(
@@ -4202,15 +4213,16 @@ class _GlowOrb extends StatelessWidget {
 }
 
 class _FrostedPanel extends StatelessWidget {
-  const _FrostedPanel({required this.child});
+  const _FrostedPanel({required this.child, this.padding});
   final Widget child;
+  final EdgeInsetsGeometry? padding;
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(28),
     child: BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+        padding: padding ?? const EdgeInsets.fromLTRB(22, 18, 22, 26),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(.105),
           borderRadius: BorderRadius.circular(28),
