@@ -3502,13 +3502,17 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Container(
-                                          width: 42,
-                                          height: 42,
+                                          width: 44,
+                                          height: 44,
                                           decoration: BoxDecoration(
                                             borderRadius: BorderRadius.circular(14),
-                                            color: const Color(0xFFB28AFF).withOpacity(.17),
+                                            gradient: const LinearGradient(
+                                              colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+                                            ),
+                                            border: Border.all(color: Colors.white.withOpacity(.14)),
                                           ),
-                                          child: const Icon(Icons.movie_creation_outlined, color: Color(0xFFE0D2FF)),
+                                          child: const Icon(Icons.movie_creation_outlined,
+                                            color: Color(0xFFD8C5FF)),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
