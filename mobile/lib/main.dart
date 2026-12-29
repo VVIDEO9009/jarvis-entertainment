@@ -621,6 +621,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Future<void> _openUserDetails(Map<String, dynamic> user) async {
+    try {
+      final details = await _api.getAdminUserDetails(
+        await _token(), user['id'] as int);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => AdminUserDetailsScreen(details: details)));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _changeAccountStatus(
     Map<String, dynamic> user,
     bool activate,
@@ -841,6 +854,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       '${managedUser['is_active'] == true ? 'Active' : 'Suspended'}',
                     ),
                     isThreeLine: true,
+                    onTap: () => _openUserDetails(managedUser),
                     trailing: _actionBusy
                       ? const SizedBox(width: 20, height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2))
@@ -884,6 +898,87 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
   );
+}
+
+
+class AdminUserDetailsScreen extends StatelessWidget {
+  const AdminUserDetailsScreen({super.key, required this.details});
+  final Map<String, dynamic> details;
+
+  Widget _row(BuildContext context, String label, dynamic value) {
+    final text = value == null || value.toString().trim().isEmpty
+      ? 'Not provided' : value.toString();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 125, child: Text(label,
+          style: Theme.of(context).textTheme.labelLarge)),
+        Expanded(child: SelectableText(text)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = Map<String, dynamic>.from(details['profile'] as Map? ?? {});
+    final portfolio = (details['portfolio'] as List? ?? [])
+      .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final verification = details['photo_verification'] as Map?;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Account Details')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(details['full_name']?.toString() ?? 'Member',
+              style: Theme.of(context).textTheme.titleLarge),
+            _row(context, 'User ID', details['id']),
+            _row(context, 'Role', details['role']),
+            _row(context, 'Account', details['is_active'] == true ? 'Active' : 'Suspended'),
+            ...profile.entries.map((entry) => _row(context,
+              entry.key.replaceAll('_', ' '), entry.value)),
+          ]),
+        )),
+        const SizedBox(height: 12),
+        Text('Photo Verification', style: Theme.of(context).textTheme.titleLarge),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: verification == null
+            ? const Text('Not submitted')
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _row(context, 'Status', verification['status']),
+                _row(context, 'Review note', verification['review_note']),
+                _row(context, 'Reviewed by', verification['reviewed_by']),
+              ]),
+        )),
+        const SizedBox(height: 12),
+        Text('Portfolio (${portfolio.length})',
+          style: Theme.of(context).textTheme.titleLarge),
+        if (portfolio.isEmpty)
+          const Card(child: ListTile(title: Text('No portfolio items'))),
+        ...portfolio.map((item) => Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item['title']?.toString() ?? 'Untitled',
+                style: Theme.of(context).textTheme.titleMedium),
+              _row(context, 'Type', item['media_type']),
+              _row(context, 'Visibility', item['is_public'] == true ? 'Public' : 'Private'),
+              if ((item['description'] as String? ?? '').isNotEmpty)
+                _row(context, 'Description', item['description']),
+              _row(context, 'Media URL', item['media_url']),
+            ]),
+          ),
+        )),
+        const SizedBox(height: 20),
+        const Card(child: ListTile(
+          leading: Icon(Icons.lock_outline),
+          title: Text('Admin-only information'),
+          subtitle: Text('Contact details are intentionally hidden. Private portfolio metadata is visible only to authorized admins.'),
+        )),
+      ]),
+    );
+  }
 }
 
 
