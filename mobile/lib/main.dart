@@ -1582,6 +1582,49 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     }
   }
 
+  Future<void> _withdraw(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Withdraw application?'),
+        content: const Text(
+          'Are you sure you want to withdraw this application? '
+          'The hirer will no longer see it in the applicant list.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('WITHDRAW'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.withdrawMyApplication(
+        token: token,
+        projectId: item['project_id'] as int,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Application withdrawn successfully.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        final message = e is ApiException ? e.message : 'Application withdraw nahi hui.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -1611,15 +1654,27 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                       '\n' + (item['message'] ?? '').toString(),
                     ),
                     isThreeLine: true,
-                    trailing: IconButton(
-                      tooltip: 'Open secure casting chat',
-                      icon: const Icon(Icons.lock_outline),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => CastingChatScreen(
-                          applicationId: item['id'] as int,
-                          title: item['project_title'] as String? ?? 'Casting project',
-                        ),
-                      )),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: [
+                        if (status == 'submitted' || status == 'shortlisted')
+                          IconButton(
+                            tooltip: 'Withdraw application',
+                            icon: const Icon(Icons.undo),
+                            onPressed: () => _withdraw(item),
+                          ),
+                        if (status != 'withdrawn')
+                          IconButton(
+                            tooltip: 'Open secure casting chat',
+                            icon: const Icon(Icons.lock_outline),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => CastingChatScreen(
+                                applicationId: item['id'] as int,
+                                title: item['project_title'] as String? ?? 'Casting project',
+                              ),
+                            )),
+                          ),
+                      ],
                     ),
                   ),
                 );
