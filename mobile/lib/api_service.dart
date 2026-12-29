@@ -201,6 +201,14 @@ class ApiService {
     String token, int userId,
   ) => _send('GET', '/api/v1/admin/users/$userId/details', token: token);
 
+  Future<Map<String, dynamic>> getArtistProfileVisibility(String token) =>
+      _send('GET', '/api/v1/profile/artist/visibility', token: token);
+
+  Future<Map<String, dynamic>> updateArtistProfileVisibility({
+    required String token, required bool isPublic,
+  }) => _send('PUT', '/api/v1/profile/artist/visibility',
+      token: token, body: {'is_public': isPublic});
+
   Future<Map<String, dynamic>> getArtistProfileDetails(String token) =>
       _send('GET', '/api/v1/profile/artist/details', token: token);
 
