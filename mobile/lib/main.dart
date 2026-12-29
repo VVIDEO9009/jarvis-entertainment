@@ -110,6 +110,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _city = TextEditingController();
   final _organization = TextEditingController();
   final _organizationType = TextEditingController();
+  final _experienceYears = TextEditingController(text: '0');
+  final _skills = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = false;
@@ -126,6 +128,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _city.dispose();
     _organization.dispose();
     _organizationType.dispose();
+    _experienceYears.dispose();
+    _skills.dispose();
     super.dispose();
   }
 
@@ -1780,6 +1784,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (widget.isArtist) {
         _category.text = data['category'] as String? ?? '';
         _city.text = data['city'] as String? ?? '';
+        final details = await _api.getArtistProfileDetails(token);
+        _experienceYears.text = (details['experience_years'] ?? 0).toString();
+        _skills.text = details['skills'] as String? ?? '';
       } else {
         _organization.text = data['organization_name'] as String? ?? '';
         _organizationType.text = data['organization_type'] as String? ?? '';
@@ -1804,6 +1811,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           phone: _phone.text,
           category: _category.text,
           city: _city.text,
+        );
+        await _api.updateArtistProfileDetails(
+          token: token,
+          experienceYears: int.parse(_experienceYears.text.trim()),
+          skills: _skills.text,
         );
       } else {
         await _api.updateHirerProfile(
@@ -1873,6 +1885,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextFormField(
                       controller: _city,
                       decoration: const InputDecoration(labelText: 'City'),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _experienceYears,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Professional experience (years)',
+                        helperText: '0 se 60 saal tak',
+                      ),
+                      validator: (value) {
+                        final years = int.tryParse(value?.trim() ?? '');
+                        if (years == null || years < 0 || years > 60) {
+                          return '0 se 60 ke beech valid years likhein';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _skills,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: 1200,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Skills',
+                        hintText: 'Acting, Singing, Dance, Voice-over...',
+                        helperText: 'Apni skills comma se alag karke likhein',
+                        alignLabelWithHint: true,
+                      ),
                     ),
                   ] else ...[
                     TextFormField(
