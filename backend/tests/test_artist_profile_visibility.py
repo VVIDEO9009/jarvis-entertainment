@@ -62,10 +62,12 @@ def test_artist_can_control_public_profile_visibility():
             assert default.status_code == 200
             assert default.json() == {"is_public": True}
 
+            current["user"] = hirer
             visible_list = client.get("/api/v1/portfolio/public")
             assert visible_list.status_code == 200
             assert len(visible_list.json()) == 1
 
+            current["user"] = artist
             hidden = client.put(
                 "/api/v1/profile/artist/visibility",
                 json={"is_public": False},
