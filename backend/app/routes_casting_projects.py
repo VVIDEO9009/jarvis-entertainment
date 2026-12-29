@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import CastingProject, User
+from .models import CastingApplication, CastingProject, User
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
 
@@ -154,3 +154,108 @@ def close_casting_project(
     db.commit()
     db.refresh(project)
     return project
+
+
+class CastingApplicationCreate(BaseModel):
+    message: str = Field(min_length=10, max_length=2000)
+
+
+class CastingApplicationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    artist_user_id: int
+    message: str
+    status: str
+    created_at: datetime
+
+
+class HirerApplicationResponse(CastingApplicationResponse):
+    artist_name: str
+
+
+@router.post("/{project_id}/applications", response_model=CastingApplicationResponse,
+             status_code=status.HTTP_201_CREATED)
+def apply_to_casting_project(
+    project_id: int,
+    payload: CastingApplicationCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    project = db.query(CastingProject).filter(
+        CastingProject.id == project_id,
+        CastingProject.status == "open",
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Open casting project not found.")
+    if project.deadline is not None:
+        deadline = project.deadline
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        if deadline <= datetime.now(timezone.utc):
+            raise HTTPException(status_code=409, detail="Application deadline has passed.")
+    existing = db.query(CastingApplication).filter_by(
+        project_id=project_id, artist_user_id=user.id
+    ).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="You have already applied to this project.")
+    application = CastingApplication(
+        project_id=project_id, artist_user_id=user.id, message=payload.message.strip()
+    )
+    db.add(application)
+    db.commit()
+    db.refresh(application)
+    return application
+
+
+@router.get("/applications/mine", response_model=list[CastingApplicationResponse])
+def list_my_applications(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    return (
+        db.query(CastingApplication)
+        .filter(CastingApplication.artist_user_id == user.id)
+        .order_by(CastingApplication.id.desc())
+        .limit(100)
+        .all()
+    )
+
+
+@router.get("/{project_id}/applications", response_model=list[HirerApplicationResponse])
+def list_project_applications(
+    project_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_hirer(user)
+    project = db.query(CastingProject).filter_by(
+        id=project_id, hirer_user_id=user.id
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    rows = (
+        db.query(CastingApplication, User.full_name)
+        .join(User, CastingApplication.artist_user_id == User.id)
+        .filter(CastingApplication.project_id == project_id, User.is_active.is_(True))
+        .order_by(CastingApplication.id.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        HirerApplicationResponse(
+            id=application.id,
+            project_id=application.project_id,
+            artist_user_id=application.artist_user_id,
+            message=application.message,
+            status=application.status,
+            created_at=application.created_at,
+            artist_name=artist_name,
+        )
+        for application, artist_name in rows
+    ]
