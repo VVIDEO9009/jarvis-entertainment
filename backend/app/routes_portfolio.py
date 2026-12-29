@@ -1,14 +1,22 @@
-from urllib.parse import urlparse
+import uuid
+from io import BytesIO
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import PortfolioItem, User
+from .models import PortfolioItem, UploadedMedia, User
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
+
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+ALLOWED_IMAGE_FORMATS = {"JPEG": ("image/jpeg", ".jpg"), "PNG": ("image/png", ".png"), "WEBP": ("image/webp", ".webp")}
+PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"
 
 
 class PortfolioCreate(BaseModel):
@@ -33,9 +41,93 @@ class PortfolioResponse(BaseModel):
     is_public: bool
 
 
+class UploadResponse(BaseModel):
+    upload_id: int
+    media_url: str
+    mime_type: str
+    max_size_bytes: int
+
+
 def require_artist(user: User) -> None:
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
+
+
+@router.post("/upload", response_model=UploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_portfolio_image(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Store a validated image privately; only its owning artist can retrieve it."""
+    require_artist(user)
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    await file.close()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image exceeds the 8 MB limit.")
+
+    try:
+        image = Image.open(BytesIO(data))
+        image_format = image.format
+        image.verify()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(status_code=415, detail="Upload a valid JPEG, PNG, or WEBP image.")
+
+    if image_format not in ALLOWED_IMAGE_FORMATS:
+        raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WEBP images are supported.")
+
+    mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
+    storage_name = f"{uuid.uuid4().hex}{extension}"
+    PRIVATE_UPLOAD_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    destination = PRIVATE_UPLOAD_DIR / storage_name
+    try:
+        destination.write_bytes(data)
+        destination.chmod(0o600)
+        record = UploadedMedia(
+            owner_user_id=user.id,
+            storage_name=storage_name,
+            mime_type=mime_type,
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    except Exception:
+        db.rollback()
+        destination.unlink(missing_ok=True)
+        raise
+
+    media_url = str(request.base_url).rstrip("/") + f"/api/v1/portfolio/uploads/{record.id}"
+    return UploadResponse(
+        upload_id=record.id,
+        media_url=media_url,
+        mime_type=mime_type,
+        max_size_bytes=MAX_IMAGE_BYTES,
+    )
+
+
+@router.get("/uploads/{upload_id}")
+def get_private_upload(
+    upload_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_artist(user)
+    record = db.query(UploadedMedia).filter_by(
+        id=upload_id, owner_user_id=user.id
+    ).first()
+    if record is None:
+        raise HTTPException(status_code=404, detail="Image not found.")
+    path = PRIVATE_UPLOAD_DIR / record.storage_name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Image file is unavailable.")
+    return FileResponse(
+        path,
+        media_type=record.mime_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("")
@@ -43,12 +135,9 @@ def list_my_portfolio(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     require_artist(user)
-    items = (
-        db.query(PortfolioItem)
-        .filter_by(artist_user_id=user.id)
-        .order_by(PortfolioItem.id.desc())
-        .all()
-    )
+    items = db.query(PortfolioItem).filter_by(
+        artist_user_id=user.id
+    ).order_by(PortfolioItem.id.desc()).all()
     return [PortfolioResponse.model_validate(item) for item in items]
 
 
@@ -81,9 +170,7 @@ def update_portfolio_item(
     db: Session = Depends(get_db),
 ):
     require_artist(user)
-    item = db.query(PortfolioItem).filter_by(
-        id=item_id, artist_user_id=user.id
-    ).first()
+    item = db.query(PortfolioItem).filter_by(id=item_id, artist_user_id=user.id).first()
     if item is None:
         raise HTTPException(status_code=404, detail="Portfolio item not found.")
     item.title = payload.title.strip()
@@ -103,9 +190,7 @@ def delete_portfolio_item(
     db: Session = Depends(get_db),
 ):
     require_artist(user)
-    item = db.query(PortfolioItem).filter_by(
-        id=item_id, artist_user_id=user.id
-    ).first()
+    item = db.query(PortfolioItem).filter_by(id=item_id, artist_user_id=user.id).first()
     if item is None:
         raise HTTPException(status_code=404, detail="Portfolio item not found.")
     db.delete(item)
