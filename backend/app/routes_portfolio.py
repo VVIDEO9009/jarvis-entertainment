@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PortfolioImageReview, PortfolioItem, UploadedMedia, User, UserProfilePhoto
+from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PhotoVerification, PortfolioImageReview, PortfolioItem, UploadedMedia, User, UserProfilePhoto
 from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
@@ -287,6 +287,7 @@ def get_public_artist_profile(
 
     profile = db.query(ArtistProfile).filter_by(user_id=artist.id).first()
     profile_photo = db.query(UserProfilePhoto).filter_by(user_id=artist.id).first()
+    verification = db.query(PhotoVerification).filter_by(user_id=artist.id).first()
     details = db.query(ArtistProfileDetails).filter_by(artist_user_id=artist.id).first()
     bio = db.query(ArtistProfileBio).filter_by(artist_user_id=artist.id).first()
     items = (
@@ -304,6 +305,7 @@ def get_public_artist_profile(
     return {
         "artist_user_id": artist.id,
         "artist_name": artist.full_name,
+        "is_verified": bool(verification and verification.status == "approved"),
         "profile_photo_url": (
             f"/api/v1/portfolio/uploads/{profile_photo.uploaded_media_id}"
             if profile_photo else None
