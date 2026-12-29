@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
+import 'glass_ui.dart';
 
 void main() => runApp(const JarvisEntertainmentApp());
 
@@ -19,16 +20,42 @@ class JarvisEntertainmentApp extends StatelessWidget {
         seedColor: const Color(0xFF8055FF),
         brightness: Brightness.dark,
       ),
-      scaffoldBackgroundColor: const Color(0xFF10101A),
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: const Color(0xFF17142A),
       useMaterial3: true,
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF1B1B29),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white.withOpacity(.085),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withOpacity(.16),
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white24),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white.withOpacity(.08),
+        hintStyle: const TextStyle(color: Colors.white60),
+        labelStyle: const TextStyle(color: Colors.white70),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Colors.white24),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFFF8CCF), width: 1.4),
+        ),
+      ),
+    ),
+    builder: (context, child) => JarvisGlassBackdrop(
+      child: child ?? const SizedBox.shrink(),
     ),
     home: const WelcomeScreen(),
   );
