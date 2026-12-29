@@ -383,6 +383,46 @@ class ApiService {
     await _send('PATCH', '/api/v1/casting-projects/$projectId/close', token: token);
   }
 
+
+  Future<List<Map<String, dynamic>>> getArtistAvailability(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/artist/availability'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Availability load nahi ho paayi.');
+  }
+
+  Future<Map<String, dynamic>> setArtistAvailability({
+    required String token,
+    required String date,
+    required String status,
+    String? note,
+  }) => _send('PUT', '/api/v1/artist/availability', token: token, body: {
+    'available_date': date,
+    'status': status,
+    'note': _emptyToNull(note),
+  });
+
+  Future<void> deleteArtistAvailability({
+    required String token,
+    required int availabilityId,
+  }) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/api/v1/artist/availability/$availabilityId'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 204) {
+      final decoded = response.body.isEmpty ? {} : jsonDecode(response.body);
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Availability entry delete nahi hui.');
+    }
+  }
+
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
       _send('POST', path, body: body);
 
