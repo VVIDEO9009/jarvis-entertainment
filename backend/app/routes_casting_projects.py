@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import case, or_
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -111,12 +112,32 @@ def browse_open_casting_projects(
         CastingProject.status == "open", User.is_active.is_(True)
     )
     if q and q.strip():
-        query = query.filter(CastingProject.title.ilike("%" + q.strip() + "%"))
+        # Search the full casting brief, not only its title. Escape SQL LIKE
+        # wildcards so user input is treated as literal search text.
+        term = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{term}%"
+        query = query.filter(or_(
+            CastingProject.title.ilike(pattern, escape="\\"),
+            CastingProject.category.ilike(pattern, escape="\\"),
+            CastingProject.city.ilike(pattern, escape="\\"),
+            CastingProject.description.ilike(pattern, escape="\\"),
+            CastingProject.audition_details.ilike(pattern, escape="\\"),
+        ))
+        relevance = (
+            case((CastingProject.title.ilike(pattern, escape="\\"), 100), else_=0)
+            + case((CastingProject.category.ilike(pattern, escape="\\"), 60), else_=0)
+            + case((CastingProject.city.ilike(pattern, escape="\\"), 40), else_=0)
+            + case((CastingProject.description.ilike(pattern, escape="\\"), 20), else_=0)
+            + case((CastingProject.audition_details.ilike(pattern, escape="\\"), 10), else_=0)
+        )
+        query = query.order_by(relevance.desc(), CastingProject.id.desc())
+    else:
+        query = query.order_by(CastingProject.id.desc())
     if category and category.strip():
         query = query.filter(CastingProject.category.ilike("%" + category.strip() + "%"))
     if city and city.strip():
         query = query.filter(CastingProject.city.ilike("%" + city.strip() + "%"))
-    return query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    return query.offset(offset).limit(limit).all()
 
 
 @router.put("/{project_id}", response_model=CastingProjectResponse)
