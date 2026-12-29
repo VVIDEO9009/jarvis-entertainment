@@ -116,7 +116,92 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _field(_email, 'Email address *', keyboardType: TextInputType.emailAddress,
           validator: (v) {
             if (v == null || v.trim().isEmpty) return 'Email zaroori hai';
-            if (!RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(v.trim())) return 'Valid email likhein';
+            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+.hasMatch(v.trim())) return 'Valid email likhein';
+            return null;
+          }),
+        const SizedBox(height: 14),
+        TextFormField(controller: _password, obscureText: _hidePassword,
+          validator: (v) => v == null || v.length < 8 ? 'Password kam se kam 8 characters ka ho' : null,
+          decoration: InputDecoration(labelText: 'Password *', suffixIcon: IconButton(
+            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+            icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off)))),
+        const SizedBox(height: 14),
+        _field(_phone, 'Phone number (optional)', keyboardType: TextInputType.phone),
+        const SizedBox(height: 14),
+        if (_isArtist) ...[
+          _field(_category, 'Artist category (e.g. Actor, Singer)'),
+          const SizedBox(height: 14), _field(_city, 'City'),
+        ] else ...[
+          _field(_organization, 'Company / Organization name'),
+          const SizedBox(height: 14), _field(_organizationType, 'Organization type'),
+        ],
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _loading ? null : _submit, child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Text('CREATE ACCOUNT'))),
+      ]),
+    )));
+  }
+
+  Widget _field(TextEditingController controller, String label, {
+    TextInputType? keyboardType, String? Function(String?)? validator,
+  }) => TextFormField(controller: controller, keyboardType: keyboardType,
+      validator: validator, decoration: InputDecoration(labelText: label));
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController(), _password = TextEditingController();
+  final _api = ApiService();
+  bool _loading = false;
+  @override
+  void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
+
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    try {
+      final result = await _api.login(email: _email.text, password: _password.text);
+      if (!mounted) return;
+      final user = result['user'] as Map<String, dynamic>?;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login successful. Welcome ${user?['full_name'] ?? ''}')));
+      // Secure token storage and role-based dashboard navigation are next.
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Login')),
+    body: Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(20), children: [
+      Text('Welcome back', style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 24),
+      TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
+        validator: (v) => v == null || v.trim().isEmpty ? 'Email zaroori hai' : null,
+        decoration: const InputDecoration(labelText: 'Email address')),
+      const SizedBox(height: 14),
+      TextFormField(controller: _password, obscureText: true,
+        validator: (v) => v == null || v.isEmpty ? 'Password zaroori hai' : null,
+        decoration: const InputDecoration(labelText: 'Password')),
+      const SizedBox(height: 24),
+      FilledButton(onPressed: _loading ? null : _login,
+        child: Text(_loading ? 'PLEASE WAIT...' : 'LOGIN')),
+    ])),
+  );
+}
+).hasMatch(v.trim())) return 'Valid email likhein';
             return null;
           }),
         const SizedBox(height: 14),
