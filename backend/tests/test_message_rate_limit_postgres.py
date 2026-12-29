@@ -24,6 +24,9 @@ def test_postgres_serializes_concurrent_messages_per_sender():
         pytest.skip("TEST_POSTGRES_URL is not configured; PostgreSQL concurrency test skipped")
 
     engine = create_engine(database_url, pool_size=20, max_overflow=0, pool_pre_ping=True)
+    # This is a disposable CI database. Create the application schema before inserting
+    # fixtures; importing the model classes above registers their tables on Base.metadata.
+    Base.metadata.create_all(bind=engine)
     TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     suffix = uuid.uuid4().hex
     db = TestingSession()
@@ -75,6 +78,7 @@ def test_postgres_serializes_concurrent_messages_per_sender():
         db.commit()
         db.refresh(application)
         application_id = application.id
+        artist_id = artist.id
         db.close()
         db = None
 
@@ -85,11 +89,11 @@ def test_postgres_serializes_concurrent_messages_per_sender():
             session = TestingSession()
             try:
                 start_together.wait(timeout=15)
-                sender = session.get(User, artist.id)
+                sender = session.get(User, artist_id)
                 enforce_message_rate_limit(sender, session)
                 session.add(CastingMessage(
                     application_id=application_id,
-                    sender_user_id=artist.id,
+                    sender_user_id=artist_id,
                     body=f"Concurrent message {index}",
                     created_at=datetime.now(timezone.utc),
                 ))
@@ -113,7 +117,7 @@ def test_postgres_serializes_concurrent_messages_per_sender():
         verify = TestingSession()
         try:
             accepted_count = verify.query(func.count(CastingMessage.id)).filter(
-                CastingMessage.sender_user_id == artist.id,
+                CastingMessage.sender_user_id == artist_id,
                 CastingMessage.application_id == application_id,
             ).scalar()
             assert accepted_count == 15
