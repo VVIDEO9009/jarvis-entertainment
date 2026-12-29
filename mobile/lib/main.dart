@@ -2705,6 +2705,31 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     return {'Authorization': 'Bearer ' + token};
   }
 
+  Widget _profileMetric(String label, String value, {IconData? icon}) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: const Color(0xFFFFC66D)),
+              const SizedBox(width: 3),
+            ],
+            Text(value,
+              style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(label,
+          style: const TextStyle(color: Colors.white70, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
   Widget _section(String title, String value, IconData icon) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
     return Card(
@@ -2730,6 +2755,10 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     final category = profile?['category'] as String? ?? 'Talent';
     final city = profile?['city'] as String? ?? '';
     final experience = profile?['experience_years'] as int? ?? 0;
+    final photoUrl = profile?['profile_photo_url'] as String? ?? '';
+    final followers = profile?['followers_count']?.toString() ?? '—';
+    final fans = profile?['fans_count']?.toString() ?? '—';
+    final rating = profile?['rating']?.toString() ?? '—';
 
     return Scaffold(
       appBar: AppBar(title: Text(name)),
@@ -2763,19 +2792,76 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const CircleAvatar(
-                                  radius: 30,
-                                  child: Icon(Icons.person, size: 34),
+                                Container(
+                                  width: 76,
+                                  height: 76,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFFB86BFF), Color(0xFF6657FF)],
+                                    ),
+                                    border: Border.all(color: Colors.white54, width: 2),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: photoUrl.isNotEmpty
+                                      ? Image.network(
+                                          photoUrl,
+                                          fit: BoxFit.cover,
+                                          headers: _imageHeaders(photoUrl),
+                                          errorBuilder: (_, __, ___) => const Icon(
+                                            Icons.person, size: 38, color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.person, size: 38, color: Colors.white),
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  name,
-                                  style: Theme.of(context).textTheme.headlineSmall,
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: Theme.of(context).textTheme.headlineSmall,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF9A62FF).withOpacity(.22),
+                                        borderRadius: BorderRadius.circular(30),
+                                        border: Border.all(color: Colors.white30),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.verified_outlined,
+                                            size: 14, color: Color(0xFFFFA5DA)),
+                                          SizedBox(width: 5),
+                                          Text('ARTIST',
+                                            style: TextStyle(
+                                              fontSize: 10, letterSpacing: 1,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 5),
                                 Text(category + (city.isEmpty ? '' : ' • ' + city)),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(child: _profileMetric('Followers', followers)),
+                                    Expanded(child: _profileMetric('Fans', fans)),
+                                    Expanded(child: _profileMetric('Rating', rating,
+                                      icon: Icons.star_rounded)),
+                                  ],
+                                ),
                                 if (experience > 0) ...[
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
                                   Text('Experience: $experience years'),
                                 ],
                               ],
