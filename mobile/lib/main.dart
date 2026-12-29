@@ -1077,8 +1077,10 @@ class _RoleDashboardState extends State<RoleDashboard> {
           ),
           _DashboardTile(
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
-            title: isArtist ? 'My Portfolio' : 'Post a Casting Project',
-            subtitle: isArtist ? 'Photos, videos aur showreel manage karein' : 'Naye artists ke liye project publish karein',
+            title: isArtist ? 'My Portfolio' : 'Manage Casting Projects',
+            subtitle: isArtist
+              ? 'Photos, videos aur showreel manage karein'
+              : 'Casting projects publish karein aur apni listings manage karein',
             onTap: isArtist
               ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen()))
               : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: false))),
@@ -1105,6 +1107,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
               title: 'My Applications',
               subtitle: 'Apne submitted applications ka status dekhein',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyApplicationsScreen())),
+            ),
+          if (isArtist)
+            _DashboardTile(
+              icon: Icons.event_available_outlined,
+              title: 'My Availability',
+              subtitle: 'Apni available dates aur schedule manage karein',
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => const ArtistAvailabilityScreen())),
             ),
           if (isArtist)
             _DashboardTile(
