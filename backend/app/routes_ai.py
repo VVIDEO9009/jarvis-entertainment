@@ -14,7 +14,7 @@ from .database import get_db
 from .dependencies import get_current_user
 from .models import (
     ArtistProfile, ArtistProfileBio, ArtistProfileDetails, CastingApplication,
-    CastingProject, HirerProfile, PortfolioItem, User,
+    CastingProject, HirerProfile, PortfolioItem, ArtistProfileVisibility, User,
 )
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
@@ -175,6 +175,100 @@ def hirer_artist_matches(
     results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
     return {"engine": "jarvis-local-match-v2", "matches": results[:limit],
             "notice": "Recommendations do not make hiring decisions. Hirer must review artists fairly."}
+
+
+@router.get("/projects/{project_id}/discover-matches")
+def discover_public_artists(
+    project_id: int,
+    limit: int = Query(default=30, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Discover opt-in public artist profiles for a hirer's own casting."""
+    if user.role != "hirer":
+        raise HTTPException(status_code=403, detail="Hirer account required.")
+    project = db.query(CastingProject).filter_by(
+        id=project_id, hirer_user_id=user.id
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+
+    candidates = (
+        db.query(User, ArtistProfile)
+        .join(ArtistProfile, ArtistProfile.user_id == User.id)
+        .outerjoin(
+            ArtistProfileVisibility,
+            ArtistProfileVisibility.artist_user_id == User.id,
+        )
+        .filter(
+            User.role == "artist",
+            User.is_active.is_(True),
+            or_(ArtistProfileVisibility.id.is_(None), ArtistProfileVisibility.is_public.is_(True)),
+            ~db.query(CastingApplication.id).filter(
+                CastingApplication.project_id == project.id,
+                CastingApplication.artist_user_id == User.id,
+            ).exists(),
+        )
+        .limit(200)
+        .all()
+    )
+    artist_ids = [artist.id for artist, _ in candidates]
+    if not artist_ids:
+        return {
+            "engine": "jarvis-local-match-v2",
+            "matches": [],
+            "notice": "Only public profiles are considered. Suggestions do not make hiring decisions.",
+        }
+
+    portfolio_counts = dict(
+        db.query(PortfolioItem.artist_user_id, func.count(PortfolioItem.id))
+        .filter(
+            PortfolioItem.artist_user_id.in_(artist_ids),
+            PortfolioItem.is_public.is_(True),
+        )
+        .group_by(PortfolioItem.artist_user_id)
+        .all()
+    )
+    details = {
+        item.artist_user_id: item
+        for item in db.query(ArtistProfileDetails)
+        .filter(ArtistProfileDetails.artist_user_id.in_(artist_ids)).all()
+    }
+    bios = {
+        item.artist_user_id: item
+        for item in db.query(ArtistProfileBio)
+        .filter(ArtistProfileBio.artist_user_id.in_(artist_ids)).all()
+    }
+
+    project_text = " ".join(filter(None, [
+        project.title, project.category, project.description, project.audition_details
+    ]))
+    results = []
+    for artist, profile in candidates:
+        score, reasons = score_artist_for_project(
+            artist_category=profile.category,
+            artist_city=profile.city,
+            portfolio_count=portfolio_counts.get(artist.id, 0),
+            project_category=project.category,
+            project_city=project.city,
+            project_text=project_text,
+            artist_skills=details[artist.id].skills if artist.id in details else None,
+            artist_languages=bios[artist.id].languages if artist.id in bios else None,
+        )
+        results.append({
+            "artist_user_id": artist.id,
+            "artist_name": artist.full_name,
+            "category": profile.category,
+            "city": profile.city,
+            "match_score": score,
+            "reasons": reasons,
+        })
+    results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
+    return {
+        "engine": "jarvis-local-match-v2",
+        "matches": results[:limit],
+        "notice": "Only public profiles are considered. Suggestions do not make hiring decisions.",
+    }
 
 
 @router.get("/profile-coach")
