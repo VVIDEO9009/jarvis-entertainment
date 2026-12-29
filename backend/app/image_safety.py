@@ -15,7 +15,7 @@ _URL = re.compile(r"(?i)(?:https?://|www\.)\S+|\b(?:wa\.me|t\.me)/\S+")
 _EMAIL = re.compile(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b")
 _PHONE = re.compile(r"(?<!\w)(?:\+?\d[\s().-]*){8,}(?!\w)")
 _SOCIAL = re.compile(r"(?i)\b(?:instagram|insta|whatsapp|telegram|facebook|snapchat)\b|(?<!\w)@[a-z0-9_.]{3,}")
-_VCARD = re.compile(r"(?i)\b(?:BEGIN:VCARD|TEL\s*[:=]|EMAIL\s*[:=]|MECARD:)\b")
+_VCARD = re.compile(r"(?i)(?:\bBEGIN:VCARD\b|\bTEL\s*[:=]|\bEMAIL\s*[:=]|\bMECARD\s*:)")
 
 
 def _contact_categories(value: str) -> set[str]:
