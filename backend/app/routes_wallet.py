@@ -28,7 +28,7 @@ def get_wallet(
     return {
         "currency": wallet.currency,
         "balance_paise": balance,
-        "balance_rupees": f"{balance / 100:.2f}",
+        "balance_rupees": f"{'-' if balance < 0 else ''}{abs(balance) // 100}.{abs(balance) % 100:02d}",
         "ledger_enabled": True,
         "payments_enabled": False,
     }
