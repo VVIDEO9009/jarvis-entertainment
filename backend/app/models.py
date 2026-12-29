@@ -163,6 +163,30 @@ class CastingMessageReport(Base):
     )
 
 
+class CastingUserBlock(Base):
+    __tablename__ = "casting_user_blocks"
+    __table_args__ = (
+        UniqueConstraint(
+            "application_id", "blocker_user_id", "blocked_user_id",
+            name="uq_application_user_block",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("casting_applications.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    blocker_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    blocked_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
 class AdminAccountAction(Base):
     __tablename__ = "admin_account_actions"
 
