@@ -178,3 +178,28 @@ class AdminAccountAction(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
+
+class PortfolioImageReview(Base):
+    __tablename__ = "portfolio_image_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    owner_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    storage_name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    detected_categories: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    appeal_reason: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    appeal_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    appeal_review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    appeal_reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    uploaded_media_id: Mapped[int | None] = mapped_column(
+        ForeignKey("uploaded_media.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
