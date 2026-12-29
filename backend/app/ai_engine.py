@@ -26,7 +26,9 @@ def _meaningful_tokens(value: str | None) -> set[str]:
 
 def score_artist_for_project(*, artist_category: str | None, artist_city: str | None,
                              portfolio_count: int, project_category: str,
-                             project_city: str, project_text: str = "") -> tuple[int, list[str]]:
+                             project_city: str, project_text: str = "",
+                             artist_skills: str | None = None,
+                             artist_languages: str | None = None) -> tuple[int, list[str]]:
     score = 0
     reasons: list[str] = []
     category = _norm(artist_category)
@@ -61,6 +63,22 @@ def score_artist_for_project(*, artist_category: str | None, artist_city: str | 
         reasons.append("Portfolio work is available for review.")
     else:
         reasons.append("Adding portfolio samples may improve the profile.")
+
+    # Optional skills and language evidence improves relevance without using
+    # protected traits, image analysis, or opaque model-generated rankings.
+    skill_tokens = _meaningful_tokens(artist_skills)
+    project_tokens = _meaningful_tokens(project_text)
+    matched_skills = sorted(skill_tokens.intersection(project_tokens))
+    if matched_skills:
+        score += min(15, len(matched_skills) * 5)
+        reasons.append("Relevant listed skills: " + ", ".join(matched_skills[:5]) + ".")
+
+    language_tokens = _meaningful_tokens(artist_languages)
+    matched_languages = sorted(language_tokens.intersection(project_tokens))
+    if matched_languages:
+        score += min(10, len(matched_languages) * 5)
+        reasons.append("Casting brief mentions listed language(s): " + ", ".join(matched_languages[:3]) + ".")
+
     return min(100, score), reasons
 
 
