@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, ArtistProfileDetails, PortfolioImageReview, PortfolioItem, UploadedMedia, User
+from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, PortfolioImageReview, PortfolioItem, UploadedMedia, User
 from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
@@ -202,10 +202,11 @@ def list_public_portfolio(
     """Search public artist portfolio entries; only authenticated hirers may access."""
     require_hirer(user)
     query = (
-        db.query(PortfolioItem, User, ArtistProfile, ArtistProfileDetails)
+        db.query(PortfolioItem, User, ArtistProfile, ArtistProfileDetails, ArtistProfileBio)
         .join(User, PortfolioItem.artist_user_id == User.id)
         .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
         .outerjoin(ArtistProfileDetails, ArtistProfileDetails.artist_user_id == User.id)
+        .outerjoin(ArtistProfileBio, ArtistProfileBio.artist_user_id == User.id)
         .filter(PortfolioItem.is_public.is_(True), User.is_active.is_(True))
     )
     if q and q.strip():
@@ -235,10 +236,10 @@ def list_public_portfolio(
             "city": profile.city if profile else None,
             "experience_years": details.experience_years if details else 0,
             "skills": details.skills if details else None,
-            "bio": details.bio if details else None,
-            "languages": details.languages if details else None,
+            "bio": bio.bio if bio else None,
+            "languages": bio.languages if bio else None,
         }
-        for item, artist, profile, details in rows
+        for item, artist, profile, details, bio in rows
     ]
 
 
