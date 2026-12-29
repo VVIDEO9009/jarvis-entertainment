@@ -703,20 +703,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           Text(label, style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.network(
-              url,
-              height: 150,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                height: 150,
-                alignment: Alignment.center,
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: const Text('Image load nahi hui'),
-              ),
-            ),
+          FutureBuilder<String>(
+            future: _token(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 150,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (!snapshot.hasData) {
+                return Container(
+                  height: 150,
+                  alignment: Alignment.center,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: const Text('Session unavailable'),
+                );
+              }
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  url,
+                  headers: {'Authorization': 'Bearer ${snapshot.data}'},
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 150,
+                    alignment: Alignment.center,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    child: const Text('Image load nahi hui'),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
