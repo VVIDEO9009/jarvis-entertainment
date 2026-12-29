@@ -1,4 +1,7 @@
+from fastapi import BackgroundTasks
+
 from .models import Notification
+from .push_delivery import dispatch_notification
 
 
 def create_notification(
@@ -10,6 +13,7 @@ def create_notification(
     kind: str,
     related_type: str | None = None,
     related_id: int | None = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> Notification:
     """Add an in-app notification to the caller's current transaction."""
     notification = Notification(
@@ -21,4 +25,8 @@ def create_notification(
         related_id=related_id,
     )
     db.add(notification)
+    if background_tasks is not None:
+        # Flush assigns the ID; FastAPI runs the task after the route commits.
+        db.flush()
+        background_tasks.add_task(dispatch_notification, notification.id)
     return notification
