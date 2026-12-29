@@ -229,4 +229,6 @@ class ArtistProfileDetails(Base):
     )
     experience_years: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     skills: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    languages: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
