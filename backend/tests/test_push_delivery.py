@@ -7,6 +7,8 @@ from sqlalchemy.pool import StaticPool
 from app import push_delivery
 from app.database import Base
 from app.models import Notification, PushDeviceToken, User
+from app.notification_service import create_notification
+from fastapi import BackgroundTasks
 
 
 def test_fcm_delivery_is_disabled_without_runtime_credentials(monkeypatch):
@@ -98,4 +100,58 @@ def test_unregistered_fcm_token_is_deactivated():
         assert saved_device.is_active is False
     finally:
         verify.close()
+        Base.metadata.drop_all(bind=engine)
+
+
+
+def test_notification_service_schedules_push_only_when_background_tasks_are_provided():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+    try:
+        user = User(
+            full_name="Background Push Recipient",
+            email="background-push@example.test",
+            password_hash="test-hash",
+            role="artist",
+            is_active=True,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        tasks = BackgroundTasks()
+        notification = create_notification(
+            db,
+            user_id=user.id,
+            title="New casting message",
+            body="A message is waiting.",
+            kind="message",
+            background_tasks=tasks,
+        )
+        db.commit()
+
+        assert notification.id is not None
+        assert len(tasks.tasks) == 1
+        assert tasks.tasks[0].args == (notification.id,)
+        assert tasks.tasks[0].func is push_delivery.dispatch_notification
+
+        # Legacy callers can continue to persist inbox items without scheduling push.
+        no_push = create_notification(
+            db,
+            user_id=user.id,
+            title="In-app only",
+            body="This remains available in the inbox.",
+            kind="system",
+        )
+        db.commit()
+        assert no_push.id is not None
+        assert len(tasks.tasks) == 1
+    finally:
+        db.close()
         Base.metadata.drop_all(bind=engine)
