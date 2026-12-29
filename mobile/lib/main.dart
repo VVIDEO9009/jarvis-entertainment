@@ -30,7 +30,7 @@ class JarvisEntertainmentApp extends StatelessWidget {
         elevation: 0,
         centerTitle: false,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: Colors.white.withOpacity(.085),
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.black.withOpacity(.18),
