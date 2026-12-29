@@ -195,8 +195,8 @@ def report_casting_review(
     review = db.get(CastingReview, review_id)
     if review is None or review.moderation_status != "visible":
         raise HTTPException(status_code=404, detail="Review not found.")
-    if review.reviewer_user_id == user.id or review.reviewee_user_id == user.id:
-        raise HTTPException(status_code=403, detail="Casting participants cannot report their own engagement review.")
+    if review.reviewer_user_id == user.id:
+        raise HTTPException(status_code=403, detail="Review authors cannot report their own review.")
     existing = db.query(CastingReviewReport).filter_by(
         review_id=review.id, reporter_user_id=user.id
     ).first()
