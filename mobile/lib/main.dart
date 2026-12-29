@@ -1083,15 +1083,13 @@ class _RoleDashboardState extends State<RoleDashboard> {
       final count = await ApiService().getUnreadNotificationCount(token);
       if (mounted) setState(() => _unreadNotifications = count);
     } on ApiException {
-      // Keep the dashboard usable if notifications are temporarily unavailable.
+      // Dashboard remains available when notifications are temporarily offline.
     }
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const NotificationScreen()),
-    );
+    await Navigator.push(context,
+      MaterialPageRoute(builder: (_) => const NotificationScreen()));
     await _loadUnreadNotifications();
   }
 
@@ -1101,6 +1099,10 @@ class _RoleDashboardState extends State<RoleDashboard> {
     if (token != null) allowed = await ApiService().isAdmin(token);
     if (!mounted) return;
     setState(() { _isAdmin = allowed; _checkingAdmin = false; });
+  }
+
+  void _open(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
   @override
@@ -1113,237 +1115,390 @@ class _RoleDashboardState extends State<RoleDashboard> {
     final role = widget.user['role'] as String? ?? 'user';
     final isArtist = role == 'artist';
     final name = widget.user['full_name'] as String? ?? 'Member';
+    final firstName = name.trim().split(RegExp(r'\\s+')).firstOrNull ?? 'Member';
+    final actions = <_WorkspaceAction>[
+      _WorkspaceAction(
+        icon: Icons.person_rounded,
+        title: isArtist ? 'My Profile' : 'Organization Profile',
+        subtitle: 'Profile details and visibility',
+        tint: const Color(0xFFB99AFF),
+        onTap: () => _open(ProfileScreen(isArtist: isArtist)),
+      ),
+      _WorkspaceAction(
+        icon: isArtist ? Icons.video_library_rounded : Icons.post_add_rounded,
+        title: isArtist ? 'My Portfolio' : 'Casting Projects',
+        subtitle: isArtist ? 'Manage photos, videos and showreel' : 'Create and manage casting calls',
+        tint: const Color(0xFF75DCCB),
+        onTap: () => _open(isArtist ? const PortfolioScreen() : const CastingProjectsScreen(isArtist: false)),
+      ),
+      _WorkspaceAction(
+        icon: isArtist ? Icons.work_rounded : Icons.search_rounded,
+        title: isArtist ? 'Casting Calls' : 'Discover Artists',
+        subtitle: isArtist ? 'Explore roles and opportunities' : 'Find talent for your next project',
+        tint: const Color(0xFFFFA6D5),
+        onTap: () => _open(isArtist ? const CastingProjectsScreen(isArtist: true) : const PublicArtistPortfolioScreen()),
+      ),
+      _WorkspaceAction(
+        icon: Icons.auto_awesome_rounded,
+        title: 'JARVIS AI',
+        subtitle: isArtist ? 'Smart matches and profile guidance' : 'Artist match insights and brief help',
+        tint: const Color(0xFFFFD27D),
+        onTap: () => _open(AiAssistantScreen(isArtist: isArtist)),
+      ),
+    ];
+
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Text(isArtist ? 'Artist Dashboard' : 'Hirer Dashboard'),
+        backgroundColor: Colors.transparent,
+        titleSpacing: 20,
+        title: const Text('JARVIS', style: TextStyle(
+          fontWeight: FontWeight.w900, letterSpacing: 2.2, fontSize: 18)),
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: _openNotifications,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.notifications_none),
-                if (_unreadNotifications > 0)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.error,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          _GlassIconButton(
+            icon: Icons.notifications_none_rounded,
+            badge: _unreadNotifications > 0,
+            onTap: _openNotifications,
           ),
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () async {
+          const SizedBox(width: 8),
+          _GlassIconButton(
+            icon: Icons.logout_rounded,
+            onTap: () async {
               await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
                 MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
             },
-            icon: const Icon(Icons.logout),
           ),
+          const SizedBox(width: 14),
         ],
       ),
       body: JarvisGlassBackdrop(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-          children: [
-            JarvisGlassCard(
-              margin: const EdgeInsets.only(bottom: 22),
-              padding: const EdgeInsets.all(20),
-              borderRadius: 26,
-              child: Row(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 650;
+              return ListView(
+                padding: EdgeInsets.fromLTRB(wide ? 28 : 18, 12, wide ? 28 : 18, 34),
                 children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFB28AFF), Color(0xFF6C4DCA)],
-                      ),
-                      border: Border.all(color: Colors.white.withOpacity(.45)),
-                    ),
-                    child: Center(
-                      child: Text(
-                        name.trim().isEmpty ? 'J' : name.trim()[0].toUpperCase(),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  JarvisGlassCard(
+                    borderRadius: 30,
+                    padding: EdgeInsets.all(wide ? 26 : 21),
+                    child: Stack(
                       children: [
-                        Text(
-                          'NAMASTE,',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.white70,
-                            letterSpacing: 1.8,
-                            fontWeight: FontWeight.w700,
+                        Positioned(
+                          right: -24, top: -32,
+                          child: Container(
+                            width: 150, height: 150,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF9D7BFF).withOpacity(.13),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          isArtist ? 'Your creative journey starts here.' : 'Discover talent. Create opportunities.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 54, height: 54,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(19),
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFFB99AFF), Color(0xFF6F55D9)],
+                                      begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                    boxShadow: [BoxShadow(
+                                      color: const Color(0xFF9B78FF).withOpacity(.28),
+                                      blurRadius: 22, spreadRadius: 1)],
+                                  ),
+                                  child: Center(child: Text(
+                                    name.trim().isEmpty ? 'J' : name.trim()[0].toUpperCase(),
+                                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('YOUR CREATIVE SPACE',
+                                      style: TextStyle(fontSize: 10, letterSpacing: 2,
+                                        color: Color(0xFFCDBBFF), fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 5),
+                                    Text('Namaste, $firstName',
+                                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w900)),
+                                  ],
+                                )),
+                                Icon(isArtist ? Icons.mic_external_on_rounded : Icons.movie_filter_rounded,
+                                  size: 27, color: const Color(0xFFD8C5FF)),
+                              ],
+                            ),
+                            const SizedBox(height: 22),
+                            Text(
+                              isArtist ? 'Your talent deserves the spotlight.' : 'Discover talent. Bring stories to life.',
+                              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w800, height: 1.15),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isArtist ? 'Find your next opportunity and build your creative identity.'
+                                : 'Connect with the right artists and move your next project forward.',
+                              style: const TextStyle(color: Colors.white70, height: 1.45),
+                            ),
+                            const SizedBox(height: 20),
+                            Row(children: [
+                              Expanded(child: _HeroPill(
+                                icon: isArtist ? Icons.stars_rounded : Icons.campaign_rounded,
+                                label: isArtist ? 'ARTIST SPACE' : 'HIRER SPACE')),
+                              const SizedBox(width: 9),
+                              Expanded(child: _HeroPill(
+                                icon: Icons.notifications_active_outlined,
+                                label: _unreadNotifications == 0 ? 'ALL CAUGHT UP' : '$_unreadNotifications NEW')),
+                            ]),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    isArtist ? Icons.auto_awesome : Icons.movie_filter_outlined,
-                    size: 30,
-                    color: const Color(0xFFD8C5FF),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Row(
-                children: [
-                  Text(
-                    'YOUR WORKSPACE',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white70,
+                  const SizedBox(height: 26),
+                  const _WorkspaceHeading(title: 'QUICK ACCESS', subtitle: 'Your everyday tools, all in one place'),
+                  const SizedBox(height: 13),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: actions.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: wide ? 4 : 2,
+                      crossAxisSpacing: 11,
+                      mainAxisSpacing: 11,
+                      childAspectRatio: wide ? 1.05 : 1.02,
                     ),
+                    itemBuilder: (context, index) => _WorkspaceActionCard(action: actions[index]),
                   ),
-                  const Spacer(),
-                  if (_unreadNotifications > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFB28AFF).withOpacity(.18),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: Colors.white24),
-                      ),
-                      child: Text(
-                        '$_unreadNotifications new',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            _DashboardTile(
-            icon: Icons.person_outline,
-            title: isArtist ? 'My Artist Profile' : 'Organization Profile',
-            subtitle: 'Profile details aur information',
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => ProfileScreen(isArtist: isArtist))),
-          ),
-          _DashboardTile(
-            icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
-            title: isArtist ? 'My Portfolio' : 'Manage Casting Projects',
-            subtitle: isArtist
-              ? 'Photos, videos aur showreel manage karein'
-              : 'Casting projects publish karein aur apni listings manage karein',
-            onTap: isArtist
-              ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen()))
-              : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: false))),
-          ),
-          if (isArtist)
-            _DashboardTile(
-              icon: Icons.fact_check_outlined,
-              title: 'Image Review & Appeals',
-              subtitle: 'Flagged portfolio photos ka status aur appeal',
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => const ImageReviewStatusScreen())),
-            ),
-          _DashboardTile(
-            icon: isArtist ? Icons.work_outline : Icons.search,
-            title: isArtist ? 'Casting Opportunities' : 'Find Artists',
-            subtitle: isArtist ? 'Relevant projects aur auditions dekhein' : 'Talent categories mein artists search karein',
-            onTap: isArtist
-              ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: true)))
-              : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublicArtistPortfolioScreen())),
-          ),
-          if (isArtist)
-            _DashboardTile(
-              icon: Icons.assignment_outlined,
-              title: 'My Applications',
-              subtitle: 'Apne submitted applications ka status dekhein',
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyApplicationsScreen())),
-            ),
-          if (isArtist)
-            _DashboardTile(
-              icon: Icons.event_available_outlined,
-              title: 'My Availability',
-              subtitle: 'Apni available dates aur schedule manage karein',
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => const ArtistAvailabilityScreen())),
-            ),
-          if (isArtist)
-            _DashboardTile(
-              icon: Icons.theater_comedy_outlined,
-              title: 'AI Audition Preparation',
-              subtitle: 'Script samjhein, practice plan aur self-review tips paayein',
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => const AiAuditionPreparationScreen())),
-            ),
-          _DashboardTile(
-            icon: Icons.auto_awesome,
-            title: 'JARVIS AI Assistant',
-            subtitle: isArtist
-              ? 'Smart casting matches aur profile improvement tips'
-              : 'AI profile guidance aur artist match insights',
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => AiAssistantScreen(isArtist: isArtist))),
-          ),
-            JarvisGlassCard(
-              margin: const EdgeInsets.only(top: 8, bottom: 4),
-              padding: const EdgeInsets.all(15),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.shield_moon_outlined, color: Color(0xFF8DE8CC), size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
+                  const SizedBox(height: 26),
+                  const _WorkspaceHeading(title: 'YOUR WORKSPACE', subtitle: 'More tools to manage your journey'),
+                  const SizedBox(height: 12),
+                  if (isArtist) ...[
+                    _WorkspaceListTile(
+                      icon: Icons.assignment_turned_in_outlined,
+                      title: 'My Applications',
+                      subtitle: 'Track submitted applications and audition status',
+                      onTap: () => _open(const MyApplicationsScreen())),
+                    _WorkspaceListTile(
+                      icon: Icons.event_available_outlined,
+                      title: 'My Availability',
+                      subtitle: 'Keep your availability and schedule updated',
+                      onTap: () => _open(const ArtistAvailabilityScreen())),
+                    _WorkspaceListTile(
+                      icon: Icons.fact_check_outlined,
+                      title: 'Image Review & Appeals',
+                      subtitle: 'Check portfolio photo review status',
+                      onTap: () => _open(const ImageReviewStatusScreen())),
+                    _WorkspaceListTile(
+                      icon: Icons.theater_comedy_outlined,
+                      title: 'AI Audition Preparation',
+                      subtitle: 'Get a practice plan and self-review tips',
+                      onTap: () => _open(const AiAuditionPreparationScreen())),
+                  ],
+                  JarvisGlassCard(
+                    margin: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.all(17),
+                    borderRadius: 22,
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Safe connections, better opportunities', style: TextStyle(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Chat sirf project application ke andar karein. OTP, password ya private contact details share na karein.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70, height: 1.4),
-                        ),
+                        Container(
+                          width: 42, height: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF8DE8CC).withOpacity(.12),
+                            borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(Icons.shield_moon_outlined,
+                            color: Color(0xFF8DE8CC))),
+                        const SizedBox(width: 13),
+                        const Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Create with confidence', style: TextStyle(fontWeight: FontWeight.w800)),
+                            SizedBox(height: 5),
+                            Text('Chat inside project applications. Never share OTPs, passwords or private account details.',
+                              style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 12)),
+                          ],
+                        )),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  Center(child: Text('JARVIS ENTERTAINMENT  •  CREATE  •  CONNECT  •  COLLABORATE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white38, fontSize: 9,
+                      letterSpacing: 1.15, fontWeight: FontWeight.w700))),
                 ],
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+class _WorkspaceAction {
+  const _WorkspaceAction({
+    required this.icon, required this.title, required this.subtitle,
+    required this.tint, required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color tint;
+  final VoidCallback onTap;
+}
+
+class _WorkspaceActionCard extends StatelessWidget {
+  const _WorkspaceActionCard({required this.action});
+  final _WorkspaceAction action;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(23),
+      onTap: action.onTap,
+      child: JarvisGlassCard(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.all(15),
+        borderRadius: 23,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 43, height: 43,
+              decoration: BoxDecoration(
+                color: action.tint.withOpacity(.14),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: action.tint.withOpacity(.28))),
+              child: Icon(action.icon, color: action.tint, size: 23)),
+            const Spacer(),
+            Text(action.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 5),
+            Text(action.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white60, fontSize: 10.5, height: 1.3)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _WorkspaceHeading extends StatelessWidget {
+  const _WorkspaceHeading({required this.title, required this.subtitle});
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: const TextStyle(
+        fontSize: 11, letterSpacing: 1.7, fontWeight: FontWeight.w900,
+        color: Color(0xFFD5C5FF))),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+    ],
+  );
+}
+
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(.07),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: Colors.white.withOpacity(.13))),
+    child: Row(children: [
+      Icon(icon, size: 15, color: const Color(0xFFD8C5FF)),
+      const SizedBox(width: 7),
+      Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 9, letterSpacing: .7, fontWeight: FontWeight.w800))),
+    ]),
+  );
+}
+
+class _GlassIconButton extends StatelessWidget {
+  const _GlassIconButton({required this.icon, required this.onTap, this.badge = false});
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool badge;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: JarvisGlassCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
+      borderRadius: 14,
+      child: IconButton(
+        visualDensity: VisualDensity.compact,
+        tooltip: badge ? 'Notifications ($badge unread)' : null,
+        onPressed: onTap,
+        icon: Stack(clipBehavior: Clip.none, children: [
+          Icon(icon, size: 20),
+          if (badge) Positioned(right: -2, top: -2,
+            child: Container(width: 8, height: 8,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF83BD), shape: BoxShape.circle))),
+        ]),
+      ),
+    ),
+  );
+}
+
+class _WorkspaceListTile extends StatelessWidget {
+  const _WorkspaceListTile({
+    required this.icon, required this.title, required this.subtitle, required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(19),
+        onTap: onTap,
+        child: JarvisGlassCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          borderRadius: 19,
+          child: Row(children: [
+            Container(width: 39, height: 39,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(.08),
+                borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: const Color(0xFFD8C5FF), size: 20)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 10.5)),
+              ],
+            )),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
 
 
