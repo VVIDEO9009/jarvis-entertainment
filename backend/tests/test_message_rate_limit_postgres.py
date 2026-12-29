@@ -13,7 +13,8 @@ import pytest
 from sqlalchemy import create_engine, func
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base\nfrom app.models import CastingApplication, CastingMessage, CastingProject, User
+from app.database import Base
+from app.models import CastingApplication, CastingMessage, CastingProject, User
 from app.routes_messages import enforce_message_rate_limit
 
 
