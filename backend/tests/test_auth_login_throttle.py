@@ -27,6 +27,7 @@ def _client_and_session():
         password_hash=hash_password("CorrectHorseBattery9!"),
         role="artist",
         is_active=True,
+        email_verified=True,
     ))
     db.commit()
     db.close()
@@ -175,6 +176,7 @@ def test_many_known_accounts_from_one_ip_share_the_ip_limit():
                     password_hash=password_hash,
                     role="artist",
                     is_active=True,
+                    email_verified=True,
                 )
                 for index in range(29)
             ])
