@@ -581,6 +581,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
+  List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
   List<Map<String, dynamic>> _accountActions = [];
   bool _loading = true;
@@ -618,6 +619,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
+      final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
       final managedUsers = await _api.getAdminUsers(token);
       final accountActions = await _api.getAdminAccountActions(token);
       if (!mounted) return;
@@ -625,6 +627,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _overview = overview;
         _reports = reports;
         _photoVerifications = photoVerifications;
+        _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
         _accountActions = accountActions;
         _loading = false;
@@ -652,6 +655,59 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
+  }
+
+  Future<void> _reviewImage(Map<String, dynamic> review, String decision) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'approved' ? 'Approve portfolio image' : 'Reject portfolio image'),
+        content: TextField(
+          controller: noteController, maxLength: 500, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()),
+            child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.reviewAdminImage(
+        token: await _token(), reviewId: review['id'] as int,
+        decision: decision, reviewNote: note);
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Widget _quarantinedImage(Map<String, dynamic> review) {
+    final relative = review['image_url']?.toString() ?? '';
+    if (relative.isEmpty) return const SizedBox.shrink();
+    final url = Uri.parse(ApiService.baseUrl).resolve(relative).toString();
+    return FutureBuilder<String>(
+      future: _token(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox(height: 120,
+          child: Center(child: CircularProgressIndicator()));
+        return Image.network(
+          url,
+          headers: _verificationImageHeaders(url, snapshot.data!),
+          height: 180, width: double.infinity, fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Text('Quarantined image load nahi hui.'),
+        );
+      },
+    );
   }
 
   Future<void> _reviewPhoto(
@@ -977,6 +1033,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                       ],
                     ),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Portfolio Image Safety Review',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_imageReviews.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.verified_outlined),
+                    title: Text('No pending image reviews'),
+                  )),
+                ..._imageReviews.map((review) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Image #${review['id']} • ${review['status']}',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('Artist: ${review['artist_name']} • User #${review['owner_user_id']}'),
+                      Text('Detected: ${(review['detected_categories'] as List? ?? []).join(', ')}'),
+                      if ((review['appeal_reason'] as String? ?? '').isNotEmpty)
+                        Text('Artist appeal: ${review['appeal_reason']}'),
+                      const SizedBox(height: 8),
+                      _quarantinedImage(review),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewImage(review, 'rejected'),
+                          child: const Text('REJECT')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewImage(review, 'approved'),
+                          child: const Text('APPROVE')),
+                      ]),
+                    ]),
                   ),
                 )),
                 const SizedBox(height: 20),
