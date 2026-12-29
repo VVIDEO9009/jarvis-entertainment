@@ -442,10 +442,12 @@ class RoleDashboard extends StatelessWidget {
                 builder: (_) => const MyApplicationsScreen(),
               )),
             ),
-          _DashboardTile(
-            icon: Icons.chat_bubble_outline,
-            title: 'Messages',
-            subtitle: 'Secure communication (coming next)',
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.shield_outlined),
+              title: Text('Secure Casting Communication'),
+              subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
+            ),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -756,6 +758,20 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.lock_outline),
+                            label: const Text('OPEN SECURE CHAT'),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => CastingChatScreen(
+                                applicationId: a['id'] as int,
+                                title: a['artist_name'] as String? ?? 'Artist',
+                              ),
+                            )),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -827,6 +843,16 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                       '\n' + (item['message'] ?? '').toString(),
                     ),
                     isThreeLine: true,
+                    trailing: IconButton(
+                      tooltip: 'Open secure casting chat',
+                      icon: const Icon(Icons.lock_outline),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => CastingChatScreen(
+                          applicationId: item['id'] as int,
+                          title: item['project_title'] as String? ?? 'Casting project',
+                        ),
+                      )),
+                    ),
                   ),
                 );
               },
@@ -1629,6 +1655,174 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
           ),
         ],
       ),
+    ),
+  );
+}
+
+
+
+class CastingChatScreen extends StatefulWidget {
+  const CastingChatScreen({
+    super.key, required this.applicationId, required this.title,
+  });
+  final int applicationId;
+  final String title;
+
+  @override
+  State<CastingChatScreen> createState() => _CastingChatScreenState();
+}
+
+class _CastingChatScreenState extends State<CastingChatScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _message = TextEditingController();
+  final _scroll = ScrollController();
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+  int _lastId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _message.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await _api.getCastingMessages(
+        token: await _token(), applicationId: widget.applicationId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages = rows;
+        _lastId = rows.isEmpty ? 0 : rows.last['id'] as int;
+        _error = null;
+        _loading = false;
+      });
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : 'Chat load nahi ho paayi.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await _api.sendCastingMessage(
+        token: await _token(),
+        applicationId: widget.applicationId,
+        body: text,
+      );
+      _message.clear();
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.title),
+      actions: [
+        IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+      ],
+    ),
+    body: Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: const Text(
+            'JARVIS secure chat: phone number, email, external links aur social handles share karna allowed nahi hai.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+        Expanded(
+          child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+              ? Center(child: Text(_error!, textAlign: TextAlign.center))
+              : _messages.isEmpty
+                ? const Center(child: Text('Abhi conversation shuru nahi hui.'))
+                : ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final item = _messages[index];
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(item['body'] as String? ?? ''),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _message,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      hintText: 'Project ke baare mein message likhein...',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending
+                    ? const SizedBox(
+                        width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }
