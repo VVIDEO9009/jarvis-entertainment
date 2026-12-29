@@ -1,4 +1,7 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
@@ -22,10 +25,15 @@ def artist_recommendations(
     portfolio_count = db.query(PortfolioItem).filter_by(
         artist_user_id=user.id, is_public=True
     ).count()
+    now = datetime.now(timezone.utc)
     projects = (
         db.query(CastingProject)
         .join(User, CastingProject.hirer_user_id == User.id)
-        .filter(CastingProject.status == "open", User.is_active.is_(True))
+        .filter(
+            CastingProject.status == "open",
+            User.is_active.is_(True),
+            or_(CastingProject.deadline.is_(None), CastingProject.deadline > now),
+        )
         .order_by(CastingProject.created_at.desc())
         .limit(200)
         .all()
@@ -73,14 +81,26 @@ def hirer_artist_matches(
         db.query(CastingApplication, User, ArtistProfile)
         .join(User, CastingApplication.artist_user_id == User.id)
         .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
-        .filter(CastingApplication.project_id == project_id, User.is_active.is_(True))
+        .filter(
+            CastingApplication.project_id == project_id,
+            CastingApplication.status != "withdrawn",
+            User.is_active.is_(True),
+        )
         .all()
     )
+    artist_ids = [artist.id for _, artist, _ in rows]
+    portfolio_counts = {}
+    if artist_ids:
+        portfolio_rows = (
+            db.query(PortfolioItem.artist_user_id, func.count(PortfolioItem.id))
+            .filter(PortfolioItem.artist_user_id.in_(artist_ids), PortfolioItem.is_public.is_(True))
+            .group_by(PortfolioItem.artist_user_id)
+            .all()
+        )
+        portfolio_counts = {artist_id: count for artist_id, count in portfolio_rows}
     results = []
     for application, artist, profile in rows:
-        portfolio_count = db.query(PortfolioItem).filter_by(
-            artist_user_id=artist.id, is_public=True
-        ).count()
+        portfolio_count = portfolio_counts.get(artist.id, 0)
         score, reasons = score_artist_for_project(
             artist_category=profile.category if profile else None,
             artist_city=profile.city if profile else None,
@@ -121,7 +141,7 @@ def get_profile_coaching(
             "portfolio_count": count,
             "organization_name": None,
         }
-    else:
+    elif user.role == "hirer":
         hirer = db.query(HirerProfile).filter_by(user_id=user.id).first()
         facts = {
             "role": "hirer",
@@ -130,6 +150,8 @@ def get_profile_coaching(
             "portfolio_count": 0,
             "organization_name": hirer.organization_name if hirer else None,
         }
+    else:
+        raise HTTPException(status_code=403, detail="Artist or hirer account required.")
 
     local_tips = profile_coaching(**facts)
     provider_tips = enhance_profile_coaching(**facts)
