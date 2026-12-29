@@ -6,14 +6,26 @@ import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'glass_ui.dart';
+import 'push_notification_service.dart';
+
+final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() => runApp(const JarvisEntertainmentApp());
+
+void _openNotificationInbox() {
+  final navigator = jarvisNavigatorKey.currentState;
+  if (navigator == null) return;
+  navigator.push(
+    MaterialPageRoute(builder: (_) => const NotificationScreen()),
+  );
+}
 
 class JarvisEntertainmentApp extends StatelessWidget {
   const JarvisEntertainmentApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: jarvisNavigatorKey,
     title: 'JARVIS ENTERTAINMENT',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
@@ -322,6 +334,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         throw ApiException('Verification response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
+      await PushNotificationService.instance.start(onNotificationTap: _openNotificationInbox);
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -848,6 +861,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
+              await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
@@ -1399,6 +1413,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _logout() async {
+    await PushNotificationService.instance.stop();
     await _storage.clearToken();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(context,
