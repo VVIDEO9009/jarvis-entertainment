@@ -122,16 +122,40 @@ Report review records a moderation decision; it does not automatically suspend a
 - Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
 
 
-## Optional AI provider for profile coaching
+## Optional AI provider and Real AI Brain
 
-The deterministic matching and local profile coach work without external AI credentials. To enable enhanced profile-coaching suggestions, configure an OpenAI-compatible Chat Completions endpoint in the backend environment:
+JARVIS has a provider-independent local AI layer and an optional OpenAI-compatible Chat Completions provider. The local matching and coaching paths remain available when no external provider is configured.
+
+### Backend configuration
+
+Set these variables only in the backend hosting environment (or your local backend shell):
 
 ```bash
-export AI_API_BASE_URL="https://api.openai.com/v1"
-export AI_API_KEY="your-provider-issued-key"
-export AI_MODEL="your-enabled-model"
+AI_API_BASE_URL="https://api.openai.com/v1"
+AI_API_KEY="your-provider-issued-key"
+AI_MODEL="your-enabled-model"
 ```
 
-The provider integration is opt-in: without all required settings, the API uses the local deterministic coach. Only role, artist category, city, public portfolio sample count, and whether an organization name is present are sent. Names, email addresses, phone numbers, photos, biographies, and messages are not sent. Remote endpoints must use HTTPS; HTTP is permitted only for localhost development. Requests have a short timeout, redirects are disabled, provider errors are not exposed to clients, and local coaching remains the fallback. Provider suggestions are guidance only and never make casting or hiring decisions.
+All three settings are required to activate the remote provider. The base URL must use HTTPS; plain HTTP is accepted only for localhost development. Requests use short connection/response timeouts and do not follow redirects. Missing settings, malformed responses, or provider errors return control to the local deterministic fallback.
+
+Never place the API key in Flutter/mobile configuration, source control, client responses, or chat messages. Use the hosting platform's encrypted secret/environment-variable manager. Do not paste secrets into support conversations.
+
+### AI capabilities
+
+- `GET /api/v1/ai/recommendations` — explainable artist-to-open-project recommendations.
+- `GET /api/v1/ai/projects/{project_id}/matches` — explainable artist matches for the owning hirer's project.
+- `GET /api/v1/ai/profile-coach` — profile-completeness suggestions.
+- `POST /api/v1/ai/casting-brief-coach` — helps a hirer improve a draft casting brief.
+- `POST /api/v1/ai/audition-preparation` — gives an artist role understanding, practice ideas, performance tips, and a self-review checklist.
+
+The matching engine is local and explainable; it uses job-relevant information such as category, keywords, city, and portfolio completeness. It does not use sensitive traits. Recommendations are suggestions, not hiring decisions.
+
+### External AI consent and data handling
+
+Remote AI processing is disabled by default for profile coaching, casting brief coaching, and audition preparation. The authenticated user must explicitly opt in for each applicable request. Without that opt-in, the app uses local guidance.
+
+Profile coaching sends only limited profile-completeness facts (role, category, city, portfolio sample count, and whether an organization name is present). It does not send names, email, phone, photos, free-form biography, or messages. Casting and audition text is bounded and obvious email/phone patterns are redacted before provider submission. Treat this redaction as a protective filter, not a guarantee that every personal detail is removed; users should avoid including sensitive or unnecessary personal information in text they choose to submit.
+
+Provider output is validated, bounded, and treated as untrusted. Provider failures or malformed output fall back locally. AI must not score, rank, pass/fail artists, predict selection, or make consequential hiring decisions.
 
 Keep the API key in the hosting provider's secret/environment manager. Never commit it to Git or put it in the Flutter app.
