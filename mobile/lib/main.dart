@@ -2216,8 +2216,10 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                         OutlinedButton(
                           onPressed: () => _appeal(review),
                           child: const Text('APPEAL THIS DECISION')),
-                      if (status == 'approved')
-                        const Text('Approved. You can now add this image URL to your portfolio.'),
+                      if (status == 'approved') ...[
+                        const Text('Approved. Add this private image URL to your portfolio item:'),
+                        SelectableText(review['media_url']?.toString() ?? 'URL unavailable'),
+                      ],
                     ]),
                   ));
                 }).toList(),
