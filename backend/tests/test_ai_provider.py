@@ -86,3 +86,49 @@ def test_provider_failure_returns_none_without_leaking_error(monkeypatch):
         role="hirer", category=None, city=None, portfolio_count=0,
         organization_name="Studio",
     ) is None
+
+
+
+def test_casting_brief_coach_sends_sanitized_hirer_draft_and_validates_output(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    captured = {}
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "suggested_title": "Lead Actor for Short Film",
+                "improved_description": "Seeking an experienced actor for a short film.",
+                "checklist": ["Add audition deadline."],
+                "fairness_notes": ["Keep requirements role-related."],
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    result = ai_provider.enhance_casting_brief(
+        title="Actor wanted",
+        category="Acting",
+        city="Ayodhya",
+        description="Contact me at producer@example.com or call 9876543210. Seeking an actor for a short film.",
+        compensation="Paid",
+        audition_details="Send a self-tape.",
+    )
+
+    assert result["suggested_title"] == "Lead Actor for Short Film"
+    assert result["checklist"] == ["Add audition deadline."]
+    sent = captured["json"]["messages"][1]["content"]
+    assert "producer@example.com" not in sent
+    assert "9876543210" not in sent
+    assert "[contact removed]" in sent
+    assert "[phone removed]" in sent
+
+
+def test_casting_brief_coach_is_disabled_without_provider(monkeypatch):
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    assert ai_provider.enhance_casting_brief(
+        title="Actor wanted",
+        category="Acting",
+        description="Seeking an actor for a short film project.",
+    ) is None
