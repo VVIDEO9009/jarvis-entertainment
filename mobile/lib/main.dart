@@ -4365,25 +4365,35 @@ class _DashboardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => JarvisGlassCard(
     margin: const EdgeInsets.only(bottom: 11),
-    borderRadius: 19,
+    borderRadius: 21,
     child: Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(21),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
           child: Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
-                  color: const Color(0xFFB28AFF).withOpacity(.16),
-                  border: Border.all(color: Colors.white.withOpacity(.18)),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withOpacity(.22)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF9B78FF).withOpacity(.12),
+                      blurRadius: 14,
+                    ),
+                  ],
                 ),
-                child: Icon(icon, size: 23, color: const Color(0xFFE0D2FF)),
+                child: Icon(icon, size: 25, color: const Color(0xFFE7DCFF)),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -4393,10 +4403,11 @@ class _DashboardTile extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .1,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -4408,7 +4419,17 @@ class _DashboardTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Colors.white60),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(.07),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withOpacity(.13)),
+                ),
+                child: const Icon(Icons.arrow_forward_rounded,
+                  size: 17, color: Colors.white70),
+              ),
             ],
           ),
         ),
@@ -4416,7 +4437,6 @@ class _DashboardTile extends StatelessWidget {
     ),
   );
 }
-
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.isArtist});
