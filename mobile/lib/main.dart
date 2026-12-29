@@ -448,6 +448,15 @@ class _RoleDashboardState extends State<RoleDashboard> {
               subtitle: 'Apne submitted applications ka status dekhein',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyApplicationsScreen())),
             ),
+          _DashboardTile(
+            icon: Icons.auto_awesome,
+            title: 'JARVIS AI Assistant',
+            subtitle: isArtist
+              ? 'Smart casting matches aur profile improvement tips'
+              : 'AI profile guidance aur artist match insights',
+            onTap: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => AiAssistantScreen(isArtist: isArtist))),
+          ),
           const Card(child: ListTile(
             leading: Icon(Icons.shield_outlined),
             title: Text('Secure Casting Communication'),
@@ -458,6 +467,99 @@ class _RoleDashboardState extends State<RoleDashboard> {
     );
   }
 }
+
+class AiAssistantScreen extends StatefulWidget {
+  const AiAssistantScreen({super.key, required this.isArtist});
+  final bool isArtist;
+  @override
+  State<AiAssistantScreen> createState() => _AiAssistantScreenState();
+}
+
+class _AiAssistantScreenState extends State<AiAssistantScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = true;
+  String? _error;
+  List<String> _tips = [];
+  List<Map<String, dynamic>> _recommendations = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      final coach = await _api.getAiProfileCoaching(token);
+      final tips = (coach['tips'] as List? ?? []).map((e) => e.toString()).toList();
+      final recommendations = widget.isArtist
+        ? await _api.getAiRecommendations(token) : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        _tips = tips;
+        _recommendations = recommendations;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() { _error = e.message; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { _error = 'AI Assistant abhi load nahi ho paaya.'; _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('JARVIS AI Assistant')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              const Card(child: ListTile(
+                leading: Icon(Icons.auto_awesome),
+                title: Text('JARVIS AI Insights'),
+                subtitle: Text('Smart recommendations to support your decisions. You remain in control.'),
+              )),
+              Text('Profile Improvement Tips',
+                style: Theme.of(context).textTheme.titleLarge),
+              ..._tips.map((tip) => Card(child: ListTile(
+                leading: const Icon(Icons.lightbulb_outline),
+                title: Text(tip),
+              ))),
+              if (widget.isArtist) ...[
+                const SizedBox(height: 12),
+                Text('Recommended Casting',
+                  style: Theme.of(context).textTheme.titleLarge),
+                if (_recommendations.isEmpty)
+                  const Card(child: ListTile(
+                    title: Text('No matching open casting projects yet.'),
+                    subtitle: Text('Complete your profile and check again later.'),
+                  )),
+                ..._recommendations.map((item) {
+                  final project = Map<String, dynamic>.from(item['project'] as Map);
+                  final score = item['match_score'] ?? 0;
+                  final reasons = (item['reasons'] as List? ?? []).join(' ');
+                  return Card(child: ListTile(
+                    leading: CircleAvatar(child: Text('$score')),
+                    title: Text(project['title']?.toString() ?? 'Casting'),
+                    subtitle: Text('${project['category'] ?? ''} • ${project['city'] ?? ''}\n$reasons'),
+                    isThreeLine: true,
+                  ));
+                }),
+              ],
+              const SizedBox(height: 12),
+              const Text('AI matching is an early rule-based version. Scores are suggestions, not guarantees or automatic selection decisions.'),
+            ]),
+          ),
+  );
+}
+
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
