@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import case, or_
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -256,6 +256,7 @@ def apply_to_casting_project(
     payload: CastingApplicationCreate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -284,6 +285,7 @@ def apply_to_casting_project(
     db.add(application)
     create_notification(
         db,
+        background_tasks=background_tasks,
         user_id=project.hirer_user_id,
         title="New casting application",
         body=f"{user.full_name} applied to {project.title}.",
@@ -301,6 +303,7 @@ def withdraw_my_application(
     project_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -319,6 +322,7 @@ def withdraw_my_application(
     if project is not None:
         create_notification(
             db,
+            background_tasks=background_tasks,
             user_id=project.hirer_user_id,
             title="Casting application withdrawn",
             body=f"{user.full_name} withdrew their application for {project.title}.",
@@ -370,6 +374,7 @@ def update_application_status(
     payload: CastingApplicationStatusUpdate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(
@@ -397,6 +402,7 @@ def update_application_status(
     application.status = payload.status
     create_notification(
         db,
+        background_tasks=background_tasks,
         user_id=application.artist_user_id,
         title="Casting application update",
         body=f"Your application for {project.title} was {payload.status}.",
@@ -464,6 +470,7 @@ def schedule_or_reschedule_audition(
     payload: AuditionInvitationUpsert,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
@@ -503,6 +510,7 @@ def schedule_or_reschedule_audition(
     invitation.status = "scheduled"
     create_notification(
         db,
+        background_tasks=background_tasks,
         user_id=application.artist_user_id,
         title="Audition scheduled",
         body=f"Your audition for {project.title} has been scheduled. Open the application for details.",
@@ -529,6 +537,7 @@ def respond_to_audition(
     payload: AuditionInvitationResponseUpdate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -549,6 +558,7 @@ def respond_to_audition(
     decision = "accepted" if payload.status == "accepted" else "declined"
     create_notification(
         db,
+        background_tasks=background_tasks,
         user_id=project.hirer_user_id,
         title=f"Audition {decision}",
         body=f"{user.full_name} {decision} the audition invitation for {project.title}.",
@@ -570,6 +580,7 @@ def cancel_audition(
     application_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
@@ -585,6 +596,7 @@ def cancel_audition(
         invitation.status = "cancelled"
         create_notification(
             db,
+            background_tasks=background_tasks,
             user_id=application.artist_user_id,
             title="Audition cancelled",
             body=f"The audition for {project.title} has been cancelled.",
