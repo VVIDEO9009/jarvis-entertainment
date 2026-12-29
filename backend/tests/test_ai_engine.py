@@ -25,6 +25,32 @@ def test_artist_match_handles_missing_profile_fields():
     assert any("portfolio" in reason.lower() for reason in reasons)
 
 
+def test_artist_match_uses_casting_brief_keywords():
+    score, reasons = score_artist_for_project(
+        artist_category="Actor",
+        artist_city="Ayodhya",
+        portfolio_count=0,
+        project_category="Performer",
+        project_city="Lucknow",
+        project_text="Seeking an actor for a short film role.",
+    )
+    assert score == 15
+    assert any("brief includes keywords" in reason for reason in reasons)
+
+
+def test_unrelated_casting_brief_does_not_add_keyword_bonus():
+    score, reasons = score_artist_for_project(
+        artist_category="Singer",
+        artist_city="Ayodhya",
+        portfolio_count=0,
+        project_category="Singer",
+        project_city="Lucknow",
+        project_text="Seeking a dancer for a stage performance.",
+    )
+    assert score == 65
+    assert not any("brief includes keywords" in reason for reason in reasons)
+
+
 def test_artist_profile_coach_suggests_missing_category_city_and_portfolio():
     tips = profile_coaching(
         role="artist", category=None, city=None, portfolio_count=0
