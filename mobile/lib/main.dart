@@ -2348,8 +2348,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
       if (!mounted) return;
       setState(() {
         _messages = rows;
-        _lastId = rows.isEmpty ? 0 : rows.last['id'] as int;
-        _error = null;
+                _error = null;
         _loading = false;
       });
       if (_scroll.hasClients) {
