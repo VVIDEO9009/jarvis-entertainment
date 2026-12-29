@@ -6425,7 +6425,7 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                         ),
                       ],
                     ]),
-                  ));
+                  );
                 }).toList(),
               ),
             ),
