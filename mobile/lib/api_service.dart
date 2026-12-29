@@ -235,6 +235,17 @@ class ApiService {
     throw ApiException(detail is String ? detail : 'Applications load nahi ho paayi.');
   }
 
+  Future<void> updateApplicationStatus({
+    required String token,
+    required int projectId,
+    required int applicationId,
+    required String status,
+  }) async {
+    await _send('PATCH',
+      '/api/v1/casting-projects/$projectId/applications/$applicationId',
+      token: token, body: {'status': status});
+  }
+
   Future<List<Map<String, dynamic>>> getMyApplications(String token) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/v1/casting-projects/my-applications'),
