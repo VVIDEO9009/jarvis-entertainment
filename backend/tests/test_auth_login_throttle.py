@@ -21,7 +21,7 @@ def _client_and_session():
     db = testing_session()
     db.add(User(
         full_name="Login Security Test",
-        email="login-security@example.test",
+        email="login-security@example.com",
         password_hash=hash_password("CorrectHorseBattery9!"),
         role="artist",
         is_active=True,
@@ -46,20 +46,20 @@ def test_login_locks_after_five_failed_attempts_and_returns_retry_after():
     try:
         for attempt in range(4):
             response = client.post("/api/v1/auth/login", json={
-                "email": "login-security@example.test",
+                "email": "login-security@example.com",
                 "password": f"WrongPassword{attempt}!",
             })
             assert response.status_code == 401
 
         fifth = client.post("/api/v1/auth/login", json={
-            "email": "login-security@example.test",
+            "email": "login-security@example.com",
             "password": "StillWrongPassword!",
         })
         assert fifth.status_code == 429
         assert int(fifth.headers["Retry-After"]) > 0
 
         blocked = client.post("/api/v1/auth/login", json={
-            "email": "login-security@example.test",
+            "email": "login-security@example.com",
             "password": "CorrectHorseBattery9!",
         })
         assert blocked.status_code == 429
@@ -83,13 +83,13 @@ def test_successful_login_clears_failed_attempt_bucket():
     try:
         for attempt in range(2):
             response = client.post("/api/v1/auth/login", json={
-                "email": "login-security@example.test",
+                "email": "login-security@example.com",
                 "password": f"WrongPassword{attempt}!",
             })
             assert response.status_code == 401
 
         success = client.post("/api/v1/auth/login", json={
-            "email": "login-security@example.test",
+            "email": "login-security@example.com",
             "password": "CorrectHorseBattery9!",
         })
         assert success.status_code == 200
