@@ -99,6 +99,13 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert first.json()["artist_confirmed"] is False
             assert first.json()["completed"] is False
 
+            current["user"] = artist
+            pending_notifications = client.get("/api/v1/notifications")
+            assert pending_notifications.status_code == 200
+            assert len([n for n in pending_notifications.json()
+                        if n["kind"] == "casting_completion_confirmation"]) == 1
+
+            current["user"] = hirer
             # Repeated confirmation is idempotent.
             repeated = client.post(f"{base}/completion/confirm")
             assert repeated.status_code == 200
@@ -113,13 +120,25 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert second.status_code == 200
             assert second.json()["completed"] is True
 
+            for participant in (hirer, artist):
+                current["user"] = participant
+                completed_notifications = client.get("/api/v1/notifications")
+                assert len([n for n in completed_notifications.json()
+                            if n["kind"] == "casting_completed"]) == 1
+
+            current["user"] = artist
             artist_review = client.post(
                 f"{base}/reviews",
                 json={"rating": 4, "comment": "Professional and punctual."},
             )
             assert artist_review.status_code == 201
             assert artist_review.json()["reviewee_user_id"] == hirer.id
+            current["user"] = hirer
+            received_review_notifications = client.get("/api/v1/notifications")
+            assert len([n for n in received_review_notifications.json()
+                        if n["kind"] == "casting_review_received"]) == 1
 
+            current["user"] = artist
             duplicate = client.post(f"{base}/reviews", json={"rating": 5})
             assert duplicate.status_code == 409
 
