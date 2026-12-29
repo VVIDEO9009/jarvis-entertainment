@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
-from app.models import AuditionInvitation, CastingApplication, CastingProject, User
+from app.models import AuditionInvitation, CastingApplication, CastingProject, Notification, User
 
 
 def test_only_application_artist_can_accept_or_decline_scheduled_audition():
@@ -83,7 +83,7 @@ def test_only_application_artist_can_accept_or_decline_scheduled_audition():
             assert accepted.status_code == 200, accepted.text
             assert accepted.json()["status"] == "accepted"
 
-            # Repeating the same response is idempotent.
+            # Repeating the same response is idempotent and does not duplicate notices.
             repeated = client.patch(url, json={"status": "accepted"})
             assert repeated.status_code == 200
             assert repeated.json()["status"] == "accepted"
@@ -93,11 +93,20 @@ def test_only_application_artist_can_accept_or_decline_scheduled_audition():
             assert changed.status_code == 409
 
             session = TestingSession()
-            saved = session.query(AuditionInvitation).filter_by(
-                application_id=application.id
-            ).first()
-            assert saved.status == "accepted"
-            session.close()
+            try:
+                saved = session.query(AuditionInvitation).filter_by(
+                    application_id=application.id
+                ).first()
+                assert saved.status == "accepted"
+
+                hirer_notices = session.query(Notification).filter_by(
+                    user_id=hirer.id, kind="audition", related_id=application.id
+                ).all()
+                assert len(hirer_notices) == 1
+                assert hirer_notices[0].title == "Audition accepted"
+                assert "accepted" in hirer_notices[0].body
+            finally:
+                session.close()
     finally:
         app.dependency_overrides.clear()
         db.close()
