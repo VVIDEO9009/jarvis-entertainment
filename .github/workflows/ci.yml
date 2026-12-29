@@ -50,19 +50,24 @@ jobs:
       - name: Generate Android platform scaffold
         working-directory: mobile
         run: flutter create --platforms=android .
-      - name: Commit generated Android platform files
+      - name: Generate iOS platform scaffold
+        working-directory: mobile
+        run: flutter create --platforms=ios .
+      - name: Commit generated Android and iOS platform files
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          git add mobile/android
+          git add mobile/android mobile/ios
           if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(android): add generated platform scaffold"
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: add generated mobile platform scaffolds"
             git push origin HEAD:main
           fi
-      - name: Upload generated Android platform files
+      - name: Upload generated mobile platform files
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-entertainment-android-scaffold
-          path: mobile/android/
+          name: jarvis-entertainment-mobile-scaffolds
+          path: |
+            mobile/android/
+            mobile/ios/
           if-no-files-found: error
           retention-days: 7
       - name: Build Android debug APK
