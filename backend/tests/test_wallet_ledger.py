@@ -104,3 +104,25 @@ def test_wallet_read_apis_start_with_zero_balance_and_no_payment_activation(db):
         assert transactions.json()["items"] == []
     finally:
         app.dependency_overrides.clear()
+
+
+
+def test_wallet_ledger_entries_cannot_be_updated_or_deleted(db):
+    session, user = db
+    entry = post_wallet_entry(
+        session, user_id=user.id, entry_type="credit", amount_paise=500,
+        reference_type="test", reference_id="immutable-1",
+        idempotency_key="wallet-immutable-1", description="Immutable credit",
+    )
+    session.commit()
+    entry.description = "Tampered description"
+    with pytest.raises(ValueError, match="append-only"):
+        session.commit()
+    session.rollback()
+
+    entry = session.query(WalletLedgerEntry).filter_by(idempotency_key="wallet-immutable-1").one()
+    session.delete(entry)
+    with pytest.raises(ValueError, match="append-only"):
+        session.commit()
+    session.rollback()
+    assert session.query(WalletLedgerEntry).count() == 1
