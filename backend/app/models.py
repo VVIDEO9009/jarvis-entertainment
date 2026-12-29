@@ -305,7 +305,7 @@ class AuditionInvitation(Base):
 
 
 class AuthLoginAttempt(Base):
-    """Persistent per-email/IP failed-login bucket for distributed API workers."""
+    """Persistent per-identity request bucket for login and AI abuse controls."""
 
     __tablename__ = "auth_login_attempts"
 
