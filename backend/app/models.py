@@ -346,6 +346,25 @@ class PasswordResetCode(Base):
 
 
 
+
+class UserProfilePhoto(Base):
+    """Current profile photo association; media ownership remains with the uploader."""
+
+    __tablename__ = "user_profile_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    uploaded_media_id: Mapped[int] = mapped_column(
+        ForeignKey("uploaded_media.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
 class ArtistFollow(Base):
     """A user following an artist; fans are the artist-role subset of followers."""
 
