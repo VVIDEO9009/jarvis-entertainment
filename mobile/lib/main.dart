@@ -1746,6 +1746,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _city = TextEditingController();
   final _organization = TextEditingController();
   final _organizationType = TextEditingController();
+  final _experienceYears = TextEditingController(text: '0');
+  final _skills = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = true;
