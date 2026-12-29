@@ -74,11 +74,6 @@ def test_artist_can_save_and_read_profile_details_and_public_bio():
             })
             assert invalid.status_code == 422
 
-            db.add(ArtistProfileBio(
-                artist_user_id=artist.id,
-                bio="Professional actor with theatre experience.",
-                languages="Hindi, English, Awadhi",
-            ))
             db.add(PortfolioItem(
                 artist_user_id=artist.id,
                 title="Theatre Portfolio",
