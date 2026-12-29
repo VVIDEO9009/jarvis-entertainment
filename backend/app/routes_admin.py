@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +13,8 @@ from .models import (
     CastingMessage,
     CastingMessageReport,
     CastingProject,
+    CastingReview,
+    CastingReviewReport,
     ArtistProfile,
     HirerProfile,
     PhotoVerification,
@@ -299,3 +301,99 @@ def get_managed_user_details(
             }
 
     return result
+
+
+class AdminCastingReviewReportResponse(BaseModel):
+    id: int
+    review_id: int
+    rating: int
+    comment: str | None
+    review_status: str
+    reporter_user_id: int
+    reason: str
+    details: str | None
+    status: str
+    created_at: datetime
+
+
+class AdminCastingReviewReportDecision(BaseModel):
+    decision: str = Field(pattern="^(hide|dismiss)$")
+    admin_note: str | None = Field(default=None, max_length=500)
+
+
+@router.get("/casting-review-reports", response_model=list[AdminCastingReviewReportResponse])
+def list_casting_review_reports(
+    report_status: str = Query(default="pending", alias="status", pattern="^(pending|resolved|dismissed|all)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(CastingReviewReport, CastingReview).join(
+        CastingReview, CastingReviewReport.review_id == CastingReview.id
+    )
+    if report_status != "all":
+        query = query.filter(CastingReviewReport.status == report_status)
+    rows = query.order_by(
+        CastingReviewReport.created_at.desc(), CastingReviewReport.id.desc()
+    ).offset(offset).limit(limit).all()
+    return [
+        AdminCastingReviewReportResponse(
+            id=report.id,
+            review_id=review.id,
+            rating=review.rating,
+            comment=review.comment,
+            review_status=review.moderation_status,
+            reporter_user_id=report.reporter_user_id,
+            reason=report.reason,
+            details=report.details,
+            status=report.status,
+            created_at=report.created_at,
+        )
+        for report, review in rows
+    ]
+
+
+@router.patch(
+    "/casting-review-reports/{report_id}",
+    response_model=AdminCastingReviewReportResponse,
+)
+def decide_casting_review_report(
+    report_id: int,
+    payload: AdminCastingReviewReportDecision,
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    report = db.get(CastingReviewReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Casting review report not found.")
+    if report.status != "pending":
+        raise HTTPException(status_code=409, detail="Only pending review reports can be decided.")
+    review = db.get(CastingReview, report.review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail="Reported casting review not found.")
+
+    report.admin_user_id = admin.id
+    report.admin_decision = payload.decision
+    report.admin_note = payload.admin_note.strip() if payload.admin_note and payload.admin_note.strip() else None
+    report.reviewed_at = datetime.now(timezone.utc)
+    if payload.decision == "hide":
+        review.moderation_status = "hidden"
+        report.status = "resolved"
+    else:
+        report.status = "dismissed"
+
+    db.commit()
+    db.refresh(report)
+    return AdminCastingReviewReportResponse(
+        id=report.id,
+        review_id=review.id,
+        rating=review.rating,
+        comment=review.comment,
+        review_status=review.moderation_status,
+        reporter_user_id=report.reporter_user_id,
+        reason=report.reason,
+        details=report.details,
+        status=report.status,
+        created_at=report.created_at,
+    )
