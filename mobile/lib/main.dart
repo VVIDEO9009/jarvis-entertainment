@@ -128,8 +128,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _city.dispose();
     _organization.dispose();
     _organizationType.dispose();
-    _experienceYears.dispose();
-    _skills.dispose();
     super.dispose();
   }
 
@@ -1769,6 +1767,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _city.dispose();
     _organization.dispose();
     _organizationType.dispose();
+    _experienceYears.dispose();
+    _skills.dispose();
     super.dispose();
   }
 
