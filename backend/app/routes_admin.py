@@ -13,7 +13,10 @@ from .models import (
     CastingMessage,
     CastingMessageReport,
     CastingProject,
+    ArtistProfile,
+    HirerProfile,
     PhotoVerification,
+    PortfolioItem,
     User,
 )
 
@@ -234,3 +237,65 @@ def list_account_actions(
         .limit(limit)
         .all()
     )
+
+
+@router.get("/users/{user_id}/details")
+def get_managed_user_details(
+    user_id: int,
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None or target.role not in ("artist", "hirer"):
+        raise HTTPException(status_code=404, detail="Artist or hirer account not found.")
+
+    result = {
+        "id": target.id,
+        "full_name": target.full_name,
+        "role": target.role,
+        "is_active": target.is_active,
+        "profile": {},
+        "portfolio": [],
+        "photo_verification": None,
+    }
+
+    if target.role == "artist":
+        profile = db.query(ArtistProfile).filter_by(user_id=target.id).first()
+        if profile:
+            result["profile"] = {
+                "category": profile.category,
+                "city": profile.city,
+            }
+        items = (
+            db.query(PortfolioItem)
+            .filter_by(artist_user_id=target.id)
+            .order_by(PortfolioItem.id.desc())
+            .all()
+        )
+        result["portfolio"] = [
+            {
+                "id": item.id,
+                "title": item.title,
+                "media_type": item.media_type,
+                "media_url": item.media_url,
+                "description": item.description,
+                "is_public": item.is_public,
+            }
+            for item in items
+        ]
+        verification = db.query(PhotoVerification).filter_by(user_id=target.id).first()
+        if verification:
+            result["photo_verification"] = {
+                "status": verification.status,
+                "review_note": verification.review_note,
+                "reviewed_by": verification.reviewed_by,
+            }
+    else:
+        profile = db.query(HirerProfile).filter_by(user_id=target.id).first()
+        if profile:
+            result["profile"] = {
+                "organization_name": profile.organization_name,
+                "organization_type": profile.organization_type,
+            }
+
+    return result
