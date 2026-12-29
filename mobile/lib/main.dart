@@ -1752,6 +1752,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _storage = AuthStorage();
   bool _loading = true;
   bool _saving = false;
+  bool _profilePublic = true;
   String? _email;
   String? _error;
 
@@ -1789,6 +1790,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _category.text = data['category'] as String? ?? '';
         _city.text = data['city'] as String? ?? '';
         final details = await _api.getArtistProfileDetails(token);
+        final visibility = await _api.getArtistProfileVisibility(token);
+        _profilePublic = visibility['is_public'] as bool? ?? true;
         _experienceYears.text = (details['experience_years'] ?? 0).toString();
         _skills.text = details['skills'] as String? ?? '';
         _bio.text = details['bio'] as String? ?? '';
@@ -1824,6 +1827,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           skills: _skills.text,
           bio: _bio.text,
           languages: _languages.text,
+        );
+        await _api.updateArtistProfileVisibility(
+          token: token,
+          isPublic: _profilePublic,
         );
       } else {
         await _api.updateHirerProfile(
@@ -1947,6 +1954,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         hintText: 'Hindi, English, Awadhi...',
                         helperText: 'Woh languages likhein jinmein aap kaam kar sakte hain',
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      value: _profilePublic,
+                      onChanged: (value) => setState(() => _profilePublic = value),
+                      title: const Text('Public artist profile'),
+                      subtitle: Text(_profilePublic
+                        ? 'Hirers Discover Artists mein aapki profile dekh sakte hain.'
+                        : 'Profile Hirers se hidden rahegi. Save Profile dabakar badlav save karein.'),
+                      secondary: const Icon(Icons.visibility_outlined),
                     ),
                   ] else ...[
                     TextFormField(
