@@ -87,10 +87,9 @@ def list_pending_photo_verifications(
 def review_photo_verification(
     verification_id: int,
     payload: PhotoVerificationReview,
-    admin: User = Depends(get_current_user),
+    admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
-    require_admin(admin)
     record = db.get(PhotoVerification, verification_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Verification request not found.")
