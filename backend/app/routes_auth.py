@@ -34,6 +34,7 @@ LOGIN_LOCKOUT_SECONDS = int(os.getenv("LOGIN_LOCKOUT_SECONDS", "900"))
 EMAIL_OTP_TTL_SECONDS = int(os.getenv("EMAIL_OTP_TTL_SECONDS", "600"))
 EMAIL_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("EMAIL_OTP_RESEND_COOLDOWN_SECONDS", "60"))
 EMAIL_OTP_MAX_ATTEMPTS = int(os.getenv("EMAIL_OTP_MAX_ATTEMPTS", "5"))
+EMAIL_OTP_IP_LIMIT = int(os.getenv("EMAIL_OTP_IP_LIMIT", "10"))
 
 
 def _login_bucket_key(scope: str, identity: str) -> str:
@@ -94,6 +95,33 @@ def _record_login_failure(db: Session, bucket: AuthLoginAttempt, now: datetime, 
     if locked:
         bucket.blocked_until = now + timedelta(seconds=LOGIN_LOCKOUT_SECONDS)
     return locked
+
+
+def _enforce_email_otp_ip_limit(request: Request, db: Session) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    now = datetime.now(timezone.utc)
+    key = _login_bucket_key("email-otp-ip", client_ip)
+    bucket = _locked_login_buckets(db, [key], now)[key]
+    if bucket.blocked_until is not None and _aware_utc(bucket.blocked_until) > now:
+        retry_after = max(1, int((_aware_utc(bucket.blocked_until) - now).total_seconds()))
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many verification requests. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if bucket.blocked_until is not None:
+        bucket.failed_attempts = 0
+        bucket.blocked_until = None
+        bucket.window_started_at = now
+    if _record_login_failure(db, bucket, now, EMAIL_OTP_IP_LIMIT):
+        db.commit()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many verification requests. Try again later.",
+            headers={"Retry-After": str(LOGIN_LOCKOUT_SECONDS)},
+        )
+    db.commit()
 
 
 def _otp_digest(user_id: int, code: str) -> str:
@@ -203,7 +231,8 @@ def _create_user(db: Session, *, full_name: str, email: str, password: str,
 
 
 @router.post("/register/artist", response_model=RegistrationPendingResponse, status_code=status.HTTP_201_CREATED)
-def register_artist(payload: ArtistRegister, db: Session = Depends(get_db)):
+def register_artist(payload: ArtistRegister, request: Request, db: Session = Depends(get_db)):
+    _enforce_email_otp_ip_limit(request, db)
     user = _create_user(
         db, full_name=payload.full_name, email=str(payload.email),
         password=payload.password, phone=payload.phone, role="artist"
@@ -219,7 +248,8 @@ def register_artist(payload: ArtistRegister, db: Session = Depends(get_db)):
 
 
 @router.post("/register/hirer", response_model=RegistrationPendingResponse, status_code=status.HTTP_201_CREATED)
-def register_hirer(payload: HirerRegister, db: Session = Depends(get_db)):
+def register_hirer(payload: HirerRegister, request: Request, db: Session = Depends(get_db)):
+    _enforce_email_otp_ip_limit(request, db)
     user = _create_user(
         db, full_name=payload.full_name, email=str(payload.email),
         password=payload.password, phone=payload.phone, role="hirer"
@@ -275,7 +305,8 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/resend-verification")
-def resend_verification(payload: ResendVerificationRequest, db: Session = Depends(get_db)):
+def resend_verification(payload: ResendVerificationRequest, request: Request, db: Session = Depends(get_db)):
+    _enforce_email_otp_ip_limit(request, db)
     email = str(payload.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if user is None or user.email_verified:
