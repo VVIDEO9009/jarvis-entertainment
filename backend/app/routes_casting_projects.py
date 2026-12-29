@@ -302,6 +302,18 @@ def update_application_status(
     ).first()
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found.")
+    current_status = application.status
+    allowed_transitions = {
+        "submitted": {"shortlisted", "rejected", "selected"},
+        "shortlisted": {"rejected", "selected"},
+    }
+    if payload.status == current_status:
+        return application
+    if payload.status not in allowed_transitions.get(current_status, set()):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Application status cannot change from {current_status} to {payload.status}.",
+        )
     application.status = payload.status
     db.commit()
     db.refresh(application)
