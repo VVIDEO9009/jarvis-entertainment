@@ -5,7 +5,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
-from .ai_provider import enhance_profile_coaching
+from .ai_provider import enhance_casting_matches, enhance_profile_coaching
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
@@ -58,8 +58,36 @@ def artist_recommendations(
             "match_score": score,
             "reasons": reasons,
         })
+    engine = "jarvis-local-match-v1"
+    ai_matches = enhance_casting_matches(
+        context={"casting_category": profile.category if profile else "",
+                 "casting_title": "Artist casting recommendations",
+                 "casting_description": "Find open casting projects relevant to this artist profile.",
+                 "casting_city": profile.city if profile else ""},
+        candidates=[
+            {"candidate_id": item["project"]["id"],
+             "artist_category": profile.category if profile else "",
+             "artist_city": profile.city if profile else "",
+             "portfolio_count": portfolio_count,
+             "casting_title": item["project"]["title"],
+             "casting_category": item["project"]["category"],
+             "casting_city": item["project"]["city"],
+             "casting_description": next(
+                 (p.description for p in projects if p.id == item["project"]["id"]), ""
+             )}
+            for item in results
+        ],
+    )
+    if ai_matches:
+        ai_by_id = {item["candidate_id"]: item for item in ai_matches}
+        for item in results:
+            ranked = ai_by_id.get(item["project"]["id"])
+            if ranked:
+                item["match_score"] = ranked["score"]
+                item["reasons"] = ranked["reasons"]
+        engine = "jarvis-provider-semantic-match-v1"
     results.sort(key=lambda item: (item["match_score"], item["project"]["id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "recommendations": results[:limit],
+    return {"engine": engine, "recommendations": results[:limit],
             "notice": "AI-assisted suggestions only. Artists should review each casting before applying."}
 
 
@@ -119,8 +147,27 @@ def hirer_artist_matches(
             "match_score": score,
             "reasons": reasons,
         })
+    engine = "jarvis-local-match-v1"
+    ai_matches = enhance_casting_matches(
+        context={"casting_category": project.category, "casting_title": project.title,
+                 "casting_description": project.description, "casting_city": project.city},
+        candidates=[
+            {"candidate_id": item["application_id"],
+             "artist_category": item["category"], "artist_city": item["city"],
+             "portfolio_count": portfolio_counts.get(item["artist_user_id"], 0)}
+            for item in results
+        ],
+    )
+    if ai_matches:
+        ai_by_id = {item["candidate_id"]: item for item in ai_matches}
+        for item in results:
+            ranked = ai_by_id.get(item["application_id"])
+            if ranked:
+                item["match_score"] = ranked["score"]
+                item["reasons"] = ranked["reasons"]
+        engine = "jarvis-provider-semantic-match-v1"
     results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "matches": results[:limit],
+    return {"engine": engine, "matches": results[:limit],
             "notice": "Recommendations do not make hiring decisions. Hirer must review artists fairly."}
 
 
