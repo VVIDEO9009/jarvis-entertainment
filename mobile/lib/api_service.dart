@@ -342,11 +342,17 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAdminCastingReviewReports(
     String token, {String status = 'pending'}
   ) async {
-    final result = await _send(
-      'GET', '/api/v1/admin/casting-review-reports?status=$status',
-      token: token,
-    );
-    return List<Map<String, dynamic>>.from(result['items'] as List? ?? []);
+    final uri = Uri.parse('$baseUrl/api/v1/admin/casting-review-reports')
+        .replace(queryParameters: {'status': status});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Casting review reports load nahi ho paayi.');
   }
 
   Future<Map<String, dynamic>> decideAdminCastingReviewReport({
