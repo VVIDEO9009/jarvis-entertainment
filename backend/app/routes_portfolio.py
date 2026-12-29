@@ -10,14 +10,14 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, PortfolioItem, UploadedMedia, User
+from .models import ArtistProfile, PortfolioImageReview, PortfolioItem, UploadedMedia, User
 from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {"JPEG": ("image/jpeg", ".jpg"), "PNG": ("image/png", ".png"), "WEBP": ("image/webp", ".webp")}
-PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"
+PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"\nQUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 
 class PortfolioCreate(BaseModel):
@@ -95,13 +95,32 @@ async def upload_portfolio_image(
             detail="Image safety scanning is temporarily unavailable. Please try again later.",
         )
     if contact_findings:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "This image appears to contain contact details or a contact link "
-                f"({', '.join(contact_findings)}). Remove them and upload again."
-            ),
-        )
+        storage_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_FORMATS[image_format][1]}"
+        QUARANTINE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        destination = QUARANTINE_DIR / storage_name
+        try:
+            destination.write_bytes(data)
+            destination.chmod(0o600)
+            review = PortfolioImageReview(
+                owner_user_id=user.id,
+                storage_name=storage_name,
+                mime_type=ALLOWED_IMAGE_FORMATS[image_format][0],
+                detected_categories=",".join(contact_findings),
+                status="pending",
+            )
+            db.add(review)
+            db.commit()
+            db.refresh(review)
+        except Exception:
+            db.rollback()
+            destination.unlink(missing_ok=True)
+            raise
+        return {
+            "status": "pending_review",
+            "review_id": review.id,
+            "detected_categories": contact_findings,
+            "message": "Image private review mein bhej di gayi hai. Approval se pehle portfolio mein visible nahi hogi.",
+        }
 
     mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
     storage_name = f"{uuid.uuid4().hex}{extension}"
