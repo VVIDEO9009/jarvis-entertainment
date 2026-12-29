@@ -7627,21 +7627,44 @@ class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
                 ..._entries.map((item) {
                   final available = item['status'] == 'available';
                   return JarvisGlassCard(
+                    margin: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    borderRadius: 18,
                     child: ListTile(
-                      leading: Icon(
-                        available ? Icons.event_available : Icons.event_busy,
-                        color: available ? Colors.green : Colors.orange,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        width: 43,
+                        height: 43,
+                        decoration: BoxDecoration(
+                          color: available
+                              ? const Color(0x3327D7C4)
+                              : const Color(0x33FFB36B),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                            color: available
+                                ? const Color(0x5527D7C4)
+                                : const Color(0x55FFB36B),
+                          ),
+                        ),
+                        child: Icon(
+                          available ? Icons.event_available : Icons.event_busy,
+                          color: available ? const Color(0xFF9BE7D9) : const Color(0xFFFFC58A),
+                        ),
                       ),
-                      title: Text(item['available_date'] as String? ?? ''),
-                      subtitle: Text(
-                        (available ? 'Available' : 'Busy / Unavailable') +
-                        ((item['note'] as String?)?.isNotEmpty == true ? '\n${item['note']}' : ''),
+                      title: Text(item['available_date'] as String? ?? '',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          (available ? 'Available' : 'Busy / Unavailable') +
+                          ((item['note'] as String?)?.isNotEmpty == true ? '\n${item['note']}' : ''),
+                        ),
                       ),
                       isThreeLine: (item['note'] as String?)?.isNotEmpty == true,
                       trailing: IconButton(
                         tooltip: 'Remove date',
                         onPressed: () => _delete(item),
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const Icon(Icons.delete_outline, color: Colors.white70),
                       ),
                     ),
                   );
