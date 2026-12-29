@@ -2256,6 +2256,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _riskSignals = [];
   List<Map<String, dynamic>> _castingReviewReports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
   List<Map<String, dynamic>> _imageReviews = [];
@@ -2295,6 +2296,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final token = await _token();
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
+      final riskSignals = await _api.getAdminRiskSignals(token);
       final castingReviewReports = await _api.getAdminCastingReviewReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
       final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
@@ -2304,6 +2306,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _overview = overview;
         _reports = reports;
+        _riskSignals = riskSignals;
         _castingReviewReports = castingReviewReports;
         _photoVerifications = photoVerifications;
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
@@ -2739,6 +2742,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _stat('Pending reports', _overview['pending_message_reports'] ?? 0, Icons.flag_outlined),
                   _stat('Photo checks', _overview['pending_photo_verifications'] ?? 0, Icons.face_retouching_natural),
                 ]),
+                const SizedBox(height: 20),
+                Text('Fraud Risk Signals • Human Review',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const JarvisGlassCard(
+                  child: ListTile(
+                    leading: Icon(Icons.info_outline, color: Color(0xFF9BE7D9)),
+                    title: Text('Review hints only — not proof'),
+                    subtitle: Text(
+                      'Signals are based on multiple independent pending reports. Review the original evidence; no account action is automatic.',
+                    ),
+                  ),
+                ),
+                if (_riskSignals.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.verified_user_outlined),
+                    title: Text('No repeated-report signals'),
+                    subtitle: Text('Abhi kisi account par multiple independent pending reports ka signal nahi hai.'),
+                  )),
+                ..._riskSignals.map((signal) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          signal['full_name']?.toString() ?? 'Account #${signal['user_id']}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Pending reports: ${signal['pending_report_count']} • Independent reporters: ${signal['distinct_reporters']}'),
+                        Text('Different messages: ${signal['distinct_messages']}'),
+                        const SizedBox(height: 8),
+                        Text(
+                          (signal['reason_counts'] as Map? ?? {}).entries
+                            .map((entry) => '${entry.key}: ${entry.value}')
+                            .join(' • '),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          signal['notice']?.toString() ?? 'Reports are unverified allegations.',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
                 const SizedBox(height: 20),
                 Text('Pending Message Reports', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
