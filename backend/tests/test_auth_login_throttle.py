@@ -105,7 +105,8 @@ def test_successful_login_clears_failed_attempt_bucket():
         client.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
-\n
+
+
 
 def test_account_limit_cannot_be_bypassed_by_rotating_source_ip():
     client, testing_session, engine = _client_and_session()
