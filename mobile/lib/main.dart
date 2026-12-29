@@ -3245,6 +3245,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _ratings;
   String? _token;
   String? _error;
   bool _loading = true;
@@ -3266,7 +3267,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
         _token!,
         widget.artistUserId,
       );
-      if (mounted) setState(() => _profile = profile);
+      Map<String, dynamic>? ratings;
+      try {
+        ratings = await _api.getUserRatingSummary(widget.artistUserId);
+      } on ApiException {
+        // Public profile remains available if the optional ratings request fails.
+      }
+      if (mounted) {
+        setState(() {
+          _profile = profile;
+          _ratings = ratings;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = e is ApiException
@@ -3316,6 +3328,15 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     final category = profile?['category'] as String? ?? 'Talent';
     final city = profile?['city'] as String? ?? '';
     final experience = profile?['experience_years'] as int? ?? 0;
+    final ratingAverage = (_ratings?['average_rating'] as num?)?.toDouble();
+    final ratingCount = _ratings?['review_count'] as int? ?? 0;
+    final reviews = _ratings?['reviews'] is List
+        ? List<Map<String, dynamic>>.from(
+            (_ratings!['reviews'] as List).map(
+              (item) => Map<String, dynamic>.from(item as Map),
+            ),
+          )
+        : <Map<String, dynamic>>[];
 
     return Scaffold(
       appBar: AppBar(title: Text(name)),
@@ -3382,6 +3403,116 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                           'Languages',
                           profile['languages'] as String? ?? '',
                           Icons.language,
+                        ),
+                        const SizedBox(height: 12),
+                        JarvisGlassCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        ratingAverage == null
+                                            ? 'No ratings yet'
+                                            : ratingAverage.toStringAsFixed(1) + ' / 5',
+                                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${ratingCount} review${ratingCount == 1 ? '' : 's'}',
+                                      style: const TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'CASTING REVIEWS',
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    letterSpacing: 1.1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (reviews.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 10),
+                                    child: Text(
+                                      'Completed casting engagements ke reviews yahan dikhai denge.',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  )
+                                else
+                                  ...reviews.map((review) {
+                                    final stars = (review['rating'] as num?)?.toInt() ?? 0;
+                                    final comment = review['comment'] as String? ?? '';
+                                    final created = DateTime.tryParse(
+                                      review['created_at'] as String? ?? '',
+                                    );
+                                    final dateLabel = created == null
+                                        ? ''
+                                        : '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(.06),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: Colors.white12),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '★' * stars,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFFFD166),
+                                                    letterSpacing: 2,
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                const Text(
+                                                  'CASTING PARTICIPANT',
+                                                  style: TextStyle(
+                                                    color: Colors.white60,
+                                                    fontSize: 9,
+                                                    letterSpacing: .7,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (comment.trim().isNotEmpty) ...[
+                                              const SizedBox(height: 8),
+                                              Text(comment),
+                                            ],
+                                            if (dateLabel.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                dateLabel,
+                                                style: const TextStyle(
+                                                  color: Colors.white54,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
