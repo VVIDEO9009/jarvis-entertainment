@@ -21,6 +21,12 @@ def _setup(monkeypatch):
     testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=engine)
     sent_codes = []
+    generated_codes = iter([987654, 123456, 234567, 345678])
+    monkeypatch.setattr(
+        routes_auth.secrets,
+        "randbelow",
+        lambda _: next(generated_codes, 987654),
+    )
     monkeypatch.setattr(
         routes_auth,
         "_send_verification_email",
