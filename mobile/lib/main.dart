@@ -415,7 +415,11 @@ class RoleDashboard extends StatelessWidget {
               ? () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => const PortfolioScreen(),
                 ))
-              : null,
+              : () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => isArtist
+                    ? const CastingProjectsScreen(isArtist: false)
+                    : const CastingProjectsScreen(isArtist: false),
+                )),
           ),
           _DashboardTile(
             icon: isArtist ? Icons.work_outline : Icons.search,
@@ -424,7 +428,9 @@ class RoleDashboard extends StatelessWidget {
               ? 'Relevant projects aur auditions dekhein'
               : 'Talent categories mein artists search karein',
             onTap: isArtist
-              ? null
+              ? () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const CastingProjectsScreen(isArtist: true),
+                ))
               : () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => const PublicArtistPortfolioScreen(),
                 )),
@@ -443,6 +449,214 @@ class RoleDashboard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class CastingProjectsScreen extends StatefulWidget {
+  const CastingProjectsScreen({super.key, required this.isArtist});
+  final bool isArtist;
+
+  @override
+  State<CastingProjectsScreen> createState() => _CastingProjectsScreenState();
+}
+
+class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _query = TextEditingController();
+  final _category = TextEditingController();
+  final _city = TextEditingController();
+  bool _loading = true;
+  List<Map<String, dynamic>> _projects = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _category.dispose();
+    _city.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _token();
+      _projects = widget.isArtist
+        ? await _api.getCastingProjects(token, query: _query.text,
+            category: _category.text, city: _city.text)
+        : await _api.getMyCastingProjects(token);
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Projects load nahi ho paaye.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _create() async {
+    final created = await Navigator.push<bool>(context,
+      MaterialPageRoute(builder: (_) => const CreateCastingProjectScreen()));
+    if (created == true) _load();
+  }
+
+  Future<void> _close(Map<String, dynamic> project) async {
+    final id = project['id'] as int?;
+    if (id == null) return;
+    try {
+      await _api.closeCastingProject(token: await _token(), projectId: id);
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.isArtist ? 'Casting Opportunities' : 'My Casting Projects'),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+    ),
+    floatingActionButton: widget.isArtist ? null : FloatingActionButton.extended(
+      onPressed: _create, icon: const Icon(Icons.add), label: const Text('Post project')),
+    body: Column(children: [
+      if (widget.isArtist) Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(children: [
+          TextField(controller: _query, decoration: const InputDecoration(
+            labelText: 'Project title', prefixIcon: Icon(Icons.search))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _category,
+              decoration: const InputDecoration(labelText: 'Category'))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _city,
+              decoration: const InputDecoration(labelText: 'City'))),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: _loading ? null : _load, child: const Text('SEARCH PROJECTS'))),
+        ]),
+      ),
+      const Divider(height: 1),
+      Expanded(child: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+          ? Center(child: Text(_error!, textAlign: TextAlign.center))
+          : _projects.isEmpty
+            ? Center(child: Text(widget.isArtist
+                ? 'Abhi koi open casting project nahi mila.'
+                : 'Aapne abhi koi casting project post nahi kiya.'))
+            : ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: _projects.length,
+                itemBuilder: (context, index) {
+                  final p = _projects[index];
+                  final closed = p['status'] == 'closed';
+                  final deadline = p['deadline'] as String?;
+                  return Card(child: ListTile(
+                    title: Text(p['title'] as String? ?? 'Casting project'),
+                    subtitle: Text(
+                      '${p['category'] ?? 'Talent'} • ${p['city'] ?? ''}'
+                      '\n${p['description'] ?? ''}'
+                      '${(p['compensation'] as String?)?.isNotEmpty == true ? '\nCompensation: ${p['compensation']}' : ''}'
+                      '${deadline == null ? '' : '\nDeadline: $deadline'}',
+                      maxLines: 5, overflow: TextOverflow.ellipsis),
+                    isThreeLine: true,
+                    trailing: widget.isArtist ? null : closed
+                      ? const Chip(label: Text('Closed'))
+                      : TextButton(onPressed: () => _close(p),
+                          child: const Text('CLOSE')),
+                  ));
+                },
+              )),
+    ]),
+  );
+}
+
+class CreateCastingProjectScreen extends StatefulWidget {
+  const CreateCastingProjectScreen({super.key});
+
+  @override
+  State<CreateCastingProjectScreen> createState() => _CreateCastingProjectScreenState();
+}
+
+class _CreateCastingProjectScreenState extends State<CreateCastingProjectScreen> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _category = TextEditingController();
+  final _description = TextEditingController();
+  final _city = TextEditingController();
+  final _compensation = TextEditingController();
+  final _audition = TextEditingController();
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _title.dispose(); _category.dispose(); _description.dispose();
+    _city.dispose(); _compensation.dispose(); _audition.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.createCastingProject(token: token, title: _title.text,
+        category: _category.text, description: _description.text,
+        city: _city.text, compensation: _compensation.text,
+        auditionDetails: _audition.text);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _input(TextEditingController c, String label, {int lines = 1,
+      String? Function(String?)? validator}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(controller: c, maxLines: lines,
+      decoration: InputDecoration(labelText: label), validator: validator));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Post Casting Project')),
+    body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20),
+      children: [
+        _input(_title, 'Project title *', validator: (v) =>
+          v == null || v.trim().length < 3 ? 'Title likhein' : null),
+        _input(_category, 'Talent category *', validator: (v) =>
+          v == null || v.trim().length < 2 ? 'Category likhein' : null),
+        _input(_description, 'Project description *', lines: 5, validator: (v) =>
+          v == null || v.trim().length < 20 ? 'Kam se kam 20 characters likhein' : null),
+        _input(_city, 'City *', validator: (v) =>
+          v == null || v.trim().length < 2 ? 'City likhein' : null),
+        _input(_compensation, 'Compensation (optional)'),
+        _input(_audition, 'Audition details (optional)', lines: 3),
+        const SizedBox(height: 8),
+        FilledButton(onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'PUBLISHING...' : 'PUBLISH PROJECT')),
+      ])),
+  );
 }
 
 class _DashboardTile extends StatelessWidget {
