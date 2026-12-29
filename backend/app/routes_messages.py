@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .dependencies import get_current_user
 from .models import CastingApplication, CastingMessage, CastingMessageReport, CastingProject, CastingUserBlock, User
+from .notification_service import create_notification
 
 router = APIRouter(prefix="/api/v1/casting-applications", tags=["controlled casting communication"])
 
@@ -135,6 +136,11 @@ def send_casting_message(
     db: Session = Depends(get_db),
 ):
     application = get_participating_application(application_id, user, db)
+    project = db.get(CastingProject, application.project_id)
+    recipient_user_id = (
+        project.hirer_user_id if user.id == application.artist_user_id
+        else application.artist_user_id
+    )
     if db.query(CastingUserBlock).filter(
         CastingUserBlock.application_id == application.id,
         (
@@ -158,6 +164,15 @@ def send_casting_message(
         body=body,
     )
     db.add(message)
+    create_notification(
+        db,
+        user_id=recipient_user_id,
+        title="New casting message",
+        body=f"{user.full_name} sent you a message.",
+        kind="message",
+        related_type="casting_application",
+        related_id=application.id,
+    )
     db.commit()
     db.refresh(message)
     return message
