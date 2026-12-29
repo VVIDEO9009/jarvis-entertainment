@@ -1167,14 +1167,18 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final token = await _storage.readToken();
-      if (token == null) throw ApiException('Please login again.');
+      if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
       final coach = await _api.getAiProfileCoaching(token);
-      final tips = (coach['tips'] as List? ?? []).map((e) => e.toString()).toList();
+      final rawTips = coach['tips'];
+      final tips = rawTips is List
+          ? rawTips.whereType<String>().map((e) => e.trim()).where((e) => e.isNotEmpty).toList()
+          : <String>[];
       final recommendations = widget.isArtist
-        ? await _api.getAiRecommendations(token) : <Map<String, dynamic>>[];
+          ? await _api.getAiRecommendations(token)
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         _tips = tips;
@@ -1184,59 +1188,152 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _loading = false; });
     } catch (_) {
-      if (mounted) setState(() { _error = 'AI Assistant abhi load nahi ho paaya.'; _loading = false; });
+      if (mounted) setState(() {
+        _error = 'AI Assistant abhi load nahi ho paaya. Internet connection check karke dobara try karein.';
+        _loading = false;
+      });
     }
   }
 
+  Widget _errorState() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: JarvisGlassCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 38),
+            const SizedBox(height: 12),
+            const Text('AI Assistant load nahi ho paaya',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(_error ?? 'Please try again.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('JARVIS AI Assistant')),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              const JarvisGlassCard(child: ListTile(
-                leading: Icon(Icons.auto_awesome),
-                title: Text('JARVIS AI Insights'),
-                subtitle: Text('Smart recommendations to support your decisions. You remain in control.'),
-              )),
-              Text('Profile Improvement Tips',
-                style: Theme.of(context).textTheme.titleLarge),
-              ..._tips.map((tip) => JarvisGlassCard(child: ListTile(
-                leading: const Icon(Icons.lightbulb_outline),
-                title: Text(tip),
-              ))),
-              if (widget.isArtist) ...[
-                const SizedBox(height: 12),
-                Text('Recommended Casting',
-                  style: Theme.of(context).textTheme.titleLarge),
-                if (_recommendations.isEmpty)
-                  const JarvisGlassCard(child: ListTile(
-                    title: Text('No matching open casting projects yet.'),
-                    subtitle: Text('Complete your profile and check again later.'),
-                  )),
-                ..._recommendations.map((item) {
-                  final project = Map<String, dynamic>.from(item['project'] as Map);
-                  final score = item['match_score'] ?? 0;
-                  final reasons = (item['reasons'] as List? ?? []).join(' ');
-                  return JarvisGlassCard(child: ListTile(
-                    leading: CircleAvatar(child: Text('$score')),
-                    title: Text(project['title']?.toString() ?? 'Casting'),
-                    subtitle: Text('${project['category'] ?? ''} • ${project['city'] ?? ''}\n$reasons'),
-                    isThreeLine: true,
-                  ));
-                }),
-              ],
-              const SizedBox(height: 12),
-              const Text('AI matching is an early rule-based version. Scores are suggestions, not guarantees or automatic selection decisions.'),
-            ]),
-          ),
+    appBar: AppBar(
+      title: const Text('JARVIS AI Assistant'),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh insights',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: JarvisGlassBackdrop(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? _errorState()
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const JarvisGlassCard(
+                        child: ListTile(
+                          leading: Icon(Icons.auto_awesome),
+                          title: Text('JARVIS AI Insights'),
+                          subtitle: Text(
+                            'Smart recommendations to support your decisions. You remain in control.',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text('Profile Improvement Tips',
+                        style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      if (_tips.isEmpty)
+                        const JarvisGlassCard(
+                          child: ListTile(
+                            leading: Icon(Icons.check_circle_outline),
+                            title: Text('No new profile tips right now.'),
+                            subtitle: Text('Keep your profile and portfolio up to date.'),
+                          ),
+                        )
+                      else
+                        ..._tips.map((tip) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: JarvisGlassCard(
+                            child: ListTile(
+                              leading: const Icon(Icons.lightbulb_outline),
+                              title: Text(tip),
+                            ),
+                          ),
+                        )),
+                      if (widget.isArtist) ...[
+                        const SizedBox(height: 12),
+                        Text('Recommended Casting',
+                          style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 8),
+                        if (_recommendations.isEmpty)
+                          const JarvisGlassCard(
+                            child: ListTile(
+                              leading: Icon(Icons.search_off),
+                              title: Text('No matching open casting projects yet.'),
+                              subtitle: Text('Complete your profile and check again later.'),
+                            ),
+                          ),
+                        ..._recommendations.map((item) {
+                          final rawProject = item['project'];
+                          final project = rawProject is Map
+                              ? Map<String, dynamic>.from(rawProject)
+                              : <String, dynamic>{};
+                          final score = item['match_score'] ?? 0;
+                          final rawReasons = item['reasons'];
+                          final reasons = rawReasons is List
+                              ? rawReasons.map((e) => e.toString()).join(' ')
+                              : '';
+                          final category = project['category']?.toString() ?? '';
+                          final city = project['city']?.toString() ?? '';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: JarvisGlassCard(
+                              child: ListTile(
+                                leading: CircleAvatar(child: Text('$score')),
+                                title: Text(project['title']?.toString() ?? 'Casting'),
+                                subtitle: Text(
+                                  [category, city, reasons]
+                                      .where((value) => value.isNotEmpty)
+                                      .join(' • '),
+                                ),
+                                isThreeLine: true,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                      const SizedBox(height: 16),
+                      const JarvisGlassCard(
+                        child: ListTile(
+                          leading: Icon(Icons.info_outline),
+                          title: Text('Suggestions, not decisions'),
+                          subtitle: Text(
+                            'Current casting matching is an explainable rule-based version. Scores are not guarantees. Artists and hirers must review opportunities and make every application or hiring decision themselves.',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+    ),
   );
 }
-
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
