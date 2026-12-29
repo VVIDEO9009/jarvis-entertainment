@@ -620,7 +620,10 @@ class _LoginScreenState extends State<LoginScreen> {
         throw ApiException('Server response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
-      await PushNotificationService.instance.start(onNotificationTap: _openNotificationInbox);
+      await PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      );
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
