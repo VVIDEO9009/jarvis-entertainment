@@ -19,7 +19,7 @@ def _norm(value: str | None) -> str:
 
 def _meaningful_tokens(value: str | None) -> set[str]:
     return {
-        token for token in re.findall(r"[a-z0-9]+", _norm(value))
+        token for token in re.findall(r"[^\\W_]+", _norm(value), flags=re.UNICODE)
         if len(token) > 2 and token not in _STOP_WORDS
     }
 
