@@ -28,7 +28,7 @@ def upgrade() -> None:
         op.create_table(
             "wallet_accounts",
             sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
             sa.Column("currency", sa.String(length=3), nullable=False, server_default="INR"),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.UniqueConstraint("user_id", name="uq_wallet_accounts_user"),
@@ -41,7 +41,7 @@ def upgrade() -> None:
         op.create_table(
             "wallet_ledger_entries",
             sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("wallet_id", sa.Integer(), sa.ForeignKey("wallet_accounts.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("wallet_id", sa.Integer(), sa.ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=False),
             sa.Column("entry_type", sa.String(length=10), nullable=False),
             sa.Column("amount_paise", sa.Integer(), nullable=False),
             sa.Column("reference_type", sa.String(length=40), nullable=False),
