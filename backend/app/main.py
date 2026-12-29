@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401 - registers SQLAlchemy models
 from .database import Base, engine
 from .routes_auth import router as auth_router
+from .routes_profiles import router as profiles_router
 
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
@@ -21,6 +22,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(profiles_router)
 
 
 @app.on_event("startup")
