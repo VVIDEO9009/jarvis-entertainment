@@ -358,16 +358,41 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
-class RoleDashboard extends StatelessWidget {
+class RoleDashboard extends StatefulWidget {
   const RoleDashboard({super.key, required this.user});
   final Map<String, dynamic> user;
+  @override
+  State<RoleDashboard> createState() => _RoleDashboardState();
+}
+
+class _RoleDashboardState extends State<RoleDashboard> {
+  bool _checkingAdmin = true;
+  bool _isAdmin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAdmin();
+  }
+
+  Future<void> _checkAdmin() async {
+    final token = await AuthStorage().readToken();
+    var allowed = false;
+    if (token != null) allowed = await ApiService().isAdmin(token);
+    if (!mounted) return;
+    setState(() { _isAdmin = allowed; _checkingAdmin = false; });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final role = user['role'] as String? ?? 'user';
-    final isArtist = role == 'artist';
-    final name = user['full_name'] as String? ?? 'Member';
+    if (_checkingAdmin) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_isAdmin) return const AdminDashboardScreen();
 
+    final role = widget.user['role'] as String? ?? 'user';
+    final isArtist = role == 'artist';
+    final name = widget.user['full_name'] as String? ?? 'Member';
     return Scaffold(
       appBar: AppBar(
         title: Text(isArtist ? 'Artist Dashboard' : 'Hirer Dashboard'),
@@ -377,11 +402,8 @@ class RoleDashboard extends StatelessWidget {
             onPressed: () async {
               await AuthStorage().clearToken();
               if (!context.mounted) return;
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                (_) => false,
-              );
+              Navigator.pushAndRemoveUntil(context,
+                MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
             },
             icon: const Icon(Icons.logout),
           ),
@@ -390,8 +412,7 @@ class RoleDashboard extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Namaste, $name',
-            style: Theme.of(context).textTheme.headlineSmall),
+          Text('Namaste, $name', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text(isArtist
             ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
@@ -402,62 +423,206 @@ class RoleDashboard extends StatelessWidget {
             title: isArtist ? 'My Artist Profile' : 'Organization Profile',
             subtitle: 'Profile details aur information',
             onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => ProfileScreen(isArtist: isArtist),
-            )),
+              builder: (_) => ProfileScreen(isArtist: isArtist))),
           ),
           _DashboardTile(
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
             title: isArtist ? 'My Portfolio' : 'Post a Casting Project',
-            subtitle: isArtist
-              ? 'Photos, videos aur showreel ke links manage karein'
-              : 'Naye artists ke liye project publish karein',
+            subtitle: isArtist ? 'Photos, videos aur showreel manage karein' : 'Naye artists ke liye project publish karein',
             onTap: isArtist
-              ? () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const PortfolioScreen(),
-                ))
-              : () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const CastingProjectsScreen(isArtist: false),
-                )),
+              ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen()))
+              : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: false))),
           ),
           _DashboardTile(
             icon: isArtist ? Icons.work_outline : Icons.search,
             title: isArtist ? 'Casting Opportunities' : 'Find Artists',
-            subtitle: isArtist
-              ? 'Relevant projects aur auditions dekhein'
-              : 'Talent categories mein artists search karein',
+            subtitle: isArtist ? 'Relevant projects aur auditions dekhein' : 'Talent categories mein artists search karein',
             onTap: isArtist
-              ? () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const CastingProjectsScreen(isArtist: true),
-                ))
-              : () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const PublicArtistPortfolioScreen(),
-                )),
+              ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: true)))
+              : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublicArtistPortfolioScreen())),
           ),
           if (isArtist)
             _DashboardTile(
               icon: Icons.assignment_outlined,
               title: 'My Applications',
               subtitle: 'Apne submitted applications ka status dekhein',
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => const MyApplicationsScreen(),
-              )),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyApplicationsScreen())),
             ),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.shield_outlined),
-              title: Text('Secure Casting Communication'),
-              subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Dashboard ka basic structure taiyar hai. Profile, portfolio, casting aur messaging features agle development steps mein connect honge.',
-            textAlign: TextAlign.center,
-          ),
+          const Card(child: ListTile(
+            leading: Icon(Icons.shield_outlined),
+            title: Text('Secure Casting Communication'),
+            subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
+          )),
         ],
       ),
     );
   }
+}
+
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  Map<String, dynamic> _overview = {};
+  List<Map<String, dynamic>> _reports = [];
+  bool _loading = true;
+  bool _actionBusy = false;
+  String? _error;
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+    return token;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _token();
+      final overview = await _api.getAdminOverview(token);
+      final reports = await _api.getAdminMessageReports(token);
+      if (!mounted) return;
+      setState(() { _overview = overview; _reports = reports; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : 'Admin dashboard load nahi hua.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _review(Map<String, dynamic> report, String decision) async {
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.reviewAdminMessageReport(
+        token: await _token(), reportId: report['id'] as int, decision: decision);
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(decision == 'reviewed' ? 'Report reviewed mark ho gayi.' : 'Report dismiss kar di gayi.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    await _storage.clearToken();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(context,
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+  }
+
+  Widget _stat(String label, dynamic value, IconData icon) => Expanded(
+    child: Card(child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 22),
+        const SizedBox(height: 10),
+        Text('$value', style: Theme.of(context).textTheme.headlineSmall),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    )),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('JARVIS Admin Control'),
+      actions: [
+        IconButton(onPressed: _load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
+        IconButton(onPressed: _logout, tooltip: 'Logout', icon: const Icon(Icons.logout)),
+      ],
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _load, child: const Text('RETRY')),
+            ]),
+          ))
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Platform Overview', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Row(children: [
+                  _stat('Total users', _overview['total_users'] ?? 0, Icons.people_outline),
+                  _stat('Artists', _overview['artists'] ?? 0, Icons.theater_comedy_outlined),
+                ]),
+                Row(children: [
+                  _stat('Hirers', _overview['hirers'] ?? 0, Icons.business_outlined),
+                  _stat('Active', _overview['active_users'] ?? 0, Icons.verified_user_outlined),
+                ]),
+                Row(children: [
+                  _stat('Pending reports', _overview['pending_message_reports'] ?? 0, Icons.flag_outlined),
+                  _stat('Photo checks', _overview['pending_photo_verifications'] ?? 0, Icons.face_retouching_natural),
+                ]),
+                const SizedBox(height: 20),
+                Text('Pending Message Reports', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_reports.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.check_circle_outline),
+                    title: Text('No pending reports'),
+                    subtitle: Text('Abhi review ke liye koi message report nahi hai.'),
+                  )),
+                ..._reports.map((report) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Report #${report['id']} • ${report['reason']}',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      Text('Project: ${report['project_title']}'),
+                      Text('Sender: ${report['sender_name']} • Reported by: ${report['reporter_name']}'),
+                      const SizedBox(height: 8),
+                      Text('" ${report['message_body']} "'),
+                      if ((report['details'] as String? ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('Details: ${report['details']}'),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _review(report, 'dismissed'),
+                          child: const Text('DISMISS')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _review(report, 'reviewed'),
+                          child: const Text('MARK REVIEWED')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 16),
+                const Card(child: ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text('Moderation safety'),
+                  subtitle: Text('Report review se account suspend ya message delete nahi hota. Aise actions ke liye audited moderation workflow alag se banega.'),
+                )),
+              ],
+            ),
+          ),
+  );
 }
 
 
