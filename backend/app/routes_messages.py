@@ -1,0 +1,109 @@
+import re
+import unicodedata
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .database import get_db
+from .dependencies import get_current_user
+from .models import CastingApplication, CastingMessage, CastingProject, User
+
+router = APIRouter(prefix="/api/v1/casting-applications", tags=["controlled casting communication"])
+
+# This is a first-layer text filter, not a guarantee against every possible workaround.
+_CONTACT_PATTERNS = [
+    re.compile(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b"),
+    re.compile(r"(?i)\b(?:https?://|www\.)\S+"),
+    re.compile(r"(?i)\b(?:wa\.me|t\.me|telegram|whatsapp|instagram|insta|facebook|snapchat)\b"),
+    re.compile(r"(?i)(?:\+?\d[\s().-]*){8,}"),
+    re.compile(r"(?i)\B@[a-z0-9_.]{3,}"),
+    re.compile(r"(?i)\b(?:call|text|message)\s+me\b"),
+]
+
+
+def contains_contact_details(value: str) -> bool:
+    normalized = unicodedata.normalize("NFKC", value)
+    normalized = re.sub(r"[\u200b-\u200f\ufeff]", "", normalized)
+    return any(pattern.search(normalized) for pattern in _CONTACT_PATTERNS)
+
+
+class CastingMessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class CastingMessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    application_id: int
+    sender_user_id: int
+    body: str
+    created_at: datetime
+
+
+def get_participating_application(application_id: int, user: User, db: Session):
+    row = (
+        db.query(CastingApplication, CastingProject)
+        .join(CastingProject, CastingApplication.project_id == CastingProject.id)
+        .filter(CastingApplication.id == application_id)
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Casting application not found.")
+    application, project = row
+    is_artist = user.role == "artist" and application.artist_user_id == user.id
+    is_hirer = user.role == "hirer" and project.hirer_user_id == user.id
+    if not (is_artist or is_hirer):
+        raise HTTPException(status_code=403, detail="Only the artist applicant and project hirer can access this conversation.")
+    return application
+
+
+@router.get("/{application_id}/messages", response_model=list[CastingMessageResponse])
+def list_casting_messages(
+    application_id: int,
+    after_id: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application = get_participating_application(application_id, user, db)
+    return (
+        db.query(CastingMessage)
+        .filter(
+            CastingMessage.application_id == application.id,
+            CastingMessage.id > after_id,
+        )
+        .order_by(CastingMessage.id.asc())
+        .limit(limit)
+        .all()
+    )
+
+
+@router.post("/{application_id}/messages", response_model=CastingMessageResponse,
+             status_code=status.HTTP_201_CREATED)
+def send_casting_message(
+    application_id: int,
+    payload: CastingMessageCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application = get_participating_application(application_id, user, db)
+    body = payload.body.strip()
+    if not body:
+        raise HTTPException(status_code=422, detail="Message cannot be empty.")
+    if contains_contact_details(body):
+        raise HTTPException(
+            status_code=422,
+            detail="For everyone's safety, phone numbers, email addresses, links and social/contact handles cannot be shared. Keep communication inside JARVIS ENTERTAINMENT.",
+        )
+    message = CastingMessage(
+        application_id=application.id,
+        sender_user_id=user.id,
+        body=body,
+    )
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+    return message
