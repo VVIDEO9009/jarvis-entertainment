@@ -2136,6 +2136,8 @@ class _PublicArtistPortfolioScreenState
                       final category = item['category'] as String? ?? 'Talent';
                       final city = item['city'] as String? ?? '';
                       final description = item['description'] as String? ?? '';
+                      final experience = item['experience_years'] as int? ?? 0;
+                      final skills = item['skills'] as String? ?? '';
                       return Card(
                         child: ListTile(
                           leading: _thumbnail(item),
@@ -2143,8 +2145,10 @@ class _PublicArtistPortfolioScreenState
                           subtitle: Text(
                             '$artist • $category' +
                             (city.isEmpty ? '' : ' • $city') +
+                            (experience == 0 ? '' : '\nExperience: $experience years') +
+                            (skills.isEmpty ? '' : '\nSkills: $skills') +
                             (description.isEmpty ? '' : '\n$description'),
-                            maxLines: 3,
+                            maxLines: 5,
                             overflow: TextOverflow.ellipsis,
                           ),
                           isThreeLine: description.isNotEmpty,
