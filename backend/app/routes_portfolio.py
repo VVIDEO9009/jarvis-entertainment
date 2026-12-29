@@ -243,6 +243,59 @@ def list_public_portfolio(
     ]
 
 
+@router.get("/public/artists/{artist_user_id}")
+def get_public_artist_profile(
+    artist_user_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return an artist profile only when the artist has at least one public portfolio item."""
+    require_hirer(user)
+    artist = db.query(User).filter(
+        User.id == artist_user_id,
+        User.role == "artist",
+        User.is_active.is_(True),
+    ).first()
+    if artist is None:
+        raise HTTPException(status_code=404, detail="Public artist profile not found.")
+
+    profile = db.query(ArtistProfile).filter_by(user_id=artist.id).first()
+    details = db.query(ArtistProfileDetails).filter_by(artist_user_id=artist.id).first()
+    bio = db.query(ArtistProfileBio).filter_by(artist_user_id=artist.id).first()
+    items = (
+        db.query(PortfolioItem)
+        .filter(
+            PortfolioItem.artist_user_id == artist.id,
+            PortfolioItem.is_public.is_(True),
+        )
+        .order_by(PortfolioItem.id.desc())
+        .all()
+    )
+    if not items:
+        raise HTTPException(status_code=404, detail="Public artist profile not found.")
+
+    return {
+        "artist_user_id": artist.id,
+        "artist_name": artist.full_name,
+        "category": profile.category if profile else None,
+        "city": profile.city if profile else None,
+        "experience_years": details.experience_years if details else 0,
+        "skills": details.skills if details else None,
+        "bio": bio.bio if bio else None,
+        "languages": bio.languages if bio else None,
+        "portfolio": [
+            {
+                "id": item.id,
+                "title": item.title,
+                "media_type": item.media_type,
+                "media_url": item.media_url,
+                "description": item.description,
+            }
+            for item in items
+        ],
+    }
+
+
 @router.get("")
 def list_my_portfolio(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
