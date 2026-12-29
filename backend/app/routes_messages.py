@@ -132,9 +132,9 @@ def list_casting_messages(
 def send_casting_message(
     application_id: int,
     payload: CastingMessageCreate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     application = get_participating_application(application_id, user, db)
     project = db.get(CastingProject, application.project_id)
