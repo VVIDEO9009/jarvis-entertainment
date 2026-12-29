@@ -16,12 +16,13 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import (
-    ArtistProfile, AuthLoginAttempt, EmailVerificationCode, HirerProfile, User,
+    ArtistProfile, AuthLoginAttempt, EmailVerificationCode, HirerProfile,
+    PasswordResetCode, User,
 )
 from .schemas import (
     ArtistRegister, AuthResponse, HirerRegister, LoginRequest,
-    RegistrationPendingResponse, ResendVerificationRequest, UserResponse,
-    VerifyEmailRequest,
+    PasswordResetConfirm, PasswordResetRequest, RegistrationPendingResponse,
+    ResendVerificationRequest, UserResponse, VerifyEmailRequest,
 )
 from .security import JWT_SECRET, create_access_token, hash_password, verify_password
 
@@ -35,6 +36,8 @@ EMAIL_OTP_TTL_SECONDS = int(os.getenv("EMAIL_OTP_TTL_SECONDS", "600"))
 EMAIL_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("EMAIL_OTP_RESEND_COOLDOWN_SECONDS", "60"))
 EMAIL_OTP_MAX_ATTEMPTS = int(os.getenv("EMAIL_OTP_MAX_ATTEMPTS", "5"))
 EMAIL_OTP_IP_LIMIT = int(os.getenv("EMAIL_OTP_IP_LIMIT", "10"))
+PASSWORD_RESET_TTL_SECONDS = int(os.getenv("PASSWORD_RESET_TTL_SECONDS", "900"))
+PASSWORD_RESET_MAX_ATTEMPTS = int(os.getenv("PASSWORD_RESET_MAX_ATTEMPTS", "5"))
 
 
 def _login_bucket_key(scope: str, identity: str) -> str:
@@ -206,6 +209,87 @@ def _deliver_verification_code(email: str, code: str) -> None:
         )
 
 
+def _password_reset_digest(user_id: int, code: str) -> str:
+    if not JWT_SECRET:
+        raise RuntimeError("JWT_SECRET must be configured before password reset.")
+    value = f"password-reset|{user_id}|{code}"
+    return hmac.new(JWT_SECRET.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _send_password_reset_email(email: str, code: str) -> None:
+    host = os.getenv("SMTP_HOST")
+    sender = os.getenv("SMTP_FROM_EMAIL")
+    if not host or not sender:
+        raise RuntimeError("SMTP_HOST and SMTP_FROM_EMAIL must be configured.")
+    port = int(os.getenv("SMTP_PORT", "587"))
+    username = os.getenv("SMTP_USERNAME")
+    password = os.getenv("SMTP_PASSWORD")
+    use_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
+    use_starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+
+    message = EmailMessage()
+    message["Subject"] = "Reset your JARVIS ENTERTAINMENT password"
+    message["From"] = sender
+    message["To"] = email
+    message.set_content(
+        f"Your JARVIS ENTERTAINMENT password reset code is {code}. "
+        f"It expires in {PASSWORD_RESET_TTL_SECONDS // 60} minutes. "
+        "If you did not request a password reset, ignore this email."
+    )
+
+    if use_ssl:
+        with smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context()) as server:
+            if username:
+                server.login(username, password or "")
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            if use_starttls:
+                server.starttls(context=ssl.create_default_context())
+            if username:
+                server.login(username, password or "")
+            server.send_message(message)
+
+
+def _store_password_reset_code(db: Session, user: User, now: datetime) -> tuple[str | None, int]:
+    record = db.scalar(
+        select(PasswordResetCode)
+        .where(PasswordResetCode.user_id == user.id)
+        .with_for_update()
+    )
+    if record is not None:
+        elapsed = (now - _aware_utc(record.last_sent_at)).total_seconds()
+        if elapsed < EMAIL_OTP_RESEND_COOLDOWN_SECONDS:
+            return None, max(1, int(EMAIL_OTP_RESEND_COOLDOWN_SECONDS - elapsed))
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    if record is None:
+        record = PasswordResetCode(
+            user_id=user.id,
+            code_hash=_password_reset_digest(user.id, code),
+            expires_at=now + timedelta(seconds=PASSWORD_RESET_TTL_SECONDS),
+            attempts=0,
+            last_sent_at=now,
+        )
+        db.add(record)
+    else:
+        record.code_hash = _password_reset_digest(user.id, code)
+        record.expires_at = now + timedelta(seconds=PASSWORD_RESET_TTL_SECONDS)
+        record.attempts = 0
+        record.last_sent_at = now
+    return code, 0
+
+
+def _deliver_password_reset_code(email: str, code: str) -> None:
+    try:
+        _send_password_reset_email(email, code)
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Password reset email could not be sent. Please try again later.",
+        )
+
+
 def _create_user(db: Session, *, full_name: str, email: str, password: str,
                  phone: str | None, role: str) -> User:
     normalized_email = email.strip().lower()
@@ -320,6 +404,69 @@ def resend_verification(payload: ResendVerificationRequest, request: Request, db
     db.commit()
     _deliver_verification_code(user.email, code)
     return {"message": "If the account needs verification, a code will be sent."}
+
+
+
+
+@router.post("/request-password-reset")
+def request_password_reset(
+    payload: PasswordResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    _enforce_email_otp_ip_limit(request, db)
+    email = str(payload.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
+    if user is None or not user.is_active or not user.email_verified:
+        return {"message": "If the account is eligible, a password reset code will be sent."}
+
+    code, _ = _store_password_reset_code(db, user, datetime.now(timezone.utc))
+    if code is None:
+        db.rollback()
+        return {"message": "If the account is eligible, a password reset code will be sent."}
+    db.commit()
+    _deliver_password_reset_code(user.email, code)
+    return {"message": "If the account is eligible, a password reset code will be sent."}
+
+
+@router.post("/reset-password")
+def reset_password(
+    payload: PasswordResetConfirm,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    _enforce_email_otp_ip_limit(request, db)
+    email = str(payload.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
+    if user is None or not user.is_active or not user.email_verified:
+        raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
+
+    record = db.scalar(
+        select(PasswordResetCode)
+        .where(PasswordResetCode.user_id == user.id)
+        .with_for_update()
+    )
+    now = datetime.now(timezone.utc)
+    if record is None or _aware_utc(record.expires_at) <= now:
+        if record is not None:
+            db.delete(record)
+            db.commit()
+        raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
+    if record.attempts >= PASSWORD_RESET_MAX_ATTEMPTS:
+        db.rollback()
+        raise HTTPException(status_code=429, detail="Too many incorrect codes. Request a new reset code.")
+
+    record.attempts += 1
+    expected = _password_reset_digest(user.id, payload.code)
+    if not hmac.compare_digest(record.code_hash, expected):
+        db.commit()
+        raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
+
+    user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
+    db.delete(record)
+    db.commit()
+    return {"message": "Password reset successful. Please log in again."}
 
 
 @router.post("/login", response_model=AuthResponse)
