@@ -9,7 +9,10 @@ from .ai_engine import profile_coaching, score_artist_for_project
 from .ai_provider import enhance_audition_preparation, enhance_casting_brief, enhance_profile_coaching
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
+from .models import (
+    ArtistProfile, ArtistProfileBio, ArtistProfileDetails, CastingApplication,
+    CastingProject, HirerProfile, PortfolioItem, User,
+)
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
 
@@ -26,6 +29,8 @@ def artist_recommendations(
     portfolio_count = db.query(PortfolioItem).filter_by(
         artist_user_id=user.id, is_public=True
     ).count()
+    details = db.query(ArtistProfileDetails).filter_by(artist_user_id=user.id).first()
+    bio = db.query(ArtistProfileBio).filter_by(artist_user_id=user.id).first()
     now = datetime.now(timezone.utc)
     projects = (
         db.query(CastingProject)
@@ -52,7 +57,11 @@ def artist_recommendations(
             portfolio_count=portfolio_count,
             project_category=project.category,
             project_city=project.city,
-            project_text=project.title + " " + project.description,
+            project_text=" ".join(filter(None, [
+                project.title, project.category, project.description, project.audition_details
+            ])),
+            artist_skills=details.skills if details else None,
+            artist_languages=bio.languages if bio else None,
         )
         results.append({
             "project": {
@@ -65,7 +74,7 @@ def artist_recommendations(
             "reasons": reasons,
         })
     results.sort(key=lambda item: (item["match_score"], item["project"]["id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "recommendations": results[:limit],
+    return {"engine": "jarvis-local-match-v2", "recommendations": results[:limit],
             "notice": "AI-assisted suggestions only. Artists should review each casting before applying."}
 
 
@@ -96,6 +105,19 @@ def hirer_artist_matches(
     )
     artist_ids = [artist.id for _, artist, _ in rows]
     portfolio_counts = {}
+    artist_details = {}
+    artist_bios = {}
+    if artist_ids:
+        artist_details = {
+            item.artist_user_id: item
+            for item in db.query(ArtistProfileDetails)
+            .filter(ArtistProfileDetails.artist_user_id.in_(artist_ids)).all()
+        }
+        artist_bios = {
+            item.artist_user_id: item
+            for item in db.query(ArtistProfileBio)
+            .filter(ArtistProfileBio.artist_user_id.in_(artist_ids)).all()
+        }
     if artist_ids:
         portfolio_rows = (
             db.query(PortfolioItem.artist_user_id, func.count(PortfolioItem.id))
@@ -113,7 +135,11 @@ def hirer_artist_matches(
             portfolio_count=portfolio_count,
             project_category=project.category,
             project_city=project.city,
-            project_text=project.title + " " + project.description,
+            project_text=" ".join(filter(None, [
+                project.title, project.category, project.description, project.audition_details
+            ])),
+            artist_skills=artist_details[artist.id].skills if artist.id in artist_details else None,
+            artist_languages=artist_bios[artist.id].languages if artist.id in artist_bios else None,
         )
         results.append({
             "artist_user_id": artist.id,
@@ -126,7 +152,7 @@ def hirer_artist_matches(
             "reasons": reasons,
         })
     results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "matches": results[:limit],
+    return {"engine": "jarvis-local-match-v2", "matches": results[:limit],
             "notice": "Recommendations do not make hiring decisions. Hirer must review artists fairly."}
 
 
