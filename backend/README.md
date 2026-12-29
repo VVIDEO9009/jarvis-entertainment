@@ -95,7 +95,13 @@ This is an initial development implementation, not a production-ready system. Em
 
 Authenticated users can list their own notifications at `GET /api/v1/notifications`, read the unread count at `GET /api/v1/notifications/unread-count`, mark one item read at `POST /api/v1/notifications/{id}/read`, or mark all read at `POST /api/v1/notifications/read-all`. Notifications are generated for new casting applications, application status changes, auditions, and casting messages. Every query is scoped to the authenticated user.
 
-This is an in-app notification inbox. Mobile push delivery through FCM/APNs is not enabled yet; it requires provider credentials, device-token registration, and platform-specific delivery configuration.
+The backend also supports optional Firebase Cloud Messaging (FCM) HTTP v1 delivery. Device tokens are registered at `POST /api/v1/push/devices` and deactivated at `DELETE /api/v1/push/devices`. For new casting applications, application status changes, auditions, casting messages, completion confirmations, and review notifications, push delivery is scheduled as a best-effort background task after the notification transaction commits. Invalid/unregistered FCM tokens are deactivated automatically. Push failures never roll back or hide the in-app notification.
+
+Push is disabled unless both backend runtime variables are configured:
+- `FCM_PROJECT_ID` — Firebase project ID.
+- `FCM_SERVICE_ACCOUNT_JSON` — service-account JSON supplied through the hosting platform's encrypted secret manager.
+
+Never commit the service-account JSON, put it in the mobile app, or paste it into chat. The mobile client also needs the correct Firebase platform configuration for Android/iOS and the appropriate iOS APNs setup. Without credentials or platform configuration, push registration/delivery is best-effort and the in-app inbox continues to work. This repository change does not configure live Firebase credentials or enable production delivery.
 
 ### Database migrations
 
