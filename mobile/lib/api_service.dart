@@ -208,9 +208,13 @@ class ApiService {
     required String token,
     required int experienceYears,
     String? skills,
+    String? bio,
+    String? languages,
   }) => _send('PUT', '/api/v1/profile/artist/details', token: token, body: {
     'experience_years': experienceYears,
     'skills': _emptyToNull(skills),
+    'bio': _emptyToNull(bio),
+    'languages': _emptyToNull(languages),
   });
 
   Future<Map<String, dynamic>> getMyProfile(String token) =>
