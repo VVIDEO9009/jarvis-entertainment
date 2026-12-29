@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from .ai_engine import profile_coaching, score_artist_for_project
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, CastingApplication, CastingProject, PortfolioItem, User
+from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
 
@@ -120,7 +120,7 @@ def get_profile_coaching(
             portfolio_count=count,
         )
         return {"engine": "jarvis-local-coach-v1", "tips": tips}
-    hirer = db.query(__import__("app.models", fromlist=["HirerProfile"]).HirerProfile).filter_by(
+    hirer = db.query(HirerProfile).filter_by(
         user_id=user.id
     ).first()
     tips = profile_coaching(
