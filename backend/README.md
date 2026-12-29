@@ -89,7 +89,19 @@ This is a development-only local storage implementation. Before production, move
 
 ## Important before production
 
-This is an initial development implementation, not a production-ready system. Email verification and login throttling now have additive migrations; phone verification, monitoring, secure admin provisioning, and the remaining security tests are still required before public launch. Alembic configuration is present under `alembic.ini` and `migrations/`, but a full baseline revision is deliberately deferred: inspect and back up each target database before creating or applying one. `create_all` remains a local-development convenience and does not migrate existing production tables. Do not commit secrets or real user data.
+This is an initial development implementation, not a production-ready system. Email verification and login throttling, monitoring, secure admin provisioning, and additional security validation remain part of production readiness.
+
+A current-schema Alembic baseline is available for a **brand-new, empty database only**. From the `backend` directory, configure `DATABASE_URL` and run:
+
+```bash
+alembic upgrade head
+```
+
+The baseline refuses to run when it detects existing application tables. It creates the current SQLAlchemy model schema and records the migration head. The follow-on revisions validate that the baseline contains the expected auth and notification objects.
+
+For an existing database, do not run `alembic upgrade head` and do not use `alembic stamp` based only on the read-only schema audit. First take and verify a restorable backup, compare the complete schema (including types, nullability, defaults, indexes, constraints, foreign keys, and data assumptions), and prepare a database-specific adoption/migration plan. This repository does not automatically adopt legacy databases and does not run production migrations. `create_all` remains a local-development convenience; production startup must use `APP_ENV=production`.
+
+Do not commit secrets or real user data.
 
 ### In-app notifications
 
