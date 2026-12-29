@@ -433,6 +433,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
               ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen()))
               : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CastingProjectsScreen(isArtist: false))),
           ),
+          if (isArtist)
+            _DashboardTile(
+              icon: Icons.fact_check_outlined,
+              title: 'Image Review & Appeals',
+              subtitle: 'Flagged portfolio photos ka status aur appeal',
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => const ImageReviewStatusScreen())),
+            ),
           _DashboardTile(
             icon: isArtist ? Icons.work_outline : Icons.search,
             title: isArtist ? 'Casting Opportunities' : 'Find Artists',
@@ -2019,6 +2027,115 @@ class _PublicArtistPortfolioScreenState
   );
 }
 
+
+class ImageReviewStatusScreen extends StatefulWidget {
+  const ImageReviewStatusScreen({super.key});
+  @override
+  State<ImageReviewStatusScreen> createState() => _ImageReviewStatusScreenState();
+}
+
+class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  List<Map<String, dynamic>> _reviews = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session expire ho gaya. Login karein.');
+      _reviews = await _api.getMyImageReviews(token);
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Image review status load nahi hua.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _appeal(Map<String, dynamic> review) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Appeal image decision'),
+        content: TextField(
+          controller: controller, autofocus: true, maxLines: 4, maxLength: 1000,
+          decoration: const InputDecoration(
+            labelText: 'Explain why this image should be reconsidered',
+            hintText: 'At least 10 characters'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL')),
+          FilledButton(onPressed: () {
+            final value = controller.text.trim();
+            if (value.length >= 10) Navigator.pop(dialogContext, value);
+          }, child: const Text('SUBMIT APPEAL')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session expire ho gaya. Login karein.');
+      await _api.appealImageReview(
+        token: token, reviewId: review['id'] as int, reason: reason);
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Appeal admin review ke liye bhej di gayi.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Image Review & Appeals')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Text(_error!))
+        : _reviews.isEmpty
+          ? const Center(child: Text('Abhi koi image review pending nahi hai.'))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: _reviews.map((review) {
+                  final status = review['status']?.toString() ?? 'unknown';
+                  final categories = (review['detected_categories'] as List? ?? [])
+                      .map((e) => e.toString()).join(', ');
+                  return Card(child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Image #${review['id']} • ${status.replaceAll('_', ' ')}'),
+                      if (categories.isNotEmpty) Text('Detected: $categories'),
+                      if ((review['review_note'] as String? ?? '').isNotEmpty)
+                        Text('Admin note: ${review['review_note']}'),
+                      if (review['appeal_status'] != null)
+                        Text('Appeal: ${review['appeal_status']}'),
+                      if ((review['appeal_review_note'] as String? ?? '').isNotEmpty)
+                        Text('Appeal note: ${review['appeal_review_note']}'),
+                      if (status == 'rejected' && review['appeal_status'] == null)
+                        OutlinedButton(
+                          onPressed: () => _appeal(review),
+                          child: const Text('APPEAL THIS DECISION')),
+                      if (status == 'approved')
+                        const Text('Approved. You can now add this image URL to your portfolio.'),
+                    ]),
+                  ));
+                }).toList(),
+              ),
+            ),
+  );
+}
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
