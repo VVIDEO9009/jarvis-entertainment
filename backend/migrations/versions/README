@@ -1,0 +1,3 @@
+# Migration revisions
+
+Reviewed Alembic revision scripts belong in this directory. Do not add a baseline until the target database schema has been inspected and backed up.
