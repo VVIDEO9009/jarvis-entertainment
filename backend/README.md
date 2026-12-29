@@ -193,6 +193,7 @@ Keep the API key in the hosting provider's secret/environment manager. Never com
 - `GET /api/v1/ai/status` — authenticated readiness check. It reports whether an external provider is configured without exposing credentials or model IDs.
 - `GET /api/v1/ai/recommendations` — artist-side casting recommendations.
 - `GET /api/v1/ai/projects/{project_id}/matches` — hirer-side matching for applicants on the hirer's own project.
+- `GET /api/v1/ai/projects/{project_id}/discover-matches` — discover active artists who have not applied and whose profiles are public (private profiles are excluded).
 - Match explanations use category, city, public portfolio completeness, explicitly listed artist skills, and language keywords from the casting brief. These are transparent suggestions, not hiring decisions.
 - Optional external AI features remain opt-in per request. Configure `AI_API_KEY`, `AI_MODEL`, and optionally `AI_API_BASE_URL` in the hosting secret manager. Never commit or paste secrets into chat.
 
