@@ -59,7 +59,7 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 - `PATCH /api/v1/casting-projects/{project_id}/applications/{application_id}` — owning hirer sets an application to `shortlisted`, `rejected`, or `selected`.
 - `GET /api/v1/casting-projects/my-applications` — artist sees each application with project details and its current status.
 
-Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Direct messaging and artist contact-sharing controls remain future features.
+Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Project-scoped communication is available only to the artist who applied and the hirer who owns that casting project. It does not provide global direct messages. Message endpoints: `GET /api/v1/casting-applications/{application_id}/messages` and `POST /api/v1/casting-applications/{application_id}/messages` (JSON body: `{\"body\": \"...\"}`). The first-layer text filter blocks common phone-number, email, URL, and social/contact-handle patterns. This filter is not foolproof; image/video OCR, QR-code detection, stronger moderation, reporting, rate limits, and admin enforcement are still required before production.
 
 Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link.
 
