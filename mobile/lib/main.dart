@@ -368,7 +368,6 @@ class RoleDashboard extends StatefulWidget {
 }
 
 class _RoleDashboardState extends State<RoleDashboard> {
-  bool _checkingAdmin = true;
   bool _isAdmin = false;
 
   @override
@@ -379,17 +378,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
 
   Future<void> _checkAdmin() async {
     final token = await AuthStorage().readToken();
-    var allowed = false;
-    if (token != null) allowed = await ApiService().isAdmin(token);
-    if (!mounted) return;
-    setState(() { _isAdmin = allowed; _checkingAdmin = false; });
+    if (token == null) return;
+    final allowed = await ApiService().isAdmin(token);
+    if (!mounted || !allowed) return;
+    setState(() => _isAdmin = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingAdmin) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     if (_isAdmin) return const AdminDashboardScreen();
 
     final role = widget.user['role'] as String? ?? 'user';
@@ -504,10 +500,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     try {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Please login again.');
-      final coach = await _api.getAiProfileCoaching(token);
+      final results = await Future.wait<dynamic>([
+        _api.getAiProfileCoaching(token),
+        if (widget.isArtist) _api.getAiRecommendations(token),
+      ]);
+      final coach = results[0] as Map<String, dynamic>;
       final tips = (coach['tips'] as List? ?? []).map((e) => e.toString()).toList();
       final recommendations = widget.isArtist
-        ? await _api.getAiRecommendations(token) : <Map<String, dynamic>>[];
+        ? results[1] as List<Map<String, dynamic>>
+        : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         _tips = tips;
@@ -618,12 +619,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final token = await _token();
-      final overview = await _api.getAdminOverview(token);
-      final reports = await _api.getAdminMessageReports(token);
-      final photoVerifications = await _api.getPendingPhotoVerifications(token);
-      final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
-      final managedUsers = await _api.getAdminUsers(token);
-      final accountActions = await _api.getAdminAccountActions(token);
+      final results = await Future.wait<dynamic>([
+        _api.getAdminOverview(token),
+        _api.getAdminMessageReports(token),
+        _api.getPendingPhotoVerifications(token),
+        _api.getAdminImageReviews(token, status: 'all'),
+        _api.getAdminUsers(token),
+        _api.getAdminAccountActions(token),
+      ]);
+      final overview = results[0] as Map<String, dynamic>;
+      final reports = results[1] as List<Map<String, dynamic>>;
+      final photoVerifications = results[2] as List<Map<String, dynamic>>;
+      final imageReviews = results[3] as List<Map<String, dynamic>>;
+      final managedUsers = results[4] as List<Map<String, dynamic>>;
+      final accountActions = results[5] as List<Map<String, dynamic>>;
       if (!mounted) return;
       setState(() {
         _overview = overview;
@@ -1967,8 +1976,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (widget.isArtist) {
         _category.text = data['category'] as String? ?? '';
         _city.text = data['city'] as String? ?? '';
-        final details = await _api.getArtistProfileDetails(token);
-        final visibility = await _api.getArtistProfileVisibility(token);
+        final results = await Future.wait<dynamic>([
+          _api.getArtistProfileDetails(token),
+          _api.getArtistProfileVisibility(token),
+        ]);
+        final details = results[0] as Map<String, dynamic>;
+        final visibility = results[1] as Map<String, dynamic>;
         _profilePublic = visibility['is_public'] as bool? ?? true;
         _experienceYears.text = (details['experience_years'] ?? 0).toString();
         _skills.text = details['skills'] as String? ?? '';
@@ -3173,12 +3186,16 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     _refreshing = true;
     try {
       final token = await _token();
-      final rows = await _api.getCastingMessages(
-        token: token, applicationId: widget.applicationId,
-      );
-      final blockStatus = await _api.getCastingBlockStatus(
-        token: token, applicationId: widget.applicationId,
-      );
+      final results = await Future.wait<dynamic>([
+        _api.getCastingMessages(
+          token: token, applicationId: widget.applicationId,
+        ),
+        _api.getCastingBlockStatus(
+          token: token, applicationId: widget.applicationId,
+        ),
+      ]);
+      final rows = results[0] as List<Map<String, dynamic>>;
+      final blockStatus = results[1] as Map<String, dynamic>;
       if (!mounted) return;
       final hasNewMessages = rows.length > _messages.length;
       setState(() {
