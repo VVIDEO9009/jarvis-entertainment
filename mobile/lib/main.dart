@@ -561,12 +561,62 @@ class _RoleDashboardState extends State<RoleDashboard> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Namaste, $name', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(isArtist
-            ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
-            : 'Artists discover karein aur apne casting projects manage karein.'),
-          const SizedBox(height: 24),
+          _FrostedPanel(
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFB86BFF), Color(0xFF6657FF)],
+                    ),
+                    border: Border.all(color: Colors.white38),
+                  ),
+                  child: Icon(
+                    isArtist ? Icons.person : Icons.business_center_outlined,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('NAMASTE',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: const Color(0xFFFFA5DA),
+                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(name,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white, fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(isArtist ? 'Artist workspace' : 'Hirer workspace',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.auto_awesome, color: Color(0xFFFFA5DA)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            isArtist
+              ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
+              : 'Artists discover karein aur apne casting projects manage karein.',
+            style: const TextStyle(color: Colors.white70, height: 1.4),
+          ),
+          const SizedBox(height: 20),
           _DashboardTile(
             icon: Icons.person_outline,
             title: isArtist ? 'My Artist Profile' : 'Organization Profile',
@@ -2042,12 +2092,53 @@ class _DashboardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(icon, size: 28),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(20),
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF9C63FF), Color(0xFF5D56D9)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                    style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(subtitle,
+                    style: const TextStyle(
+                      color: Colors.white70, fontSize: 12, height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_ios_rounded,
+              color: Color(0xFFFFA5DA), size: 16),
+          ],
+        ),
+      ),
     ),
   );
 }
