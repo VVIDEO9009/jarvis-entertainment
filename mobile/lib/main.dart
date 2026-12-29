@@ -1444,7 +1444,7 @@ class _GlassIconButton extends StatelessWidget {
       borderRadius: 14,
       child: IconButton(
         visualDensity: VisualDensity.compact,
-        tooltip: badge ? 'Notifications ($badge unread)' : null,
+        tooltip: 'Notifications',
         onPressed: onTap,
         icon: Stack(clipBehavior: Clip.none, children: [
           Icon(icon, size: 20),
