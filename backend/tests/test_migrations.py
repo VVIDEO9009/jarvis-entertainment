@@ -41,8 +41,8 @@ def test_alembic_upgrade_builds_current_schema_on_empty_database(tmp_path):
         assert "artist_profiles" in tables
         assert "casting_projects" in tables
         assert "notifications" in tables
-    assert "wallet_accounts" in tables
-    assert "wallet_ledger_entries" in tables
+        assert "wallet_accounts" in tables
+        assert "wallet_ledger_entries" in tables
         assert "auth_login_attempts" in tables
         assert "email_verification_codes" in tables
         assert "password_reset_codes" in tables
@@ -50,7 +50,7 @@ def test_alembic_upgrade_builds_current_schema_on_empty_database(tmp_path):
         assert {"email_verified", "token_version"} <= user_columns
         with engine.connect() as connection:
             version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "20261229_in_app_notifications"
+        assert version == "20261230_wallet_ledger"
     finally:
         engine.dispose()
 
