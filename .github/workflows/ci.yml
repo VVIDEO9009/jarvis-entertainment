@@ -22,7 +22,7 @@ jobs:
       - name: Install system OCR engine
         run: |
           sudo apt-get update
-          sudo apt-get install -y tesseract-ocr
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-hin
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
