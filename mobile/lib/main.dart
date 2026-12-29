@@ -2382,6 +2382,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
+  bool _isVerified = false;
   int _followersCount = 0;
   int _fansCount = 0;
   String? _email;
@@ -2416,6 +2417,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final user = data['user'] as Map<String, dynamic>;
       _profilePhotoToken = token;
       _profilePhotoUrl = user['profile_photo_url'] as String?;
+      _isVerified = user['is_verified'] as bool? ?? false;
       _name.text = user['full_name'] as String? ?? '';
       _email = user['email'] as String?;
       _phone.text = user['phone'] as String? ?? '';
@@ -2628,6 +2630,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
+                              if (widget.isArtist && _isVerified) ...[
+                                const SizedBox(height: 7),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: const [
+                                    Icon(Icons.verified, color: Color(0xFF55D6B0), size: 16),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'VERIFIED ARTIST',
+                                      style: TextStyle(
+                                        color: Color(0xFF8DE8CC),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: .7,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
