@@ -254,9 +254,9 @@ class CastingApplicationStatusUpdate(BaseModel):
 def apply_to_casting_project(
     project_id: int,
     payload: CastingApplicationCreate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -301,9 +301,9 @@ def apply_to_casting_project(
 @router.patch("/{project_id}/applications/withdraw", response_model=CastingApplicationResponse)
 def withdraw_my_application(
     project_id: int,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -372,9 +372,9 @@ def update_application_status(
     project_id: int,
     application_id: int,
     payload: CastingApplicationStatusUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(
@@ -468,9 +468,9 @@ def schedule_or_reschedule_audition(
     project_id: int,
     application_id: int,
     payload: AuditionInvitationUpsert,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
@@ -535,9 +535,9 @@ def respond_to_audition(
     project_id: int,
     application_id: int,
     payload: AuditionInvitationResponseUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
@@ -578,9 +578,9 @@ def respond_to_audition(
 def cancel_audition(
     project_id: int,
     application_id: int,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: BackgroundTasks,
 ):
     require_hirer(user)
     project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
