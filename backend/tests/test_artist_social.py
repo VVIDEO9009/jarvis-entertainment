@@ -85,6 +85,7 @@ def test_artist_follow_unfollow_and_counts_are_idempotent():
             self_follow = client.post(f"/api/v1/profile/artists/{artist.id}/follow")
             assert self_follow.status_code == 400
 
+            current["user"] = hirer
             db.add(ArtistProfileVisibility(artist_user_id=artist.id, is_public=False))
             db.commit()
             hidden = client.get(f"/api/v1/profile/artists/{artist.id}/social")
