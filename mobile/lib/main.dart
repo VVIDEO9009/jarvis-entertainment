@@ -3375,9 +3375,49 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                                   child: Icon(Icons.person, size: 34),
                                 ),
                                 const SizedBox(height: 12),
-                                Text(
-                                  name,
-                                  style: Theme.of(context).textTheme.headlineSmall,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: Theme.of(context).textTheme.headlineSmall,
+                                      ),
+                                    ),
+                                    if (profile['is_verified'] == true)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF36C99A).withOpacity(.16),
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: const Color(0xFF36C99A).withOpacity(.55),
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.verified_rounded,
+                                              color: Color(0xFF36C99A),
+                                              size: 15,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'PHOTO VERIFIED',
+                                              style: TextStyle(
+                                                color: Color(0xFF72E0B8),
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: .4,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(category + (city.isEmpty ? '' : ' • ' + city)),
