@@ -7,6 +7,7 @@ from app import routes_ai
 
 
 def test_casting_brief_uses_local_path_without_explicit_external_consent(monkeypatch):
+    monkeypatch.setattr(routes_ai, "_enforce_ai_rate_limit", lambda user, db: None)
     called = []
 
     def provider(**kwargs):
@@ -28,6 +29,7 @@ def test_casting_brief_uses_local_path_without_explicit_external_consent(monkeyp
 
 
 def test_casting_brief_calls_provider_only_after_explicit_consent(monkeypatch):
+    monkeypatch.setattr(routes_ai, "_enforce_ai_rate_limit", lambda user, db: None)
     captured = {}
 
     def provider(**kwargs):
@@ -52,6 +54,7 @@ def test_casting_brief_calls_provider_only_after_explicit_consent(monkeypatch):
 
 
 def test_audition_preparation_uses_local_path_without_explicit_external_consent(monkeypatch):
+    monkeypatch.setattr(routes_ai, "_enforce_ai_rate_limit", lambda user, db: None)
     called = []
     monkeypatch.setattr(
         routes_ai, "enhance_audition_preparation",
@@ -72,6 +75,7 @@ def test_audition_preparation_uses_local_path_without_explicit_external_consent(
 
 
 def test_audition_preparation_calls_provider_only_after_explicit_consent(monkeypatch):
+    monkeypatch.setattr(routes_ai, "_enforce_ai_rate_limit", lambda user, db: None)
     captured = {}
 
     def provider(**kwargs):
