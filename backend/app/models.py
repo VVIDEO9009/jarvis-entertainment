@@ -251,3 +251,27 @@ class ArtistProfileVisibility(Base):
         ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
     )
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+class AuditionInvitation(Base):
+    __tablename__ = "audition_invitations"
+    __table_args__ = (
+        UniqueConstraint("application_id", name="uq_audition_invitation_application"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("casting_applications.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    meeting_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    instructions: Mapped[str | None] = mapped_column(String(1500), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="scheduled", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
