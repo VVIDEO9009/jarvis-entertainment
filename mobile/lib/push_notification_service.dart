@@ -19,10 +19,14 @@ class PushNotificationService {
   final AuthStorage _storage = AuthStorage();
   StreamSubscription<String>? _tokenSubscription;
   StreamSubscription<RemoteMessage>? _tapSubscription;
+  StreamSubscription<RemoteMessage>? _foregroundSubscription;
   String? _authToken;
   bool _ready = false;
 
-  Future<void> start({required void Function() onNotificationTap}) async {
+  Future<void> start({
+    required void Function() onNotificationTap,
+    required void Function(RemoteMessage message) onForegroundMessage,
+  }) async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
 
     _authToken = await _storage.readToken();
@@ -61,6 +65,11 @@ class PushNotificationService {
       await _tokenSubscription?.cancel();
       _tokenSubscription = messaging.onTokenRefresh.listen((newToken) {
         _register(newToken);
+      });
+
+      await _foregroundSubscription?.cancel();
+      _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
+        if (Platform.isAndroid) onForegroundMessage(message);
       });
 
       await _tapSubscription?.cancel();
@@ -114,8 +123,10 @@ class PushNotificationService {
 
     await _tokenSubscription?.cancel();
     await _tapSubscription?.cancel();
+    await _foregroundSubscription?.cancel();
     _tokenSubscription = null;
     _tapSubscription = null;
+    _foregroundSubscription = null;
     _authToken = null;
     _ready = false;
   }
