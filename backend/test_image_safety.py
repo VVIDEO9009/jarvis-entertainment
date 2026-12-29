@@ -51,7 +51,7 @@ def test_scans_real_qr_image_for_contact_details(monkeypatch):
     import cv2
     from io import BytesIO
     from PIL import Image
-    from app.image_safety import scan_image_for_contact_data
+    from app import image_safety
 
     encoder = cv2.QRCodeEncoder_create()
     qr = encoder.encode("https://example.com/contact")
@@ -59,10 +59,10 @@ def test_scans_real_qr_image_for_contact_details(monkeypatch):
     Image.fromarray(qr).save(image_bytes, format="PNG")
 
     monkeypatch.setattr("app.image_safety.pytesseract.get_tesseract_version", lambda: "5.3.0")
-    monkeypatch.setattr("app.image_safety", "_available_ocr_languages", lambda: "eng")
+    monkeypatch.setattr(image_safety, "_available_ocr_languages", lambda: "eng")
     monkeypatch.setattr("app.image_safety.pytesseract.image_to_string", lambda *args, **kwargs: "")
 
-    assert "link" in scan_image_for_contact_data(image_bytes.getvalue())
+    assert "link" in image_safety.scan_image_for_contact_data(image_bytes.getvalue())
 
 
 def test_scans_real_mecard_qr_image_for_phone_and_contact_card(monkeypatch):
