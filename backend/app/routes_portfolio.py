@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy.orm import Session
@@ -89,7 +90,7 @@ async def upload_portfolio_image(
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WEBP images are supported.")
 
     try:
-        contact_findings = scan_image_for_contact_data(data)
+        contact_findings = await run_in_threadpool(scan_image_for_contact_data, data)
     except RuntimeError:
         raise HTTPException(
             status_code=503,
