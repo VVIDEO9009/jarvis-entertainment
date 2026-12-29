@@ -147,3 +147,87 @@ def review_message_report(
         status=report.status,
         created_at=report.created_at,
     )
+
+
+class AdminUserResponse(BaseModel):
+    id: int
+    full_name: str
+    role: str
+    is_active: bool
+
+
+class AdminAccountStatusUpdate(BaseModel):
+    is_active: bool
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class AdminAccountActionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    admin_user_id: int
+    target_user_id: int
+    action: str
+    reason: str
+    created_at: datetime
+
+
+@router.get("/users", response_model=list[AdminUserResponse])
+def list_managed_users(
+    role: str = Query(default="all", pattern="^(all|artist|hirer)$"),
+    search: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(User).filter(User.role.in_(["artist", "hirer"]))
+    if role != "all":
+        query = query.filter(User.role == role)
+    if search and search.strip():
+        term = "%" + search.strip().replace("%", "\\%").replace("_", "\\_") + "%"
+        query = query.filter(User.full_name.ilike(term))
+    return query.order_by(User.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.patch("/users/{user_id}/status", response_model=AdminUserResponse)
+def update_managed_user_status(
+    user_id: int,
+    payload: AdminAccountStatusUpdate,
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None or target.role not in ("artist", "hirer"):
+        raise HTTPException(status_code=404, detail="Artist or hirer account not found.")
+    if target.id == admin.id:
+        raise HTTPException(status_code=409, detail="Admin account cannot be changed here.")
+    if target.is_active == payload.is_active:
+        raise HTTPException(status_code=409, detail="Account already has the requested status.")
+
+    target.is_active = payload.is_active
+    db.add(AdminAccountAction(
+        admin_user_id=admin.id,
+        target_user_id=target.id,
+        action="reactivated" if payload.is_active else "suspended",
+        reason=payload.reason.strip(),
+    ))
+    db.commit()
+    db.refresh(target)
+    return target
+
+
+@router.get("/account-actions", response_model=list[AdminAccountActionResponse])
+def list_account_actions(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(AdminAccountAction)
+        .order_by(AdminAccountAction.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
