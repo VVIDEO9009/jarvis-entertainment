@@ -1105,6 +1105,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
               subtitle: 'Apne submitted applications ka status dekhein',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyApplicationsScreen())),
             ),
+          if (isArtist)
+            _DashboardTile(
+              icon: Icons.theater_comedy_outlined,
+              title: 'AI Audition Preparation',
+              subtitle: 'Script samjhein, practice plan aur self-review tips paayein',
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => const AiAuditionPreparationScreen())),
+            ),
           _DashboardTile(
             icon: Icons.auto_awesome,
             title: 'JARVIS AI Assistant',
@@ -1143,6 +1151,144 @@ class _RoleDashboardState extends State<RoleDashboard> {
       ),
     );
   }
+}
+
+
+class AiAuditionPreparationScreen extends StatefulWidget {
+  const AiAuditionPreparationScreen({super.key});
+
+  @override
+  State<AiAuditionPreparationScreen> createState() => _AiAuditionPreparationScreenState();
+}
+
+class _AiAuditionPreparationScreenState extends State<AiAuditionPreparationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _formKey = GlobalKey<FormState>();
+  final _role = TextEditingController();
+  final _category = TextEditingController();
+  final _script = TextEditingController();
+  final _format = TextEditingController(text: 'Self-tape');
+  final _experience = TextEditingController();
+  Map<String, dynamic>? _result;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _role.dispose();
+    _category.dispose();
+    _script.dispose();
+    _format.dispose();
+    _experience.dispose();
+    super.dispose();
+  }
+
+  Future<void> _prepare() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _loading = true; _error = null; _result = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+      final result = await _api.prepareAiAudition(
+        token: token,
+        roleName: _role.text.trim(),
+        category: _category.text.trim(),
+        scriptExcerpt: _script.text.trim(),
+        auditionFormat: _format.text.trim(),
+        experienceLevel: _experience.text.trim().isEmpty ? null : _experience.text.trim(),
+      );
+      if (mounted) setState(() => _result = result);
+    } catch (e) {
+      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Preparation guide generate nahi ho paayi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _section(String title, dynamic value, IconData icon) {
+    final items = value is List ? value.whereType<String>().toList() : <String>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: JarvisGlassCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(icon, color: const Color(0xFFD8C5FF)), const SizedBox(width: 9),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))]),
+          const SizedBox(height: 8),
+          ...items.map((item) => Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('•  '), Expanded(child: Text(item)),
+            ]),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('AI Audition Preparation')),
+    body: JarvisGlassBackdrop(
+      child: Form(
+        key: _formKey,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          const JarvisGlassCard(child: ListTile(
+            leading: Icon(Icons.theater_comedy_outlined),
+            title: Text('Prepare with JARVIS'),
+            subtitle: Text('Script aur role ke liye practice guidance paayein. AI aapko score, pass ya fail nahi karta.'),
+          )),
+          const SizedBox(height: 14),
+          TextFormField(controller: _role, decoration: const InputDecoration(labelText: 'Role / character name'),
+            validator: (v) => v == null || v.trim().length < 2 ? 'Role name likhein' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: _category, decoration: const InputDecoration(labelText: 'Category (Actor, Singer, Dancer...)'),
+            validator: (v) => v == null || v.trim().length < 2 ? 'Category likhein' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: _script, minLines: 4, maxLines: 7,
+            decoration: const InputDecoration(labelText: 'Script excerpt / audition scene', alignLabelWithHint: true),
+            validator: (v) => v == null || v.trim().length < 10 ? 'Scene ka chhota excerpt likhein' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: _format, decoration: const InputDecoration(labelText: 'Audition format (Self-tape / Live / Dance...)'),
+            validator: (v) => v == null || v.trim().length < 2 ? 'Audition format likhein' : null),
+          const SizedBox(height: 10),
+          TextFormField(controller: _experience, decoration: const InputDecoration(labelText: 'Experience level (optional)')),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _loading ? null : _prepare,
+            icon: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+            label: Text(_loading ? 'PREPARING...' : 'CREATE MY PRACTICE GUIDE'),
+          ),
+          if (_error != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: JarvisGlassCard(child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+          ),
+          if (_result != null) ...[
+            const SizedBox(height: 16),
+            JarvisGlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Your Role Breakdown', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              const SizedBox(height: 8),
+              Text(_result!['role_understanding']?.toString() ?? ''),
+              const SizedBox(height: 8),
+              Text(_result!['provider_enhanced'] == true ? 'AI-assisted guidance' : 'JARVIS local practice guide',
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ])),
+            _section('Preparation Plan', _result!['preparation_plan'], Icons.event_note),
+            _section('Practice Prompts', _result!['practice_prompts'], Icons.record_voice_over),
+            _section('Performance Tips', _result!['performance_tips'], Icons.lightbulb_outline),
+            _section('Self-review Checklist', _result!['self_review_checklist'], Icons.fact_check_outlined),
+            const SizedBox(height: 12),
+            const JarvisGlassCard(child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Guidance, not a verdict'),
+              subtitle: Text('AI selection predict nahi karta. Apni judgement aur casting ki official instructions ko priority dein.'),
+            )),
+          ],
+        ]),
+      ),
+    ),
+  );
 }
 
 class AiAssistantScreen extends StatefulWidget {
