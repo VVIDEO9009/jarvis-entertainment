@@ -6328,10 +6328,45 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                   final status = review['status']?.toString() ?? 'unknown';
                   final categories = (review['detected_categories'] as List? ?? [])
                       .map((e) => e.toString()).join(', ');
-                  return JarvisGlassCard(child: Padding(
-                    padding: const EdgeInsets.all(14),
+                  return JarvisGlassCard(
+                    padding: const EdgeInsets.all(15),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    borderRadius: 19,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Image #${review['id']} • ${status.replaceAll('_', ' ')}'),
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: const Color(0x335F48A8),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: Colors.white.withOpacity(.14)),
+                            ),
+                            child: const Icon(Icons.image_search_outlined,
+                              color: Color(0xFFD8C5FF)),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text('Image #${review['id']}',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800)),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: status == 'approved'
+                                  ? const Color(0x3327D7C4)
+                                  : const Color(0x33FFB36B),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Text(status.replaceAll('_', ' ').toUpperCase(),
+                              style: const TextStyle(fontSize: 9, letterSpacing: .5,
+                                fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
                       if (categories.isNotEmpty) Text('Detected: $categories'),
                       if ((review['review_note'] as String? ?? '').isNotEmpty)
                         Text('Admin note: ${review['review_note']}'),
