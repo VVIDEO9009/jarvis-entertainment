@@ -83,6 +83,32 @@ class ApiService {
   }
 
 
+  Future<void> registerPushDevice({
+    required String authToken,
+    required String deviceToken,
+    required String platform,
+  }) async {
+    await _send(
+      'POST',
+      '/api/v1/push/devices',
+      token: authToken,
+      body: {'token': deviceToken, 'platform': platform},
+    );
+  }
+
+  Future<void> unregisterPushDevice({
+    required String authToken,
+    required String deviceToken,
+    required String platform,
+  }) async {
+    await _send(
+      'DELETE',
+      '/api/v1/push/devices',
+      token: authToken,
+      body: {'token': deviceToken, 'platform': platform},
+    );
+  }
+
   Future<bool> isAdmin(String token) async {
     try {
       final result = await _send('GET', '/api/v1/admin/me', token: token);
