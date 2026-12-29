@@ -3,11 +3,25 @@
 This deterministic first release runs without paid AI APIs. A hosted LLM or the
 shared JARVIS AI brain can be plugged in behind these functions later.
 """
+import re
 from difflib import SequenceMatcher
+
+
+_STOP_WORDS = {
+    "and", "for", "the", "with", "from", "role", "artist", "project",
+    "casting", "looking", "needed", "need", "work", "available",
+}
 
 
 def _norm(value: str | None) -> str:
     return " ".join((value or "").lower().strip().split())
+
+
+def _meaningful_tokens(value: str | None) -> set[str]:
+    return {
+        token for token in re.findall(r"[a-z0-9]+", _norm(value))
+        if len(token) > 2 and token not in _STOP_WORDS
+    }
 
 
 def score_artist_for_project(*, artist_category: str | None, artist_city: str | None,
@@ -25,6 +39,15 @@ def score_artist_for_project(*, artist_category: str | None, artist_city: str | 
         elif similarity >= 0.65:
             score += 35
             reasons.append("Artist category is closely related to the casting.")
+
+    # A small, capped bonus checks whether the casting brief itself mentions
+    # the artist's category. It is explainable and does not inspect sensitive traits.
+    category_tokens = _meaningful_tokens(category)
+    brief_tokens = _meaningful_tokens(project_text)
+    if category_tokens and category_tokens.intersection(brief_tokens):
+        score += 10
+        reasons.append("Casting brief includes keywords related to the artist category.")
+
     city = _norm(artist_city)
     target_city = _norm(project_city)
     if city and target_city and city == target_city:
