@@ -1,8 +1,12 @@
-from datetime import datetime, timezone
+import hashlib
+import os
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
@@ -14,10 +18,75 @@ from .database import get_db
 from .dependencies import get_current_user
 from .models import (
     ArtistProfile, ArtistProfileBio, ArtistProfileDetails, CastingApplication,
-    CastingProject, HirerProfile, PortfolioItem, ArtistProfileVisibility, User,
+    AuthLoginAttempt, CastingProject, HirerProfile, PortfolioItem, ArtistProfileVisibility, User,
 )
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
+
+AI_RATE_LIMIT_REQUESTS = int(os.getenv("AI_RATE_LIMIT_REQUESTS", "60"))
+AI_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("AI_RATE_LIMIT_WINDOW_SECONDS", "60"))
+
+
+def _enforce_ai_rate_limit(user: User, db: Session) -> None:
+    """Apply a shared-database per-user AI request limit across API workers."""
+    if AI_RATE_LIMIT_REQUESTS < 1 or AI_RATE_LIMIT_WINDOW_SECONDS < 1:
+        raise RuntimeError("AI rate-limit settings must be positive integers.")
+    # User IDs are internal identifiers; hash them so the limiter key is not
+    # stored as a directly readable account identifier.
+    bucket_key = hashlib.sha256(f"jarvis-ai-user:{user.id}".encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    values = {
+        "bucket_key": bucket_key,
+        "window_started_at": now,
+        "failed_attempts": 0,
+        "blocked_until": None,
+    }
+    table = AuthLoginAttempt.__table__
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        statement = pg_insert(table).values(**values).on_conflict_do_nothing(
+            index_elements=["bucket_key"]
+        )
+    elif dialect == "sqlite":
+        statement = sqlite_insert(table).values(**values).on_conflict_do_nothing(
+            index_elements=["bucket_key"]
+        )
+    else:
+        raise RuntimeError("AI rate limiting requires PostgreSQL or SQLite.")
+    db.execute(statement)
+    bucket = db.scalar(
+        select(AuthLoginAttempt)
+        .where(AuthLoginAttempt.bucket_key == bucket_key)
+        .with_for_update()
+    )
+    if bucket is None:
+        db.rollback()
+        raise RuntimeError("Unable to initialize AI rate-limit bucket.")
+
+    window_start = bucket.window_started_at
+    if window_start.tzinfo is None:
+        window_start = window_start.replace(tzinfo=timezone.utc)
+    elapsed = (now - window_start).total_seconds()
+    if elapsed >= AI_RATE_LIMIT_WINDOW_SECONDS:
+        bucket.window_started_at = now
+        bucket.failed_attempts = 0
+    bucket.failed_attempts += 1
+    if bucket.failed_attempts > AI_RATE_LIMIT_REQUESTS:
+        current_start = bucket.window_started_at
+        if current_start.tzinfo is None:
+            current_start = current_start.replace(tzinfo=timezone.utc)
+        retry_after = max(
+            1, int(AI_RATE_LIMIT_WINDOW_SECONDS - (now - current_start).total_seconds())
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many AI requests. Please try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    db.commit()
+
+
 
 
 @router.get("/status")
