@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -491,6 +491,48 @@ class CastingReviewReport(Base):
     admin_decision: Mapped[str | None] = mapped_column(String(20), nullable=True)
     admin_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+
+class WalletAccount(Base):
+    """One INR wallet per user; balance is derived from immutable ledger entries."""
+
+    __tablename__ = "wallet_accounts"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_wallet_accounts_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    currency: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class WalletLedgerEntry(Base):
+    """Append-only wallet movement recorded in integer paise, never floating point."""
+
+    __tablename__ = "wallet_ledger_entries"
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="ck_wallet_entry_positive_amount"),
+        CheckConstraint("entry_type IN ('credit', 'debit')", name="ck_wallet_entry_type"),
+        UniqueConstraint("idempotency_key", name="uq_wallet_entry_idempotency"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    wallet_id: Mapped[int] = mapped_column(
+        ForeignKey("wallet_accounts.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    entry_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    reference_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    reference_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(240), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
