@@ -77,7 +77,7 @@ class JarvisGlassCard extends StatelessWidget {
   const JarvisGlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = EdgeInsets.zero,
     this.margin = const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
     this.borderRadius = 20,
   });
