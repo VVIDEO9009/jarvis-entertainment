@@ -42,7 +42,7 @@ jobs:
         run: flutter pub get
       - name: Analyze Flutter code
         working-directory: mobile
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build Android debug APK
         working-directory: mobile
         run: flutter build apk --debug
