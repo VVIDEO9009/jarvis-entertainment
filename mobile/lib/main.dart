@@ -471,6 +471,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
+  List<Map<String, dynamic>> _managedUsers = [];
+  List<Map<String, dynamic>> _accountActions = [];
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -494,11 +496,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
+      final managedUsers = await _api.getAdminUsers(token);
+      final accountActions = await _api.getAdminAccountActions(token);
       if (!mounted) return;
       setState(() {
         _overview = overview;
         _reports = reports;
         _photoVerifications = photoVerifications;
+        _managedUsers = managedUsers;
+        _accountActions = accountActions;
         _loading = false;
       });
     } catch (e) {
@@ -613,6 +619,66 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _changeAccountStatus(
+    Map<String, dynamic> user,
+    bool activate,
+  ) async {
+    if (_actionBusy) return;
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(activate ? 'Reactivate account' : 'Suspend account'),
+        content: TextField(
+          controller: reasonController,
+          autofocus: true,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Reason (required)',
+            hintText: 'Kam se kam 3 characters',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = reasonController.text.trim();
+              if (value.length >= 3) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('CONFIRM'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.setAdminUserStatus(
+        token: await _token(),
+        userId: user['id'] as int,
+        isActive: activate,
+        reason: reason,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(activate ? 'Account reactivate ho gaya.' : 'Account suspend ho gaya.'),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
   }
 
   Future<void> _logout() async {
@@ -756,6 +822,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                       ],
                     ),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Artist & Hirer Accounts',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_managedUsers.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.people_outline),
+                    title: Text('No artist or hirer accounts found'),
+                  )),
+                ..._managedUsers.map((managedUser) => Card(
+                  child: ListTile(
+                    title: Text(managedUser['full_name']?.toString() ?? 'Member'),
+                    subtitle: Text(
+                      '${managedUser['role']} • ID ${managedUser['id']} • '
+                      '${managedUser['is_active'] == true ? 'Active' : 'Suspended'}',
+                    ),
+                    isThreeLine: true,
+                    trailing: _actionBusy
+                      ? const SizedBox(width: 20, height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : TextButton(
+                          onPressed: () => _changeAccountStatus(
+                            managedUser, managedUser['is_active'] != true),
+                          child: Text(managedUser['is_active'] == true
+                            ? 'SUSPEND' : 'REACTIVATE'),
+                        ),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Account Action Audit Log',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_accountActions.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.history),
+                    title: Text('No account actions recorded yet'),
+                  )),
+                ..._accountActions.map((action) => Card(
+                  child: ListTile(
+                    leading: Icon(action['action'] == 'suspended'
+                      ? Icons.block : Icons.restore),
+                    title: Text('${action['action']} • User #${action['target_user_id']}'),
+                    subtitle: Text(
+                      'Admin #${action['admin_user_id']}\n'
+                      'Reason: ${action['reason']}\n'
+                      '${action['created_at']}',
+                    ),
+                    isThreeLine: true,
                   ),
                 )),
                 const SizedBox(height: 16),
