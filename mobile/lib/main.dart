@@ -543,6 +543,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _chooseImage() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedImage = picked;
+        _type = 'photo';
+      });
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -887,7 +900,12 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
               DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
             ],
             onChanged: (value) {
-              if (value != null) setState(() => _type = value);
+              if (value != null) {
+                setState(() {
+                  _type = value;
+                  if (value != 'photo') _selectedImage = null;
+                });
+              }
             },
           ),
           const SizedBox(height: 14),
