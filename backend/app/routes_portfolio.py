@@ -72,6 +72,8 @@ async def upload_portfolio_image(
     try:
         image = Image.open(BytesIO(data))
         image_format = image.format
+        if image.width * image.height > 40_000_000:
+            raise HTTPException(status_code=413, detail="Image dimensions are too large.")
         image.verify()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise HTTPException(status_code=415, detail="Upload a valid JPEG, PNG, or WEBP image.")
