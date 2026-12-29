@@ -3581,6 +3581,57 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
               child: JarvisGlassCard(
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
+                borderRadius: 22,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 45,
+                      height: 45,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFB99AFF), Color(0xFF6952C9)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: const Icon(Icons.theater_comedy_rounded,
+                        color: Colors.white, size: 23),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Opportunities made for your talent',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          const Text('Search casting briefs and find your next role.',
+                            style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8DE8CC).withOpacity(.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF8DE8CC).withOpacity(.25)),
+                      ),
+                      child: Text('${_projects.length}',
+                        style: const TextStyle(color: Color(0xFF8DE8CC),
+                          fontWeight: FontWeight.w900, fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (widget.isArtist)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+              child: JarvisGlassCard(
                 padding: const EdgeInsets.all(15),
                 borderRadius: 22,
                 child: Column(
