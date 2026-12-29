@@ -12,5 +12,5 @@ def test_alembic_configuration_loads_with_only_an_additive_migration():
     assert Path(scripts.dir).resolve() == (backend_dir / "migrations").resolve()
     # Keep the legacy create_all schema intact; this first revision is only an
     # additive table migration, not a generated baseline for the existing schema.
-    assert scripts.get_heads() == ["20261229_auth_login_throttle"]
+    assert scripts.get_heads() == ["20261229_email_otp_verification"]
 
