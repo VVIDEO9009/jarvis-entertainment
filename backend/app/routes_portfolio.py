@@ -151,17 +151,33 @@ def get_private_upload(
 
 @router.get("/public")
 def list_public_portfolio(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    q: str | None = None,
+    category: str | None = None,
+    city: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """List public portfolio entries for authenticated hirers only."""
+    """Search public artist portfolio entries; only authenticated hirers may access."""
     require_hirer(user)
-    rows = (
+    query = (
         db.query(PortfolioItem, User, ArtistProfile)
         .join(User, PortfolioItem.artist_user_id == User.id)
         .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
         .filter(PortfolioItem.is_public.is_(True), User.is_active.is_(True))
-        .order_by(PortfolioItem.id.desc())
-        .limit(100)
+    )
+    if q and q.strip():
+        term = "%" + q.strip()[:100] + "%"
+        query = query.filter(User.full_name.ilike(term))
+    if category and category.strip():
+        query = query.filter(ArtistProfile.category.ilike("%" + category.strip()[:80] + "%"))
+    if city and city.strip():
+        query = query.filter(ArtistProfile.city.ilike("%" + city.strip()[:100] + "%"))
+    rows = (
+        query.order_by(PortfolioItem.id.desc())
+        .offset(max(0, offset))
+        .limit(min(max(limit, 1), 100))
         .all()
     )
     return [
