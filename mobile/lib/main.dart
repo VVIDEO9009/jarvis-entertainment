@@ -2336,19 +2336,6 @@ class _PublicArtistPortfolioScreenState
           ),
         ),
         const Divider(height: 1),
-        if (_blockedByMe == true || _blockedByOther == true)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Text(
-              _blockedByMe == true
-                  ? 'Aapne is participant ko block kiya hai. Messages band hain.'
-                  : 'Is participant ne aapko block kiya hai. Messages band hain.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
-            ),
-          ),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -3380,6 +3367,19 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
             textAlign: TextAlign.center,
           ),
         ),
+        if (_blockedByMe == true || _blockedByOther == true)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Text(
+              _blockedByMe == true
+                  ? 'Aapne is participant ko block kiya hai. Messages band hain.'
+                  : 'Is participant ne aapko block kiya hai. Messages band hain.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+            ),
+          ),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator())
