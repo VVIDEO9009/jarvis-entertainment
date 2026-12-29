@@ -934,11 +934,6 @@ class AiAssistantScreen extends StatefulWidget {
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
-  final _picker = ImagePicker();
-  XFile? _selectedProfilePhoto;
-  Uint8List? _selectedProfilePhotoBytes;
-  String? _profilePhotoUrl;
-  String? _profilePhotoToken;
   bool _loading = true;
   String? _error;
   List<String> _tips = [];
@@ -2379,6 +2374,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _languages = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
+  final _picker = ImagePicker();
+  XFile? _selectedProfilePhoto;
+  Uint8List? _selectedProfilePhotoBytes;
+  String? _profilePhotoUrl;
+  String? _profilePhotoToken;
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
