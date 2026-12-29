@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -47,6 +50,14 @@ jobs:
       - name: Generate Android platform scaffold
         working-directory: mobile
         run: flutter create --platforms=android .
+      - name: Commit generated Android platform files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git add mobile/android
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore(android): add generated platform scaffold"
+            git push origin HEAD:main
+          fi
       - name: Upload generated Android platform files
         uses: actions/upload-artifact@v4
         with:
