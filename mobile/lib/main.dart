@@ -1028,6 +1028,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _castingReviewReports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
@@ -1066,6 +1067,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final token = await _token();
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
+      final castingReviewReports = await _api.getAdminCastingReviewReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
       final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
       final managedUsers = await _api.getAdminUsers(token);
@@ -1074,6 +1076,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _overview = overview;
         _reports = reports;
+        _castingReviewReports = castingReviewReports;
         _photoVerifications = photoVerifications;
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
@@ -1100,6 +1103,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         content: Text(decision == 'reviewed' ? 'Report reviewed mark ho gayi.' : 'Report dismiss kar di gayi.')));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _decideCastingReviewReport(
+    Map<String, dynamic> report,
+    String decision,
+  ) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'hide' ? 'Hide casting review' : 'Dismiss review report'),
+        content: TextField(
+          controller: noteController,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin note (optional)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()),
+            child: const Text('CONFIRM'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.decideAdminCastingReviewReport(
+        token: await _token(),
+        reportId: report['id'] as int,
+        decision: decision,
+        adminNote: note,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(decision == 'hide'
+            ? 'Casting review public profile se hide kar di gayi.'
+            : 'Review report dismiss kar di gayi.'),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -1432,6 +1490,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           child: const Text('MARK REVIEWED')),
                       ]),
                     ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Review Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_castingReviewReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.rate_review_outlined),
+                    title: Text('No pending casting review reports'),
+                    subtitle: Text('Reported casting reviews yahan Admin review ke liye aayenge.'),
+                  )),
+                ..._castingReviewReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Review #${report['review_id']} • ${report['reason']}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Rating: ${report['rating']} / 5 • Reporter #${report['reporter_user_id']}'),
+                        if ((report['comment'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text('"${report['comment']}"'),
+                        ],
+                        if ((report['details'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text('Report details: ${report['details']}'),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _actionBusy ? null
+                                : () => _decideCastingReviewReport(report, 'dismiss'),
+                              child: const Text('DISMISS REPORT'),
+                            ),
+                            FilledButton(
+                              onPressed: _actionBusy || report['review_status'] == 'hidden'
+                                ? null
+                                : () => _decideCastingReviewReport(report, 'hide'),
+                              child: const Text('HIDE REVIEW'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 )),
                 const SizedBox(height: 20),
