@@ -269,9 +269,10 @@ def register_hirer(payload: HirerRegister, request: Request, db: Session = Depen
 
 
 @router.post("/verify-email", response_model=AuthResponse)
-def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+def verify_email(payload: VerifyEmailRequest, request: Request, db: Session = Depends(get_db)):
+    _enforce_email_otp_ip_limit(request, db)
     email = str(payload.email).strip().lower()
-    user = db.scalar(select(User).where(User.email == email))
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
     if user is None or user.email_verified:
         raise HTTPException(status_code=400, detail="Invalid or expired verification code.")
 
@@ -308,7 +309,7 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 def resend_verification(payload: ResendVerificationRequest, request: Request, db: Session = Depends(get_db)):
     _enforce_email_otp_ip_limit(request, db)
     email = str(payload.email).strip().lower()
-    user = db.scalar(select(User).where(User.email == email))
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
     if user is None or user.email_verified:
         return {"message": "If the account needs verification, a code will be sent."}
 
