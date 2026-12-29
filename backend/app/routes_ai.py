@@ -1,0 +1,130 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from .ai_engine import profile_coaching, score_artist_for_project
+from .database import get_db
+from .dependencies import get_current_user
+from .models import ArtistProfile, CastingApplication, CastingProject, PortfolioItem, User
+
+router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
+
+
+@router.get("/recommendations")
+def artist_recommendations(
+    limit: int = Query(default=20, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
+    portfolio_count = db.query(PortfolioItem).filter_by(
+        artist_user_id=user.id, is_public=True
+    ).count()
+    projects = (
+        db.query(CastingProject)
+        .join(User, CastingProject.hirer_user_id == User.id)
+        .filter(CastingProject.status == "open", User.is_active.is_(True))
+        .order_by(CastingProject.created_at.desc())
+        .limit(200)
+        .all()
+    )
+    results = []
+    for project in projects:
+        score, reasons = score_artist_for_project(
+            artist_category=profile.category if profile else None,
+            artist_city=profile.city if profile else None,
+            portfolio_count=portfolio_count,
+            project_category=project.category,
+            project_city=project.city,
+            project_text=project.title + " " + project.description,
+        )
+        results.append({
+            "project": {
+                "id": project.id, "title": project.title,
+                "category": project.category, "city": project.city,
+                "compensation": project.compensation,
+                "deadline": project.deadline, "status": project.status,
+            },
+            "match_score": score,
+            "reasons": reasons,
+        })
+    results.sort(key=lambda item: (item["match_score"], item["project"]["id"]), reverse=True)
+    return {"engine": "jarvis-local-match-v1", "recommendations": results[:limit],
+            "notice": "AI-assisted suggestions only. Artists should review each casting before applying."}
+
+
+@router.get("/projects/{project_id}/matches")
+def hirer_artist_matches(
+    project_id: int,
+    limit: int = Query(default=30, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "hirer":
+        raise HTTPException(status_code=403, detail="Hirer account required.")
+    project = db.query(CastingProject).filter_by(
+        id=project_id, hirer_user_id=user.id
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    rows = (
+        db.query(CastingApplication, User, ArtistProfile)
+        .join(User, CastingApplication.artist_user_id == User.id)
+        .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
+        .filter(CastingApplication.project_id == project_id, User.is_active.is_(True))
+        .all()
+    )
+    results = []
+    for application, artist, profile in rows:
+        portfolio_count = db.query(PortfolioItem).filter_by(
+            artist_user_id=artist.id, is_public=True
+        ).count()
+        score, reasons = score_artist_for_project(
+            artist_category=profile.category if profile else None,
+            artist_city=profile.city if profile else None,
+            portfolio_count=portfolio_count,
+            project_category=project.category,
+            project_city=project.city,
+            project_text=project.title + " " + project.description,
+        )
+        results.append({
+            "artist_user_id": artist.id,
+            "artist_name": artist.full_name,
+            "category": profile.category if profile else None,
+            "city": profile.city if profile else None,
+            "application_id": application.id,
+            "application_status": application.status,
+            "match_score": score,
+            "reasons": reasons,
+        })
+    results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
+    return {"engine": "jarvis-local-match-v1", "matches": results[:limit],
+            "notice": "Recommendations do not make hiring decisions. Hirer must review artists fairly."}
+
+
+@router.get("/profile-coach")
+def get_profile_coaching(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role == "artist":
+        profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
+        count = db.query(PortfolioItem).filter_by(
+            artist_user_id=user.id, is_public=True
+        ).count()
+        tips = profile_coaching(
+            role="artist",
+            category=profile.category if profile else None,
+            city=profile.city if profile else None,
+            portfolio_count=count,
+        )
+        return {"engine": "jarvis-local-coach-v1", "tips": tips}
+    hirer = db.query(__import__("app.models", fromlist=["HirerProfile"]).HirerProfile).filter_by(
+        user_id=user.id
+    ).first()
+    tips = profile_coaching(
+        role="hirer", category=None, city=None, portfolio_count=0,
+        organization_name=hirer.organization_name if hirer else None,
+    )
+    return {"engine": "jarvis-local-coach-v1", "tips": tips}
