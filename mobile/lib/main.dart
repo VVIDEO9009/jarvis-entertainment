@@ -2959,11 +2959,46 @@ class AdminUserDetailsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Account Details')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        JarvisGlassCard(child: Padding(
-          padding: const EdgeInsets.all(14),
+        JarvisGlassCard(
+          padding: const EdgeInsets.all(17),
+          borderRadius: 21,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(details['full_name']?.toString() ?? 'Member',
-              style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+                    ),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: Colors.white.withOpacity(.16)),
+                  ),
+                  child: const Icon(Icons.person_outline_rounded,
+                    color: Color(0xFFD8C5FF), size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(details['full_name']?.toString() ?? 'Member',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
+                      Text(details['is_active'] == true ? 'ACTIVE ACCOUNT' : 'SUSPENDED ACCOUNT',
+                        style: TextStyle(
+                          fontSize: 10, letterSpacing: .8, fontWeight: FontWeight.w800,
+                          color: details['is_active'] == true
+                              ? const Color(0xFF9BE7D9) : const Color(0xFFFFC58A),
+                        )),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
             _row(context, 'User ID', details['id']),
             _row(context, 'Role', details['role']),
             _row(context, 'Account', details['is_active'] == true ? 'Active' : 'Suspended'),
