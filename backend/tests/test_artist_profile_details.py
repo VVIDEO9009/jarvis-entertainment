@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
-from app.models import User
+from app.models import ArtistProfileBio, PortfolioItem, User
 
 
 def test_artist_can_save_and_read_experience_and_skills():
@@ -65,6 +65,26 @@ def test_artist_can_save_and_read_experience_and_skills():
             reread = client.get("/api/v1/profile/artist/details")
             assert reread.status_code == 200
             assert reread.json() == saved.json()
+
+            db.add(ArtistProfileBio(
+                artist_user_id=artist.id,
+                bio="Professional actor with theatre experience.",
+                languages="Hindi, English, Awadhi",
+            ))
+            db.add(PortfolioItem(
+                artist_user_id=artist.id,
+                title="Theatre Portfolio",
+                media_type="photo",
+                media_url="https://example.test/portfolio.jpg",
+                description="Stage performance",
+                is_public=True,
+            ))
+            db.commit()
+            current["user"] = hirer
+            public_items = client.get("/api/v1/portfolio/public")
+            assert public_items.status_code == 200
+            assert public_items.json()[0]["bio"] == "Professional actor with theatre experience."
+            assert public_items.json()[0]["languages"] == "Hindi, English, Awadhi"
 
             invalid = client.put("/api/v1/profile/artist/details", json={
                 "experience_years": 61,
