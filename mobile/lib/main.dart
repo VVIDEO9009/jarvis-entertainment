@@ -668,6 +668,9 @@ class _PublicArtistPortfolioScreenState
     extends State<PublicArtistPortfolioScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
+  final _name = TextEditingController();
+  final _category = TextEditingController();
+  final _city = TextEditingController();
   bool _loading = true;
   String? _error;
   String? _token;
@@ -679,12 +682,26 @@ class _PublicArtistPortfolioScreenState
     _load();
   }
 
+  @override
+  void dispose() {
+    _name.dispose();
+    _category.dispose();
+    _city.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      _token = await _storage.readToken();
+      _token ??= await _storage.readToken();
       if (_token == null) throw ApiException('Session nahi mila. Dobara login karein.');
-      _items = await _api.getPublicPortfolio(_token!);
+      final results = await _api.getPublicPortfolio(
+        _token!,
+        name: _name.text,
+        category: _category.text,
+        city: _city.text,
+      );
+      if (mounted) setState(() => _items = results);
     } catch (e) {
       _error = e is ApiException ? e.message : 'Artists ki portfolio load nahi ho paayi.';
     } finally {
@@ -737,51 +754,125 @@ class _PublicArtistPortfolioScreenState
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_error!, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: _load, child: const Text('RETRY')),
-              ],
-            ),
-          ))
-        : _items.isEmpty
-          ? const Center(
-              child: Text('Abhi kisi artist ne public portfolio add nahi kiya hai.'),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _items.length,
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                final artist = item['artist_name'] as String? ?? 'Artist';
-                final category = item['category'] as String? ?? 'Talent';
-                final city = item['city'] as String? ?? '';
-                final description = item['description'] as String? ?? '';
-                return Card(
-                  child: ListTile(
-                    leading: _thumbnail(item),
-                    title: Text(item['title'] as String? ?? 'Portfolio work'),
-                    subtitle: Text(
-                      '$artist • $category' +
-                      (city.isEmpty ? '' : ' • $city') +
-                      (description.isEmpty ? '' : '\n$description'),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            children: [
+              TextField(
+                controller: _name,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  labelText: 'Artist name',
+                  prefixIcon: Icon(Icons.person_search),
+                ),
+                onSubmitted: (_) => _load(),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _category,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        hintText: 'Actor, Singer...',
+                        prefixIcon: Icon(Icons.category_outlined),
+                      ),
+                      onSubmitted: (_) => _load(),
                     ),
-                    isThreeLine: description.isNotEmpty,
                   ),
-                );
-              },
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _city,
+                      decoration: const InputDecoration(
+                        labelText: 'City',
+                        prefixIcon: Icon(Icons.location_city),
+                      ),
+                      onSubmitted: (_) => _load(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _loading ? null : _load,
+                      icon: const Icon(Icons.search),
+                      label: const Text('SEARCH ARTISTS'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Clear filters',
+                    onPressed: _loading ? null : () {
+                      _name.clear();
+                      _category.clear();
+                      _city.clear();
+                      _load();
+                    },
+                    icon: const Icon(Icons.filter_alt_off),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+              ? Center(child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      FilledButton(onPressed: _load, child: const Text('RETRY')),
+                    ],
+                  ),
+                ))
+              : _items.isEmpty
+                ? const Center(
+                    child: Text('Koi public artist result nahi mila. Filters badal kar dekhein.'),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _items.length,
+                    itemBuilder: (context, index) {
+                      final item = _items[index];
+                      final artist = item['artist_name'] as String? ?? 'Artist';
+                      final category = item['category'] as String? ?? 'Talent';
+                      final city = item['city'] as String? ?? '';
+                      final description = item['description'] as String? ?? '';
+                      return Card(
+                        child: ListTile(
+                          leading: _thumbnail(item),
+                          title: Text(item['title'] as String? ?? 'Portfolio work'),
+                          subtitle: Text(
+                            '$artist • $category' +
+                            (city.isEmpty ? '' : ' • $city') +
+                            (description.isEmpty ? '' : '\n$description'),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          isThreeLine: description.isNotEmpty,
+                        ),
+                      );
+                    },
+                  ),
+        ),
+      ],
+    ),
   );
 }
+
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
