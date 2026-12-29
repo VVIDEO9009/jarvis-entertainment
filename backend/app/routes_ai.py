@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
@@ -72,14 +73,28 @@ def hirer_artist_matches(
         db.query(CastingApplication, User, ArtistProfile)
         .join(User, CastingApplication.artist_user_id == User.id)
         .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
-        .filter(CastingApplication.project_id == project_id, User.is_active.is_(True))
+        .filter(
+            CastingApplication.project_id == project_id,
+            CastingApplication.status != "withdrawn",
+            User.is_active.is_(True),
+        )
         .all()
     )
+    artist_ids = [artist.id for _, artist, _ in rows]
+    portfolio_counts = {}
+    if artist_ids:
+        portfolio_counts = dict(
+            db.query(PortfolioItem.artist_user_id, func.count(PortfolioItem.id))
+            .filter(
+                PortfolioItem.artist_user_id.in_(artist_ids),
+                PortfolioItem.is_public.is_(True),
+            )
+            .group_by(PortfolioItem.artist_user_id)
+            .all()
+        )
     results = []
     for application, artist, profile in rows:
-        portfolio_count = db.query(PortfolioItem).filter_by(
-            artist_user_id=artist.id, is_public=True
-        ).count()
+        portfolio_count = portfolio_counts.get(artist.id, 0)
         score, reasons = score_artist_for_project(
             artist_category=profile.category if profile else None,
             artist_city=profile.city if profile else None,
