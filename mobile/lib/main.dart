@@ -4892,7 +4892,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     borderRadius: 24,
                     child: Row(
                       children: [
-                        CircleAvatar(
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFB89AFF), Color(0xFF39C6B7)],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF9B78FF).withOpacity(.22),
+                                blurRadius: 15,
+                              ),
+                            ],
+                          ),
+                          child: CircleAvatar(
                           radius: 34,
                           backgroundColor: const Color(0xFF9A70FF),
                           backgroundImage: _selectedProfilePhotoBytes == null &&
@@ -4922,6 +4936,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     )
                                   : null,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
