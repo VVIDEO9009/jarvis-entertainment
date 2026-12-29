@@ -38,11 +38,18 @@ class CastingReviewResponse(BaseModel):
     created_at: datetime
 
 
+class PublicCastingReviewResponse(BaseModel):
+    id: int
+    rating: int
+    comment: str | None
+    created_at: datetime
+
+
 class RatingSummaryResponse(BaseModel):
     user_id: int
     average_rating: float | None
     review_count: int
-    reviews: list[CastingReviewResponse]
+    reviews: list[PublicCastingReviewResponse]
 
 
 def _get_participation(application_id: int, user: User, db: Session):
