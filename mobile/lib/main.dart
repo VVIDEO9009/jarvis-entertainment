@@ -101,46 +101,104 @@ class WelcomeScreen extends StatelessWidget {
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.movie_creation_outlined, size: 76),
-              const SizedBox(height: 24),
-              Text(
-                'JARVIS ENTERTAINMENT',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
+          padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                JarvisGlassCard(
+                  padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
+                  borderRadius: 30,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF9B78FF), Color(0xFFEC75C4)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(27),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF9B78FF).withOpacity(.28),
+                              blurRadius: 28,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.movie_creation_outlined,
+                          size: 48, color: Colors.white),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'JARVIS ENTERTAINMENT',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Talent meets opportunity.',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: const [
+                          _WelcomeFeature(icon: Icons.person_search_outlined, label: 'Discover talent'),
+                          _WelcomeFeature(icon: Icons.campaign_outlined, label: 'Casting calls'),
+                          _WelcomeFeature(icon: Icons.auto_awesome, label: 'AI assistance'),
+                        ],
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => _openRegistration(context, 'artist'),
+                          icon: const Icon(Icons.mic_external_on_outlined),
+                          label: const Text('JOIN AS AN ARTIST'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openRegistration(context, 'hirer'),
+                          icon: const Icon(Icons.movie_filter_outlined),
+                          label: const Text('HIRE ARTISTS'),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Divider(color: Colors.white24),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const LoginScreen())),
+                        child: const Text('Already have an account?  Login'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text('Talent meets opportunity.',
-                style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 36),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => _openRegistration(context, 'artist'),
-                  child: const Text('I AM AN ARTIST'),
+                const SizedBox(height: 18),
+                Text(
+                  'Create • Connect • Collaborate',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Colors.white60,
+                    letterSpacing: 1.1,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => _openRegistration(context, 'hirer'),
-                  child: const Text('I WANT TO HIRE ARTISTS'),
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen())),
-                child: const Text('Already have an account? Login'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -151,6 +209,30 @@ class WelcomeScreen extends StatelessWidget {
       Navigator.push(context, MaterialPageRoute(
         builder: (_) => RegistrationScreen(role: role),
       ));
+}
+
+class _WelcomeFeature extends StatelessWidget {
+  const _WelcomeFeature({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(.07),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: Colors.white24),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFFD8C5FF)),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+      ],
+    ),
+  );
 }
 
 class RegistrationScreen extends StatefulWidget {
