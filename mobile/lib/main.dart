@@ -30,6 +30,30 @@ class JarvisEntertainmentApp extends StatelessWidget {
         elevation: 0,
         centerTitle: false,
       ),
+      cardTheme: CardTheme(
+        color: Colors.white.withOpacity(.085),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withOpacity(.18),
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white24),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: Colors.white70,
+        textColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFF875BFF),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withOpacity(.08),
