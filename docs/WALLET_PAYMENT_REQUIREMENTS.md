@@ -19,7 +19,7 @@
 2. A future payment adapter must verify the gateway webhook signature against a server-side secret before posting a credit.
 3. Webhook events must be idempotent; duplicate delivery must never duplicate a credit.
 4. Wallet debits and corresponding business actions must commit atomically in one database transaction.
-5. Refunds and reversals are new compensating ledger entries; never edit or delete historical ledger rows.
+5. Refunds and reversals are new compensating ledger entries; never edit or delete historical ledger rows. Wallet and ledger foreign keys use restrictive deletion rules so deleting a user or wallet cannot cascade-delete financial history.
 6. Store gateway references and audit metadata, but never store card numbers, CVV, UPI PINs, OTPs, or raw payment credentials.
 7. Use integer paise and explicit currency for every amount.
 8. Reconcile internal ledger entries against gateway settlements before enabling payouts or production payments.
