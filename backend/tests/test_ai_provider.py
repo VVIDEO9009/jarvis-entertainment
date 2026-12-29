@@ -132,3 +132,45 @@ def test_casting_brief_coach_is_disabled_without_provider(monkeypatch):
         category="Acting",
         description="Seeking an actor for a short film project.",
     ) is None
+
+
+def test_audition_preparation_provider_returns_structured_guidance(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    captured = {}
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "role_understanding": "A determined character facing a difficult choice.",
+                "preparation_plan": ["Mark the scene beats."],
+                "practice_prompts": ["What changes in this scene?"],
+                "performance_tips": ["Keep the intention clear."],
+                "self_review_checklist": ["Check audio clarity."],
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    result = ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="I came here because I need the truth.",
+        audition_format="Self-tape",
+    )
+
+    assert result["role_understanding"].startswith("A determined")
+    assert result["preparation_plan"] == ["Mark the scene beats."]
+    sent = captured["json"]["messages"][1]["content"]
+    assert "I came here because I need the truth." in sent
+
+
+def test_audition_preparation_provider_is_disabled_without_credentials(monkeypatch):
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    assert ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="A short audition scene.",
+        audition_format="Self-tape",
+    ) is None
