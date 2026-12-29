@@ -83,10 +83,21 @@ class ApiService {
   }
 
 
-  Future<List<Map<String, dynamic>>> getPublicPortfolio(String token) async {
+  Future<List<Map<String, dynamic>>> getPublicPortfolio(
+    String token, {
+    String? name,
+    String? category,
+    String? city,
+  }) async {
     try {
+      final query = <String, String>{};
+      if (name != null && name.trim().isNotEmpty) query['q'] = name.trim();
+      if (category != null && category.trim().isNotEmpty) query['category'] = category.trim();
+      if (city != null && city.trim().isNotEmpty) query['city'] = city.trim();
+      final uri = Uri.parse(baseUrl + '/api/v1/portfolio/public')
+          .replace(queryParameters: query.isEmpty ? null : query);
       final response = await http.get(
-        Uri.parse(baseUrl + '/api/v1/portfolio/public'),
+        uri,
         headers: {'Authorization': 'Bearer ' + token},
       ).timeout(const Duration(seconds: 20));
       final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
