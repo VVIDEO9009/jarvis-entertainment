@@ -97,6 +97,46 @@ class ApiService {
     },
   );
 
+  Future<List<Map<String, dynamic>>> getAdminUsers(
+    String token, {String role = 'all', String? search}
+  ) async {
+    final params = <String, String>{'role': role};
+    if (search != null && search.trim().isNotEmpty) params['search'] = search.trim();
+    final uri = Uri.parse('$baseUrl/api/v1/admin/users').replace(queryParameters: params);
+    final response = await http.get(uri, headers: {'Authorization': 'Bearer $token'})
+        .timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'User list load nahi hui.');
+  }
+
+  Future<Map<String, dynamic>> setAdminUserStatus({
+    required String token,
+    required int userId,
+    required bool isActive,
+    required String reason,
+  }) => _send(
+    'PATCH', '/api/v1/admin/users/$userId/status',
+    token: token,
+    body: {'is_active': isActive, 'reason': reason.trim()},
+  );
+
+  Future<List<Map<String, dynamic>>> getAdminAccountActions(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/admin/account-actions'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Account action history load nahi hui.');
+  }
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
