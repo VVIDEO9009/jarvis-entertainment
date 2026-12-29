@@ -4270,7 +4270,19 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                     padding: const EdgeInsets.all(18),
                     child: Row(
                       children: [
-                        const Icon(Icons.work_history_outlined, size: 30),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+                            ),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: Colors.white.withOpacity(.15)),
+                          ),
+                          child: const Icon(Icons.work_history_outlined,
+                            size: 25, color: Color(0xFFD8C5FF)),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
