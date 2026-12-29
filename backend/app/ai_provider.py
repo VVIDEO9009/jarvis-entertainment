@@ -264,8 +264,10 @@ def enhance_audition_preparation(
             return value[:maximum] if value else None
 
         def clean_list(value):
+            # Every guidance section is required; silently accepting missing or
+            # malformed sections can make a provider response look complete.
             if not isinstance(value, list):
-                return []
+                return None
             cleaned = []
             for item in value:
                 text = clean_text(item)
@@ -273,17 +275,25 @@ def enhance_audition_preparation(
                     cleaned.append(text)
                 if len(cleaned) >= 5:
                     break
-            return cleaned
+            return cleaned if cleaned else None
 
         role_understanding = clean_text(parsed.get("role_understanding"), 500)
-        if not role_understanding:
+        preparation_plan = clean_list(parsed.get("preparation_plan"))
+        practice_prompts = clean_list(parsed.get("practice_prompts"))
+        performance_tips = clean_list(parsed.get("performance_tips"))
+        self_review_checklist = clean_list(parsed.get("self_review_checklist"))
+        if not role_understanding or any(
+            section is None for section in (
+                preparation_plan, practice_prompts, performance_tips, self_review_checklist
+            )
+        ):
             return None
         return {
             "role_understanding": role_understanding,
-            "preparation_plan": clean_list(parsed.get("preparation_plan")),
-            "practice_prompts": clean_list(parsed.get("practice_prompts")),
-            "performance_tips": clean_list(parsed.get("performance_tips")),
-            "self_review_checklist": clean_list(parsed.get("self_review_checklist")),
+            "preparation_plan": preparation_plan,
+            "practice_prompts": practice_prompts,
+            "performance_tips": performance_tips,
+            "self_review_checklist": self_review_checklist,
         }
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         return None
