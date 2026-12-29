@@ -4499,12 +4499,84 @@ class _CreateCastingProjectScreenState extends State<CreateCastingProjectScreen>
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _saving = false;
+  bool _coaching = false;
+  bool _allowExternalAi = false;
 
   @override
   void dispose() {
     _title.dispose(); _category.dispose(); _description.dispose();
     _city.dispose(); _compensation.dispose(); _audition.dispose();
     super.dispose();
+  }
+
+  Future<void> _coachBrief() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _coaching = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      final result = await _api.coachCastingBrief(
+        token: token,
+        title: _title.text.trim(),
+        category: _category.text.trim(),
+        description: _description.text.trim(),
+        city: _city.text.trim(),
+        compensation: _compensation.text.trim(),
+        auditionDetails: _audition.text.trim(),
+        allowExternalAi: _allowExternalAi,
+      );
+      if (!mounted) return;
+      final suggestedTitle = result['suggested_title'];
+      final improvedDescription = result['improved_description'];
+      if (suggestedTitle is String && suggestedTitle.trim().isNotEmpty) {
+        _title.text = suggestedTitle;
+      }
+      if (improvedDescription is String && improvedDescription.trim().isNotEmpty) {
+        _description.text = improvedDescription;
+      }
+      final checklist = result['checklist'] is List
+          ? (result['checklist'] as List).whereType<String>().toList()
+          : <String>[];
+      final fairness = result['fairness_notes'] is List
+          ? (result['fairness_notes'] as List).whereType<String>().toList()
+          : <String>[];
+      final notes = [...checklist, ...fairness];
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['provider_enhanced'] == true
+          ? 'AI draft improve hua. Publish karne se pehle review karein.'
+          : 'Local drafting suggestions apply kiye gaye.'),
+      ));
+      if (notes.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Review before publishing'),
+            content: SizedBox(
+              width: 420,
+              child: ListView(
+                shrinkWrap: true,
+                children: notes.map((note) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('• $note'),
+                )).toList(),
+              ),
+            ),
+            actions: [TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('GOT IT'),
+            )],
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Casting brief coach abhi available nahi hai.')));
+    } finally {
+      if (mounted) setState(() => _coaching = false);
+    }
   }
 
   Future<void> _save() async {
@@ -4595,11 +4667,36 @@ class _CreateCastingProjectScreenState extends State<CreateCastingProjectScreen>
                     v == null || v.trim().length < 2 ? 'City likhein' : null),
                   _input(_compensation, 'Compensation (optional)'),
                   _input(_audition, 'Audition details (optional)', lines: 3),
+                  const SizedBox(height: 4),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _allowExternalAi,
+                    onChanged: (_saving || _coaching) ? null : (value) =>
+                      setState(() => _allowExternalAi = value ?? false),
+                    title: const Text('Allow external AI for this draft',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    subtitle: const Text(
+                      'Optional. Your draft text may be sent to the configured provider. Off by default; local suggestions are available.',
+                      style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.35)),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: const Color(0xFFB69AFF),
+                  ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: (_saving || _coaching) ? null : _coachBrief,
+                      icon: _coaching
+                        ? const SizedBox(width: 16, height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_awesome_rounded),
+                      label: Text(_coaching ? 'IMPROVING DRAFT...' : 'IMPROVE WITH JARVIS AI'),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _saving ? null : _save,
+                      onPressed: (_saving || _coaching) ? null : _save,
                       icon: _saving
                         ? const SizedBox(width: 17, height: 17,
                             child: CircularProgressIndicator(strokeWidth: 2))
