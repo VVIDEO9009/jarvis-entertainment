@@ -515,6 +515,52 @@ def schedule_or_reschedule_audition(
     return invitation
 
 
+class AuditionInvitationResponseUpdate(BaseModel):
+    status: str = Field(pattern="^(accepted|declined)$")
+
+
+@router.patch(
+    "/{project_id}/applications/{application_id}/audition/response",
+    response_model=AuditionInvitationResponse,
+)
+def respond_to_audition(
+    project_id: int,
+    application_id: int,
+    payload: AuditionInvitationResponseUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id, artist_user_id=user.id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Your casting application was not found.")
+    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    if invitation.status == payload.status:
+        return invitation
+    if invitation.status != "scheduled":
+        raise HTTPException(status_code=409, detail="Only a scheduled audition can be accepted or declined.")
+    project = db.get(CastingProject, project_id)
+    invitation.status = payload.status
+    decision = "accepted" if payload.status == "accepted" else "declined"
+    create_notification(
+        db,
+        user_id=project.hirer_user_id,
+        title=f"Audition {decision}",
+        body=f"{user.full_name} {decision} the audition invitation for {project.title}.",
+        kind="audition",
+        related_type="casting_application",
+        related_id=application.id,
+    )
+    db.commit()
+    db.refresh(invitation)
+    return invitation
+
+
 @router.delete(
     "/{project_id}/applications/{application_id}/audition",
     response_model=AuditionInvitationResponse,
