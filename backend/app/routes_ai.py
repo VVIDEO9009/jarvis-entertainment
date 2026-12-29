@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query\nfrom pydantic import BaseModel, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
-from .ai_provider import enhance_profile_coaching
+from .ai_provider import enhance_casting_brief, enhance_profile_coaching
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
@@ -167,4 +167,52 @@ def get_profile_coaching(
         "provider_enhanced": False,
         "tips": local_tips,
         "notice": "Local coaching is available; configure an AI provider to enable enhanced suggestions.",
+    }
+
+
+
+class CastingBriefCoachInput(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    category: str = Field(min_length=2, max_length=80)
+    description: str = Field(min_length=20, max_length=2000)
+    city: str | None = Field(default=None, max_length=100)
+    compensation: str | None = Field(default=None, max_length=160)
+    audition_details: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/casting-brief-coach")
+def coach_casting_brief(
+    payload: CastingBriefCoachInput,
+    user: User = Depends(get_current_user),
+):
+    """Hirer-invoked AI drafting help; does not publish or change a casting."""
+    if user.role != "hirer":
+        raise HTTPException(status_code=403, detail="Hirer account required.")
+
+    facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    enhanced = enhance_casting_brief(**facts)
+    if enhanced:
+        return {
+            "engine": "jarvis-provider-casting-coach-v1",
+            "provider_enhanced": True,
+            **enhanced,
+            "notice": "AI-generated draft only. Review every detail before saving or publishing.",
+        }
+
+    checklist = []
+    if not payload.city:
+        checklist.append("Add the work location or state clearly if the role is remote.")
+    if not payload.compensation:
+        checklist.append("State compensation or explain whether the role is unpaid.")
+    if not payload.audition_details:
+        checklist.append("Explain audition format, submission method and expected timeline.")
+    checklist.append("Describe role-specific skills and responsibilities in clear, job-related terms.")
+    return {
+        "engine": "jarvis-local-casting-coach-v1",
+        "provider_enhanced": False,
+        "suggested_title": payload.title.strip(),
+        "improved_description": payload.description.strip(),
+        "checklist": checklist[:5],
+        "fairness_notes": ["Use only role-relevant criteria and review every applicant fairly."],
+        "notice": "Local drafting guidance is available. Configure an AI provider for enhanced rewriting.",
     }
