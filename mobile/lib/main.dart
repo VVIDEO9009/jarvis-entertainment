@@ -4308,13 +4308,17 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                width: 44,
-                                height: 44,
+                                width: 46,
+                                height: 46,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0x665F48A8), Color(0x3327D7C4)],
+                                  ),
                                   borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.white.withOpacity(.14)),
                                 ),
-                                child: const Icon(Icons.movie_creation_outlined),
+                                child: const Icon(Icons.movie_creation_outlined,
+                                  color: Color(0xFFD8C5FF)),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -4323,7 +4327,9 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                                   children: [
                                     Text(
                                       projectTitle,
-                                      style: Theme.of(context).textTheme.titleMedium,
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text([category, city].where((v) => v.trim().isNotEmpty).join(' • ')),
