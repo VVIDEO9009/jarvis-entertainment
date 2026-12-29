@@ -201,6 +201,18 @@ class ApiService {
     String token, int userId,
   ) => _send('GET', '/api/v1/admin/users/$userId/details', token: token);
 
+  Future<Map<String, dynamic>> getArtistProfileDetails(String token) =>
+      _send('GET', '/api/v1/profile/artist/details', token: token);
+
+  Future<Map<String, dynamic>> updateArtistProfileDetails({
+    required String token,
+    required int experienceYears,
+    String? skills,
+  }) => _send('PUT', '/api/v1/profile/artist/details', token: token, body: {
+    'experience_years': experienceYears,
+    'skills': _emptyToNull(skills),
+  });
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
