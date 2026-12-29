@@ -5361,11 +5361,22 @@ class _PublicArtistPortfolioScreenState
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Text(
-                                                  artist,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        artist,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                                      ),
+                                                    ),
+                                                    if (item['is_verified'] == true) ...[
+                                                      const SizedBox(width: 5),
+                                                      const Icon(Icons.verified_rounded,
+                                                        color: Color(0xFF8DE8CC), size: 17),
+                                                    ],
+                                                  ],
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -5409,6 +5420,28 @@ class _PublicArtistPortfolioScreenState
                                           ),
                                       ],
                                       const SizedBox(height: 13),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(.045),
+                                          borderRadius: BorderRadius.circular(13),
+                                          border: Border.all(color: Colors.white.withOpacity(.10)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.visibility_outlined,
+                                              size: 16, color: Color(0xFFD8C5FF)),
+                                            const SizedBox(width: 7),
+                                            const Expanded(
+                                              child: Text('Explore portfolio and artist details',
+                                                style: TextStyle(fontSize: 11, color: Colors.white70)),
+                                            ),
+                                            const Icon(Icons.arrow_forward_rounded,
+                                              size: 16, color: Colors.white60),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: TextButton.icon(
