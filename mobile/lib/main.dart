@@ -2264,6 +2264,13 @@ class _PublicArtistPortfolioScreenState
     appBar: AppBar(
       title: const Text('Discover Artists'),
       actions: [
+        IconButton(
+          tooltip: _blockedByMe == true ? 'Unblock participant' : 'Block participant',
+          onPressed: _blockBusy || _blockedByOther == true ? null : _toggleBlock,
+          icon: _blockBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(_blockedByMe == true ? Icons.lock_open : Icons.block),
+        ),
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ],
     ),
@@ -2336,6 +2343,19 @@ class _PublicArtistPortfolioScreenState
           ),
         ),
         const Divider(height: 1),
+        if (_blockedByMe == true || _blockedByOther == true)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Text(
+              _blockedByMe == true
+                  ? 'Aapne is participant ko block kiya hai. Messages band hain.'
+                  : 'Is participant ne aapko block kiya hai. Messages band hain.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+            ),
+          ),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -3138,6 +3158,9 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
   bool _loading = true;
   bool _sending = false;
   bool _refreshing = false;
+  bool _blockBusy = false;
+  bool? _blockedByMe;
+  bool? _blockedByOther;
   Timer? _refreshTimer;
   String? _error;
 
@@ -3169,13 +3192,19 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     if (_refreshing) return;
     _refreshing = true;
     try {
+      final token = await _token();
       final rows = await _api.getCastingMessages(
-        token: await _token(), applicationId: widget.applicationId,
+        token: token, applicationId: widget.applicationId,
+      );
+      final blockStatus = await _api.getCastingBlockStatus(
+        token: token, applicationId: widget.applicationId,
       );
       if (!mounted) return;
       final hasNewMessages = rows.length > _messages.length;
       setState(() {
         _messages = rows;
+        _blockedByMe = blockStatus['blocked_by_me'] == true;
+        _blockedByOther = blockStatus['blocked_by_other'] == true;
         if (!silent) _error = null;
         _loading = false;
       });
@@ -3203,7 +3232,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
 
   Future<void> _send() async {
     final text = _message.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || _blockedByMe == true || _blockedByOther == true) return;
     setState(() => _sending = true);
     try {
       await _api.sendCastingMessage(
@@ -3222,6 +3251,59 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     }
   }
 
+
+  Future<void> _toggleBlock() async {
+    if (_blockBusy || _blockedByOther == true) return;
+    final isBlocked = _blockedByMe == true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isBlocked ? 'Unblock participant?' : 'Block participant?'),
+        content: Text(isBlocked
+            ? 'Unblock karne par aap dono dobara is chat mein message bhej sakenge.'
+            : 'Block karne par aap dono is conversation mein message nahi bhej paayenge. Aap baad mein unblock kar sakte hain.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isBlocked ? 'UNBLOCK' : 'BLOCK'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _blockBusy = true);
+    try {
+      final token = await _token();
+      if (isBlocked) {
+        await _api.unblockCastingParticipant(
+          token: token, applicationId: widget.applicationId,
+        );
+      } else {
+        await _api.blockCastingParticipant(
+          token: token, applicationId: widget.applicationId,
+        );
+      }
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isBlocked
+              ? 'Participant unblock ho gaya.'
+              : 'Participant block ho gaya.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+      await _load(silent: true);
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
+    }
+  }
 
   Future<void> _report(Map<String, dynamic> item) async {
     const reasons = <String, String>{
@@ -3358,6 +3440,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
               children: [
                 Expanded(
                   child: TextField(
+                    enabled: _blockedByMe != true && _blockedByOther != true && !_sending,
                     controller: _message,
                     minLines: 1,
                     maxLines: 4,
@@ -3369,7 +3452,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _sending ? null : _send,
+                  onPressed: _sending || _blockedByMe == true || _blockedByOther == true ? null : _send,
                   icon: _sending
                     ? const SizedBox(
                         width: 18, height: 18,
