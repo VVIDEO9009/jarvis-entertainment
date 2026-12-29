@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -5,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.dependencies import get_current_user
+from app.admin_security import get_admin_user
 from app.main import app
 from app.models import CastingApplication, CastingProject, User
 
@@ -32,6 +36,13 @@ def test_mutual_completion_unlocks_one_review_per_participant():
         role="artist",
         is_active=True,
     )
+    admin = User(
+        full_name="Review Admin",
+        email="review-admin@example.test",
+        password_hash="test-hash",
+        role="admin",
+        is_active=True,
+    )
     outsider = User(
         full_name="Outside User",
         email="review-outsider@example.test",
@@ -39,11 +50,12 @@ def test_mutual_completion_unlocks_one_review_per_participant():
         role="artist",
         is_active=True,
     )
-    db.add_all([hirer, artist, outsider])
+    db.add_all([hirer, artist, outsider, admin])
     db.commit()
     db.refresh(hirer)
     db.refresh(artist)
     db.refresh(outsider)
+    db.refresh(admin)
     project = CastingProject(
         hirer_user_id=hirer.id,
         title="Completed Film Role",
@@ -132,6 +144,44 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert public_review["rating"] == 5
             assert "reviewer_user_id" not in public_review
             assert "application_id" not in public_review
+
+            # Participants cannot report their own engagement review.
+            own_report = client.post(
+                f"/api/v1/casting-reviews/{hirer_review.json()['id']}/reports",
+                json={"reason": "other"},
+            )
+            assert own_report.status_code == 403
+
+            current["user"] = outsider
+            report = client.post(
+                f"/api/v1/casting-reviews/{hirer_review.json()['id']}/reports",
+                json={"reason": "spam", "details": "Please review this content."},
+            )
+            assert report.status_code == 201
+            duplicate_report = client.post(
+                f"/api/v1/casting-reviews/{hirer_review.json()['id']}/reports",
+                json={"reason": "spam"},
+            )
+            assert duplicate_report.status_code == 409
+
+            current["user"] = admin
+            app.dependency_overrides[get_admin_user] = lambda: current["user"]
+            with patch.dict(os.environ, {"ADMIN_USER_IDS": str(admin.id)}):
+                pending = client.get("/api/v1/admin/casting-review-reports")
+                assert pending.status_code == 200
+                assert len(pending.json()) == 1
+                decided = client.patch(
+                    f"/api/v1/admin/casting-review-reports/{report.json()['id']}",
+                    json={"decision": "hide", "admin_note": "Policy violation confirmed."},
+                )
+                assert decided.status_code == 200
+                assert decided.json()["review_status"] == "hidden"
+                assert decided.json()["status"] == "resolved"
+
+            hidden_summary = client.get(f"/api/v1/users/{artist.id}/ratings")
+            assert hidden_summary.status_code == 200
+            assert hidden_summary.json()["review_count"] == 0
+            assert hidden_summary.json()["average_rating"] is None
 
             invalid_rating = client.post(
                 f"{base}/reviews",
