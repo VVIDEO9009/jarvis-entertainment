@@ -121,6 +121,22 @@ class ApiService {
   Future<Map<String, dynamic>> getAiProfileCoaching(String token) =>
       _send('GET', '/api/v1/ai/profile-coach', token: token);
 
+
+  Future<Map<String, dynamic>> prepareAiAudition({
+    required String token,
+    required String roleName,
+    required String category,
+    required String scriptExcerpt,
+    required String auditionFormat,
+    String? experienceLevel,
+  }) => _send('POST', '/api/v1/ai/audition-preparation', token: token, body: {
+    'role_name': roleName,
+    'category': category,
+    'script_excerpt': scriptExcerpt,
+    'audition_format': auditionFormat,
+    'experience_level': experienceLevel,
+  });
+
   Future<List<Map<String, dynamic>>> getAiRecommendations(String token) async {
     final result = await _send('GET', '/api/v1/ai/recommendations', token: token);
     final rows = result['recommendations'] as List? ?? [];
