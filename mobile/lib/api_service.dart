@@ -517,6 +517,40 @@ class ApiService {
     );
   }
 
+  Future<Map<String, dynamic>> scheduleAudition({
+    required String token,
+    required int projectId,
+    required int applicationId,
+    required DateTime scheduledAt,
+    required String mode,
+    String? location,
+    String? meetingUrl,
+    String? instructions,
+  }) => _send(
+    'PUT',
+    '/api/v1/casting-projects/$projectId/applications/$applicationId/audition',
+    token: token,
+    body: {
+      'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+      'mode': mode,
+      'location': location?.trim(),
+      'meeting_url': meetingUrl?.trim(),
+      'instructions': instructions?.trim(),
+    },
+  );
+
+  Future<void> cancelAudition({
+    required String token,
+    required int projectId,
+    required int applicationId,
+  }) async {
+    await _send(
+      'DELETE',
+      '/api/v1/casting-projects/$projectId/applications/$applicationId/audition',
+      token: token,
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getMyApplications(String token) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/v1/casting-projects/my-applications'),
