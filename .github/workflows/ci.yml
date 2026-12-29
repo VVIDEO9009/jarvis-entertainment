@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# New commits supersede older CI runs for the same branch/PR.
+concurrency:
+  group: jarvis-entertainment-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -84,11 +89,15 @@ jobs:
       - name: Disable Gradle VFS watching on CI
         run: |
           printf '\n# Avoid duplicate filesystem watcher registration on hosted CI runners\norg.gradle.vfs.watch=false\n' >> mobile/android/gradle.properties
+      # Release APK is the required PR validation. Build the extra debug APK
+      # only on main/manual runs to avoid compiling the app twice on every PR.
       - name: Build Android debug APK
+        if: github.event_name != 'pull_request'
         working-directory: mobile
         timeout-minutes: 20
         run: flutter build apk --debug
       - name: Upload Android debug APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-entertainment-debug-apk
