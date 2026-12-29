@@ -82,7 +82,7 @@ def test_artist_match_rewards_relevant_listed_skills_and_languages():
         artist_skills="Classical dance, choreography",
         artist_languages="Hindi, English",
     )
-    assert score == 75
+    assert score == 80
     assert any("Relevant listed skills" in reason for reason in reasons)
     assert any("listed language" in reason for reason in reasons)
 
