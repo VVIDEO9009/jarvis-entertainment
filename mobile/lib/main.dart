@@ -5118,17 +5118,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     if (added == true) _load();
   }
 
-  Map<String, String>? _imageHeaders(String url) {
-    final uri = Uri.tryParse(url);
-    final base = Uri.tryParse(ApiService.baseUrl);
-    if (uri == null || base == null ||
-        uri.scheme != base.scheme || uri.host != base.host ||
-        uri.port != base.port) return null;
-    return _storage.readToken().then((token) => token == null
-        ? <String, String>{}
-        : <String, String>{'Authorization': 'Bearer $token'}) as Map<String, String>?;
-  }
-
   Future<Map<String, String>?> _headersFor(String url) async {
     final uri = Uri.tryParse(url);
     final base = Uri.tryParse(ApiService.baseUrl);
