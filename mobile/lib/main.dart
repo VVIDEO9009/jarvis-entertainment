@@ -912,7 +912,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => AiAssistantScreen(isArtist: isArtist))),
           ),
-          const Card(child: ListTile(
+          const JarvisGlassCard(child: ListTile(
             leading: Icon(Icons.shield_outlined),
             title: Text('Secure Casting Communication'),
             subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
@@ -976,14 +976,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         : RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              const Card(child: ListTile(
+              const JarvisGlassCard(child: ListTile(
                 leading: Icon(Icons.auto_awesome),
                 title: Text('JARVIS AI Insights'),
                 subtitle: Text('Smart recommendations to support your decisions. You remain in control.'),
               )),
               Text('Profile Improvement Tips',
                 style: Theme.of(context).textTheme.titleLarge),
-              ..._tips.map((tip) => Card(child: ListTile(
+              ..._tips.map((tip) => JarvisGlassCard(child: ListTile(
                 leading: const Icon(Icons.lightbulb_outline),
                 title: Text(tip),
               ))),
@@ -992,7 +992,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 Text('Recommended Casting',
                   style: Theme.of(context).textTheme.titleLarge),
                 if (_recommendations.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     title: Text('No matching open casting projects yet.'),
                     subtitle: Text('Complete your profile and check again later.'),
                   )),
@@ -1000,7 +1000,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   final project = Map<String, dynamic>.from(item['project'] as Map);
                   final score = item['match_score'] ?? 0;
                   final reasons = (item['reasons'] as List? ?? []).join(' ');
-                  return Card(child: ListTile(
+                  return JarvisGlassCard(child: ListTile(
                     leading: CircleAvatar(child: Text('$score')),
                     title: Text(project['title']?.toString() ?? 'Casting'),
                     subtitle: Text('${project['category'] ?? ''} • ${project['city'] ?? ''}\n$reasons'),
@@ -1347,7 +1347,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _stat(String label, dynamic value, IconData icon) => Expanded(
-    child: Card(child: Padding(
+    child: JarvisGlassCard(child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 22),
@@ -1401,12 +1401,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text('Pending Message Reports', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_reports.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.check_circle_outline),
                     title: Text('No pending reports'),
                     subtitle: Text('Abhi review ke liye koi message report nahi hai.'),
                   )),
-                ..._reports.map((report) => Card(
+                ..._reports.map((report) => JarvisGlassCard(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1438,12 +1438,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_photoVerifications.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.verified_outlined),
                     title: Text('No pending photo verifications'),
                     subtitle: Text('Abhi koi photo verification review ke liye pending nahi hai.'),
                   )),
-                ..._photoVerifications.map((verification) => Card(
+                ..._photoVerifications.map((verification) => JarvisGlassCard(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
@@ -1487,11 +1487,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_imageReviews.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.verified_outlined),
                     title: Text('No pending image reviews'),
                   )),
-                ..._imageReviews.map((review) => Card(
+                ..._imageReviews.map((review) => JarvisGlassCard(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1520,11 +1520,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_managedUsers.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.people_outline),
                     title: Text('No artist or hirer accounts found'),
                   )),
-                ..._managedUsers.map((managedUser) => Card(
+                ..._managedUsers.map((managedUser) => JarvisGlassCard(
                   child: ListTile(
                     title: Text(managedUser['full_name']?.toString() ?? 'Member'),
                     subtitle: Text(
@@ -1549,11 +1549,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_accountActions.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.history),
                     title: Text('No account actions recorded yet'),
                   )),
-                ..._accountActions.map((action) => Card(
+                ..._accountActions.map((action) => JarvisGlassCard(
                   child: ListTile(
                     leading: Icon(action['action'] == 'suspended'
                       ? Icons.block : Icons.restore),
@@ -1567,7 +1567,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 )),
                 const SizedBox(height: 16),
-                const Card(child: ListTile(
+                const JarvisGlassCard(child: ListTile(
                   leading: Icon(Icons.info_outline),
                   title: Text('Moderation safety'),
                   subtitle: Text('Report review se account suspend ya message delete nahi hota. Aise actions ke liye audited moderation workflow alag se banega.'),
@@ -1605,7 +1605,7 @@ class AdminUserDetailsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Account Details')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: Padding(
+        JarvisGlassCard(child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(details['full_name']?.toString() ?? 'Member',
@@ -1619,7 +1619,7 @@ class AdminUserDetailsScreen extends StatelessWidget {
         )),
         const SizedBox(height: 12),
         Text('Photo Verification', style: Theme.of(context).textTheme.titleLarge),
-        Card(child: Padding(
+        JarvisGlassCard(child: Padding(
           padding: const EdgeInsets.all(14),
           child: verification == null
             ? const Text('Not submitted')
@@ -1633,8 +1633,8 @@ class AdminUserDetailsScreen extends StatelessWidget {
         Text('Portfolio (${portfolio.length})',
           style: Theme.of(context).textTheme.titleLarge),
         if (portfolio.isEmpty)
-          const Card(child: ListTile(title: Text('No portfolio items'))),
-        ...portfolio.map((item) => Card(
+          const JarvisGlassCard(child: ListTile(title: Text('No portfolio items'))),
+        ...portfolio.map((item) => JarvisGlassCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1649,7 +1649,7 @@ class AdminUserDetailsScreen extends StatelessWidget {
           ),
         )),
         const SizedBox(height: 20),
-        const Card(child: ListTile(
+        const JarvisGlassCard(child: ListTile(
           leading: Icon(Icons.lock_outline),
           title: Text('Admin-only information'),
           subtitle: Text('Contact details are intentionally hidden. Private portfolio metadata is visible only to authorized admins.'),
@@ -1822,7 +1822,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                   final p = _projects[index];
                   final closed = p['status'] == 'closed';
                   final deadline = p['deadline'] as String?;
-                  return Card(child: ListTile(
+                  return JarvisGlassCard(child: ListTile(
                     title: Text(p['title'] as String? ?? 'Casting project'),
                     subtitle: Text(
                       '${p['category'] ?? 'Talent'} • ${p['city'] ?? ''}'
@@ -2024,7 +2024,7 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                 final current = a['status'] as String? ?? 'submitted';
                 final matchingRows = _aiMatches.where((m) => m['application_id'] == a['id']).toList();
                 final match = matchingRows.isEmpty ? null : matchingRows.first;
-                return Card(
+                return JarvisGlassCard(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -2210,7 +2210,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
               itemBuilder: (context, index) {
                 final item = _applications[index];
                 final status = item['status'] as String? ?? 'submitted';
-                return Card(
+                return JarvisGlassCard(
                   child: ListTile(
                     leading: const Icon(Icons.assignment_outlined),
                     title: Text(item['project_title'] as String? ?? 'Casting project'),
@@ -2338,7 +2338,7 @@ class _DashboardTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => JarvisGlassCard(
     margin: const EdgeInsets.only(bottom: 12),
     child: ListTile(
       leading: Icon(icon, size: 28),
@@ -2813,7 +2813,7 @@ class _PublicArtistPortfolioScreenState
                       final skills = item['skills'] as String? ?? '';
                       final bio = item['bio'] as String? ?? '';
                       final languages = item['languages'] as String? ?? '';
-                      return Card(
+                      return JarvisGlassCard(
                         child: ListTile(
                           leading: _thumbnail(item),
                           title: Text(item['title'] as String? ?? 'Portfolio work'),
@@ -2914,7 +2914,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
 
   Widget _section(String title, String value, IconData icon) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
-    return Card(
+    return JarvisGlassCard(
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),
@@ -2964,7 +2964,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                   : ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        Card(
+                        JarvisGlassCard(
                           child: Padding(
                             padding: const EdgeInsets.all(20),
                             child: Column(
@@ -3015,7 +3015,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                           final url = item['media_url'] as String? ?? '';
                           final description =
                               item['description'] as String? ?? '';
-                          return Card(
+                          return JarvisGlassCard(
                             child: ListTile(
                               leading: type == 'photo' && url.isNotEmpty
                                   ? ClipRRect(
@@ -3210,7 +3210,7 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                   final status = review['status']?.toString() ?? 'unknown';
                   final categories = (review['detected_categories'] as List? ?? [])
                       .map((e) => e.toString()).join(', ');
-                  return Card(child: Padding(
+                  return JarvisGlassCard(child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Image #${review['id']} • ${status.replaceAll('_', ' ')}'),
@@ -3362,7 +3362,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 final item = _items[index];
                 final type = item['media_type'] as String? ?? 'photo';
                 final title = item['title'] as String? ?? 'Untitled';
-                return Card(
+                return JarvisGlassCard(
                   child: ListTile(
                     leading: Icon(
                       type == 'video' || type == 'showreel'
@@ -3840,7 +3840,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                       final item = _messages[index];
                       return Align(
                         alignment: Alignment.centerLeft,
-                        child: Card(
+                        child: JarvisGlassCard(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                             child: Row(
@@ -4065,7 +4065,7 @@ class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
               ),
             ..._entries.map((item) {
               final available = item['status'] == 'available';
-              return Card(
+              return JarvisGlassCard(
                 child: ListTile(
                   leading: Icon(
                     available ? Icons.event_available : Icons.event_busy,
