@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
+from .ai_provider import enhance_profile_coaching
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
@@ -113,18 +114,35 @@ def get_profile_coaching(
         count = db.query(PortfolioItem).filter_by(
             artist_user_id=user.id, is_public=True
         ).count()
-        tips = profile_coaching(
-            role="artist",
-            category=profile.category if profile else None,
-            city=profile.city if profile else None,
-            portfolio_count=count,
-        )
-        return {"engine": "jarvis-local-coach-v1", "tips": tips}
-    hirer = db.query(HirerProfile).filter_by(
-        user_id=user.id
-    ).first()
-    tips = profile_coaching(
-        role="hirer", category=None, city=None, portfolio_count=0,
-        organization_name=hirer.organization_name if hirer else None,
-    )
-    return {"engine": "jarvis-local-coach-v1", "tips": tips}
+        facts = {
+            "role": "artist",
+            "category": profile.category if profile else None,
+            "city": profile.city if profile else None,
+            "portfolio_count": count,
+            "organization_name": None,
+        }
+    else:
+        hirer = db.query(HirerProfile).filter_by(user_id=user.id).first()
+        facts = {
+            "role": "hirer",
+            "category": None,
+            "city": None,
+            "portfolio_count": 0,
+            "organization_name": hirer.organization_name if hirer else None,
+        }
+
+    local_tips = profile_coaching(**facts)
+    provider_tips = enhance_profile_coaching(**facts)
+    if provider_tips:
+        return {
+            "engine": "jarvis-provider-assisted-coach-v1",
+            "provider_enhanced": True,
+            "tips": provider_tips,
+            "notice": "AI suggestions are optional guidance. Review them before acting.",
+        }
+    return {
+        "engine": "jarvis-local-coach-v1",
+        "provider_enhanced": False,
+        "tips": local_tips,
+        "notice": "Local coaching is available; configure an AI provider to enable enhanced suggestions.",
+    }
