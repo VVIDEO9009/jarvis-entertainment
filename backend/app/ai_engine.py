@@ -4,6 +4,7 @@ This deterministic first release runs without paid AI APIs. A hosted LLM or the
 shared JARVIS AI brain can be plugged in behind these functions later.
 """
 import re
+import unicodedata
 from difflib import SequenceMatcher
 
 
@@ -18,10 +19,24 @@ def _norm(value: str | None) -> str:
 
 
 def _meaningful_tokens(value: str | None) -> set[str]:
-    return {
-        token for token in re.findall(r"[^\\W_]+", _norm(value), flags=re.UNICODE)
-        if len(token) > 2 and token not in _STOP_WORDS
-    }
+    """Tokenize Unicode words, retaining combining marks used by Indic scripts."""
+    tokens: set[str] = set()
+    current: list[str] = []
+
+    def flush() -> None:
+        if current:
+            token = "".join(current)
+            if len(token) > 2 and token not in _STOP_WORDS:
+                tokens.add(token)
+            current.clear()
+
+    for char in _norm(value):
+        if char.isalnum() or unicodedata.category(char).startswith("M"):
+            current.append(char)
+        else:
+            flush()
+    flush()
+    return tokens
 
 
 def score_artist_for_project(*, artist_category: str | None, artist_city: str | None,
