@@ -72,7 +72,7 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 
 - `POST /api/v1/casting-projects` — hirer creates a project.
 - `GET /api/v1/casting-projects/mine` — hirer lists only their own projects.
-- `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters. Search checks title, category, city, casting description, and audition details; title matches rank ahead of other field matches.
+- `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters. Search tokenizes multi-word queries and requires each meaningful term to appear in at least one of the title, category, city, description, or audition details; title matches receive the strongest relevance weight. This is deterministic text search, not an external AI call.
 - `PUT /api/v1/casting-projects/{project_id}` — owning hirer edits a project.
 - `PATCH /api/v1/casting-projects/{project_id}/close` — owning hirer closes a project.
 - `POST /api/v1/casting-projects/{project_id}/applications` — artist applies with a short introduction; one application per artist per project.
