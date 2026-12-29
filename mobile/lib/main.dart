@@ -3412,6 +3412,29 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     return {'Authorization': 'Bearer ' + token};
   }
 
+  Future<void> _reportReview(int reviewId, String reason) async {
+    final token = _token;
+    if (token == null) return;
+    try {
+      await _api.reportCastingReview(
+        token: token,
+        reviewId: reviewId,
+        reason: reason,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Review report Admin team ko bhej di gayi.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
+  }
+
   Widget _section(String title, String value, IconData icon) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
     return JarvisGlassCard(
@@ -3637,6 +3660,44 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                                                     fontSize: 9,
                                                     letterSpacing: .7,
                                                   ),
+                                                ),
+                                                PopupMenuButton<String>(
+                                                  tooltip: 'Report review',
+                                                  icon: const Icon(
+                                                    Icons.flag_outlined,
+                                                    size: 18,
+                                                    color: Colors.white60,
+                                                  ),
+                                                  onSelected: (reason) => _reportReview(
+                                                    review['id'] as int,
+                                                    reason,
+                                                  ),
+                                                  itemBuilder: (context) => const [
+                                                    PopupMenuItem(
+                                                      value: 'harassment',
+                                                      child: Text('Harassment'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'hate_speech',
+                                                      child: Text('Hate speech'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'spam',
+                                                      child: Text('Spam'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'privacy',
+                                                      child: Text('Privacy concern'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'false_information',
+                                                      child: Text('False information'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'other',
+                                                      child: Text('Other'),
+                                                    ),
+                                                  ],
                                                 ),
                                               ],
                                             ),
