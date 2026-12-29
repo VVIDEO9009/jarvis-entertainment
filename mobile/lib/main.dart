@@ -59,6 +59,50 @@ class JarvisEntertainmentApp extends StatelessWidget {
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .2,
+        ),
+        iconTheme: IconThemeData(color: Colors.white, size: 22),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF8867E8),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Colors.white12,
+          disabledForegroundColor: Colors.white38,
+          padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
+          textStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+            letterSpacing: .8,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: BorderSide(color: Colors.white.withOpacity(.28)),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: Color(0xFF8867E8),
+        foregroundColor: Colors.white,
+        elevation: 8,
+        shape: StadiumBorder(),
       ),
       cardTheme: CardThemeData(
         color: Colors.white.withOpacity(.085),
