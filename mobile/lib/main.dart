@@ -2146,6 +2146,79 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
     }
   }
 
+  Future<void> _addApprovedImage(Map<String, dynamic> review) async {
+    final mediaUrl = review['media_url']?.toString() ?? '';
+    final reviewId = review['id']?.toString() ?? '';
+    if (mediaUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Approved image URL abhi available nahi hai.')),
+      );
+      return;
+    }
+
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session expire ho gaya. Login karein.');
+      final existingItems = await _api.getMyPortfolio(token);
+      if (existingItems.any((item) => item['media_url'] == mediaUrl)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Yeh approved photo pehle se portfolio mein hai.')),
+        );
+        return;
+      }
+
+      final titleController = TextEditingController(text: 'Approved portfolio photo');
+      final title = await showDialog<String?>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Add approved photo'),
+          content: TextField(
+            controller: titleController,
+            autofocus: true,
+            maxLength: 160,
+            decoration: const InputDecoration(labelText: 'Portfolio title'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = titleController.text.trim();
+                if (value.length >= 2) Navigator.pop(dialogContext, value);
+              },
+              child: const Text('ADD TO PORTFOLIO'),
+            ),
+          ],
+        ),
+      );
+      titleController.dispose();
+      if (title == null || !mounted) return;
+
+      await _api.addPortfolioItem(
+        token: token,
+        title: title,
+        mediaType: 'photo',
+        mediaUrl: mediaUrl,
+        description: 'Approved image review #$reviewId',
+        isPublic: true,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Approved photo portfolio mein add ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo portfolio mein add nahi ho paayi. Dobara try karein.')),
+      );
+    }
+  }
+
   Future<void> _appeal(Map<String, dynamic> review) async {
     final controller = TextEditingController();
     final reason = await showDialog<String?>(
@@ -2217,8 +2290,13 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                           onPressed: () => _appeal(review),
                           child: const Text('APPEAL THIS DECISION')),
                       if (status == 'approved') ...[
-                        const Text('Approved. Add this private image URL to your portfolio item:'),
-                        SelectableText(review['media_url']?.toString() ?? 'URL unavailable'),
+                        const Text('Your image has passed review. Add it to your public artist portfolio.'),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: () => _addApprovedImage(review),
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: const Text('ADD TO PORTFOLIO'),
+                        ),
                       ],
                     ]),
                   ));
