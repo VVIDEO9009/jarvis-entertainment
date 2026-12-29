@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
+from app import routes_portfolio
 from app.models import (
     ArtistProfile,
     ArtistProfileVisibility,
@@ -17,7 +18,7 @@ from app.models import (
 )
 
 
-def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist():
+def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_path, monkeypatch):
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -56,6 +57,8 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist():
     db.add(media)
     db.commit()
     db.refresh(media)
+    monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path)
+    (tmp_path / media.storage_name).write_bytes(b"test-image-bytes")
     db.add_all([
         UserProfilePhoto(user_id=artist.id, uploaded_media_id=media.id),
         PortfolioItem(
@@ -97,6 +100,7 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist():
             # The photo can be fetched by a hirer only while the artist is public.
             public_photo = client.get(f"/api/v1/portfolio/uploads/{media.id}")
             assert public_photo.status_code == 200
+            assert public_photo.content == b"test-image-bytes"
 
             current["user"] = artist
             private = client.put(
