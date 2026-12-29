@@ -117,7 +117,7 @@ def browse_open_casting_projects(
         # SQL LIKE wildcards are escaped and user text is never treated as SQL.
         import re
 
-        raw_terms = re.findall(r"[^\\W_]+", q.strip().lower(), flags=re.UNICODE)
+        raw_terms = re.findall(r"[^\W_]+", q.strip().lower(), flags=re.UNICODE)
         stop_words = {"the", "and", "for", "with", "looking", "need", "needed", "casting", "project"}
         terms = list(dict.fromkeys(
             term for term in raw_terms if len(term) > 1 and term not in stop_words
