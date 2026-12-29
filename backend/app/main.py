@@ -14,6 +14,7 @@ from .routes_availability import router as availability_router
 from .routes_photo_verification import router as photo_verification_router
 from .routes_portfolio import router as portfolio_router
 from .routes_casting_projects import router as casting_projects_router
+from .routes_casting_reviews import router as casting_reviews_router
 from .routes_messages import router as messages_router
 from .routes_notifications import router as notifications_router
 from .routes_admin import router as admin_router
@@ -55,6 +56,7 @@ app.include_router(availability_router)
 app.include_router(photo_verification_router)
 app.include_router(portfolio_router)
 app.include_router(casting_projects_router)
+app.include_router(casting_reviews_router)
 app.include_router(messages_router)
 app.include_router(notifications_router)
 app.include_router(admin_router)
