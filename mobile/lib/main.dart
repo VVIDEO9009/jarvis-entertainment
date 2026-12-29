@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -30,7 +31,7 @@ class JarvisEntertainmentApp extends StatelessWidget {
         ),
       ),
     ),
-    home: const WelcomeScreen(),
+    home: const AuthEntryScreen(),
   );
 }
 
@@ -268,7 +269,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -280,6 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -324,37 +325,113 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Login')),
-    body: Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Welcome back',
-            style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            validator: (v) => v == null || v.trim().isEmpty
-              ? 'Email zaroori hai' : null,
-            decoration: const InputDecoration(labelText: 'Email address'),
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Icon(Icons.movie_filter_rounded, size: 46, color: Color(0xFFFF79C8)),
+                    const SizedBox(height: 12),
+                    const Text('Welcome Back',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: Colors.white)),
+                    const SizedBox(height: 7),
+                    Text('Sign in to continue your journey',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white.withValues(alpha: .76))),
+                    const SizedBox(height: 30),
+                    const _AuthLabel('Email Address'),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(color: Colors.white),
+                      validator: (v) => v == null || !v.contains('@')
+                        ? 'Valid email address enter karein' : null,
+                      decoration: _glassInput('Enter your email', Icons.mail_outline),
+                    ),
+                    const SizedBox(height: 18),
+                    const _AuthLabel('Password'),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: _obscurePassword,
+                      style: const TextStyle(color: Colors.white),
+                      validator: (v) => v == null || v.isEmpty
+                        ? 'Password zaroori hai' : null,
+                      decoration: _glassInput('Enter your password', Icons.lock_outline).copyWith(
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                          icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility,
+                            color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Password recovery flow abhi available nahi hai.')),
+                        ),
+                        child: const Text('Forgot Password?', style: TextStyle(color: Color(0xFFFFA4D9))),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _GradientAuthButton(
+                      label: _loading ? 'PLEASE WAIT...' : 'SIGN IN',
+                      onPressed: _loading ? null : _login,
+                    ),
+                    const SizedBox(height: 24),
+                    Row(children: [
+                      Expanded(child: Divider(color: Colors.white.withValues(alpha: .25))),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('OR', style: TextStyle(color: Colors.white.withValues(alpha: .65))),
+                      ),
+                      Expanded(child: Divider(color: Colors.white.withValues(alpha: .25))),
+                    ]),
+                    const SizedBox(height: 18),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      _SocialStub(icon: Icons.g_mobiledata, label: 'Google'),
+                      const SizedBox(width: 12),
+                      _SocialStub(icon: Icons.facebook, label: 'Facebook'),
+                      const SizedBox(width: 12),
+                      _SocialStub(icon: Icons.camera_alt_outlined, label: 'Instagram'),
+                    ]),
+                    const SizedBox(height: 22),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withValues(alpha: .75))),
+                        GestureDetector(
+                          onTap: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const WelcomeScreen())),
+                          child: const Text('Sign Up', style: TextStyle(
+                            color: Color(0xFFFFA4D9), fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _password,
-            obscureText: true,
-            validator: (v) => v == null || v.isEmpty
-              ? 'Password zaroori hai' : null,
-            decoration: const InputDecoration(labelText: 'Password'),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _loading ? null : _login,
-            child: Text(_loading ? 'PLEASE WAIT...' : 'LOGIN'),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -3644,3 +3721,209 @@ class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
         ),
   );
 }
+
+class AuthEntryScreen extends StatelessWidget {
+  const AuthEntryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 18),
+                  Container(
+                    width: 82, height: 82,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(colors: [Color(0xFFFF75C8), Color(0xFF875BFF)]),
+                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withValues(alpha: .35), blurRadius: 28)],
+                    ),
+                    child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 42),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text('JARVIS ENTERTAINMENT',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 23, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Colors.white)),
+                  const SizedBox(height: 10),
+                  Text('Talent meets opportunity.',
+                    style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 15)),
+                  const SizedBox(height: 34),
+                  _GradientAuthButton(
+                    label: 'CREATE ACCOUNT',
+                    onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const WelcomeScreen())),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity, height: 54,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withValues(alpha: .55)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        backgroundColor: Colors.white.withValues(alpha: .07),
+                      ),
+                      onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const LoginScreen())),
+                      child: const Text('SIGN IN', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('A creative space for artists and hirers',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _AuthBackdrop extends StatelessWidget {
+  const _AuthBackdrop({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
+          ),
+        )),
+        Positioned(top: -100, right: -75, child: _GlowOrb(size: 270, color: Color(0xFF8C4DFF))),
+        Positioned(bottom: 35, left: -100, child: _GlowOrb(size: 260, color: Color(0xFFE34DAF))),
+        Positioned(top: 260, left: 80, child: _GlowOrb(size: 100, color: Color(0xFF4F9CFF))),
+        child,
+      ],
+    ),
+  );
+}
+
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.size, required this.color});
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size, height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: color.withValues(alpha: .32), blurRadius: 85, spreadRadius: 18)]),
+    ),
+  );
+}
+
+class _FrostedPanel extends StatelessWidget {
+  const _FrostedPanel({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(28),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .105),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Colors.white.withValues(alpha: .23)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))],
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _AuthLabel extends StatelessWidget {
+  const _AuthLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+  );
+}
+
+InputDecoration _glassInput(String hint, IconData icon) => InputDecoration(
+  hintText: hint,
+  hintStyle: TextStyle(color: Colors.white.withValues(alpha: .55)),
+  prefixIcon: Icon(icon, color: Colors.white70),
+  filled: true,
+  fillColor: Colors.white.withValues(alpha: .09),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: BorderSide(color: Colors.white.withValues(alpha: .20)),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Color(0xFFFF8CCF), width: 1.4),
+  ),
+  errorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Colors.redAccent),
+  ),
+  focusedErrorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Colors.redAccent),
+  ),
+);
+
+class _GradientAuthButton extends StatelessWidget {
+  const _GradientAuthButton({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity, height: 54,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent, disabledBackgroundColor: Colors.white24,
+          shadowColor: Colors.transparent, foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+      ),
+    ),
+  );
+}
+
+class _SocialStub extends StatelessWidget {
+  const _SocialStub({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: '$label sign-in integration coming later',
+    child: Container(
+      width: 48, height: 48,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: .18)),
+      ),
+      child: Icon(icon, color: Colors.white, size: 27),
+    ),
+  );
+}
+
