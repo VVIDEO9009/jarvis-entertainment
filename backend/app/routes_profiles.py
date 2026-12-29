@@ -66,7 +66,7 @@ def read_my_profile(user: User = Depends(get_current_user), db: Session = Depend
         if profile is None:
             raise HTTPException(status_code=404, detail="Hirer profile not found.")
         return HirerProfileResponse(
-            user=ProfileUserResponse.model_validate(user),
+            user=user_response,
             organization_name=profile.organization_name,
             organization_type=profile.organization_type,
         )
