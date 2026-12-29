@@ -3679,143 +3679,347 @@ class _PublicArtistPortfolioScreenState
     appBar: AppBar(
       title: const Text('Discover Artists'),
       actions: [
-        IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        IconButton(
+          tooltip: 'Refresh artists',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
       ],
     ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(
-            children: [
-              TextField(
-                controller: _name,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  labelText: 'Artist name',
-                  prefixIcon: Icon(Icons.person_search),
-                ),
-                onSubmitted: (_) => _load(),
-              ),
-              const SizedBox(height: 8),
-              Row(
+    body: JarvisGlassBackdrop(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
+            child: JarvisGlassCard(
+              padding: const EdgeInsets.all(15),
+              borderRadius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _category,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        hintText: 'Actor, Singer...',
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      onSubmitted: (_) => _load(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _city,
-                      decoration: const InputDecoration(
-                        labelText: 'City',
-                        prefixIcon: Icon(Icons.location_city),
-                      ),
-                      onSubmitted: (_) => _load(),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.search),
-                      label: const Text('SEARCH ARTISTS'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Clear filters',
-                    onPressed: _loading ? null : () {
-                      _name.clear();
-                      _category.clear();
-                      _city.clear();
-                      _load();
-                    },
-                    icon: const Icon(Icons.filter_alt_off),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  Row(
                     children: [
-                      Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('RETRY')),
+                      const Icon(Icons.auto_awesome, color: Color(0xFFD8C5FF)),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'Find the right talent',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      Text(
+                        'DISCOVER',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          letterSpacing: 1.2,
+                          color: Colors.white60,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ],
                   ),
-                ))
-              : _items.isEmpty
-                ? const Center(
-                    child: Text('Koi public artist result nahi mila. Filters badal kar dekhein.'),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _items.length,
-                    itemBuilder: (context, index) {
-                      final item = _items[index];
-                      final artist = item['artist_name'] as String? ?? 'Artist';
-                      final category = item['category'] as String? ?? 'Talent';
-                      final city = item['city'] as String? ?? '';
-                      final description = item['description'] as String? ?? '';
-                      final experience = item['experience_years'] as int? ?? 0;
-                      final skills = item['skills'] as String? ?? '';
-                      final bio = item['bio'] as String? ?? '';
-                      final languages = item['languages'] as String? ?? '';
-                      return JarvisGlassCard(
-                        child: ListTile(
-                          leading: _thumbnail(item),
-                          title: Text(item['title'] as String? ?? 'Portfolio work'),
-                          subtitle: Text(
-                            '$artist • $category' +
-                            (city.isEmpty ? '' : ' • $city') +
-                            (experience == 0 ? '' : '\nExperience: $experience years') +
-                            (skills.isEmpty ? '' : '\nSkills: $skills') +
-                            (languages.isEmpty ? '' : '\nLanguages: $languages') +
-                            (bio.isEmpty ? '' : '\n$bio') +
-                            (description.isEmpty ? '' : '\n$description'),
-                            maxLines: 7,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          isThreeLine: description.isNotEmpty,
-                          onTap: () {
-                            final artistId =
-                                (item['artist_user_id'] as num?)?.toInt() ?? 0;
-                            if (artistId > 0) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => PublicArtistProfileScreen(
-                                    artistUserId: artistId,
-                                  ),
-                                ),
-                              );
-                            }
-                          },
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _name,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: const InputDecoration(
+                      labelText: 'Artist name',
+                      prefixIcon: Icon(Icons.person_search_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final categoryField = TextField(
+                        controller: _category,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _load(),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                          hintText: 'Actor, Singer...',
+                          prefixIcon: Icon(Icons.category_outlined),
                         ),
+                      );
+                      final cityField = TextField(
+                        controller: _city,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _load(),
+                        decoration: const InputDecoration(
+                          labelText: 'City',
+                          prefixIcon: Icon(Icons.location_city_outlined),
+                        ),
+                      );
+                      if (constraints.maxWidth < 390) {
+                        return Column(
+                          children: [
+                            categoryField,
+                            const SizedBox(height: 9),
+                            cityField,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: categoryField),
+                          const SizedBox(width: 9),
+                          Expanded(child: cityField),
+                        ],
                       );
                     },
                   ),
+                  const SizedBox(height: 11),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _loading ? null : _load,
+                          icon: const Icon(Icons.search_rounded),
+                          label: const Text('SEARCH ARTISTS'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Clear filters',
+                        onPressed: _loading ? null : () {
+                          _name.clear();
+                          _category.clear();
+                          _city.clear();
+                          _load();
+                        },
+                        icon: const Icon(Icons.filter_alt_off_rounded),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_loading)
+            const LinearProgressIndicator(minHeight: 2)
+          else
+            const SizedBox(height: 2),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: JarvisGlassCard(
+                            padding: const EdgeInsets.all(22),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.cloud_off_rounded, size: 38, color: Colors.white70),
+                                const SizedBox(height: 10),
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 14),
+                                FilledButton.icon(
+                                  onPressed: _load,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('TRY AGAIN'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : _items.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: JarvisGlassCard(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.people_outline_rounded, size: 46, color: Color(0xFFD8C5FF)),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'No artists found',
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Try a different name, talent category or city.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+                            itemCount: _items.length,
+                            itemBuilder: (context, index) {
+                              final item = _items[index];
+                              final artist = item['artist_name'] as String? ?? 'Artist';
+                              final category = item['category'] as String? ?? 'Talent';
+                              final city = item['city'] as String? ?? '';
+                              final description = item['description'] as String? ?? '';
+                              final experience = item['experience_years'] as int? ?? 0;
+                              final skills = item['skills'] as String? ?? '';
+                              final bio = item['bio'] as String? ?? '';
+                              final languages = item['languages'] as String? ?? '';
+                              final title = item['title'] as String? ?? 'Portfolio work';
+                              return JarvisGlassCard(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(14),
+                                borderRadius: 22,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () {
+                                    final artistId = (item['artist_user_id'] as num?)?.toInt() ?? 0;
+                                    if (artistId > 0) {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => PublicArtistProfileScreen(artistUserId: artistId),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(15),
+                                            child: SizedBox(
+                                              width: 76,
+                                              height: 76,
+                                              child: _thumbnail(item),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 13),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  artist,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(color: Colors.white70)),
+                                                const SizedBox(height: 8),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 6,
+                                                  children: [
+                                                    _ArtistDiscoveryChip(icon: Icons.category_outlined, label: category),
+                                                    if (city.isNotEmpty)
+                                                      _ArtistDiscoveryChip(icon: Icons.location_on_outlined, label: city),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (experience > 0 || skills.isNotEmpty || languages.isNotEmpty || bio.isNotEmpty || description.isNotEmpty) ...[
+                                        const SizedBox(height: 13),
+                                        const Divider(height: 1, color: Colors.white24),
+                                        const SizedBox(height: 10),
+                                        if (experience > 0)
+                                          _ArtistDiscoveryDetail(icon: Icons.workspace_premium_outlined, text: '$experience years experience'),
+                                        if (skills.isNotEmpty)
+                                          _ArtistDiscoveryDetail(icon: Icons.stars_outlined, text: skills, maxLines: 2),
+                                        if (languages.isNotEmpty)
+                                          _ArtistDiscoveryDetail(icon: Icons.translate_rounded, text: languages, maxLines: 1),
+                                        if (bio.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 6),
+                                            child: Text(bio, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Colors.white70, height: 1.4)),
+                                          ),
+                                        if (description.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 5),
+                                            child: Text(description, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
+                                          ),
+                                      ],
+                                      const SizedBox(height: 13),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: () {
+                                            final artistId = (item['artist_user_id'] as num?)?.toInt() ?? 0;
+                                            if (artistId > 0) {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) => PublicArtistProfileScreen(artistUserId: artistId),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.person_search_rounded, size: 18),
+                                          label: const Text('VIEW ARTIST PROFILE'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ArtistDiscoveryChip extends StatelessWidget {
+  const _ArtistDiscoveryChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(.07),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: Colors.white.withOpacity(.15)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: const Color(0xFFD8C5FF)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70, fontWeight: FontWeight.w700)),
+      ],
+    ),
+  );
+}
+
+class _ArtistDiscoveryDetail extends StatelessWidget {
+  const _ArtistDiscoveryDetail({required this.icon, required this.text, this.maxLines = 1});
+
+  final IconData icon;
+  final String text;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFFD8C5FF)),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.white70, height: 1.35)),
         ),
       ],
     ),
