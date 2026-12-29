@@ -345,6 +345,27 @@ class PasswordResetCode(Base):
     )
 
 
+
+class ArtistFollow(Base):
+    """A user following an artist; fans are the artist-role subset of followers."""
+
+    __tablename__ = "artist_follows"
+    __table_args__ = (
+        UniqueConstraint("artist_user_id", "follower_user_id", name="uq_artist_follower"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    artist_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    follower_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 
