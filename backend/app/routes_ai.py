@@ -6,7 +6,10 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
-from .ai_provider import enhance_audition_preparation, enhance_casting_brief, enhance_profile_coaching
+from .ai_provider import (
+    ai_provider_is_configured, enhance_audition_preparation,
+    enhance_casting_brief, enhance_profile_coaching,
+)
 from .database import get_db
 from .dependencies import get_current_user
 from .models import (
@@ -15,6 +18,24 @@ from .models import (
 )
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
+
+
+@router.get("/status")
+def ai_status(user: User = Depends(get_current_user)):
+    """Report safe capability status without exposing provider secrets or model IDs."""
+    return {
+        "local_brain": "ready",
+        "external_provider_configured": ai_provider_is_configured(),
+        "external_provider_calls_require_opt_in": True,
+        "capabilities": [
+            "artist_casting_recommendations",
+            "hirer_artist_matching",
+            "profile_coaching",
+            "casting_brief_coaching",
+            "audition_preparation",
+        ],
+        "decision_policy": "AI suggestions only; no automated hiring, rejection, or audition scoring.",
+    }
 
 
 @router.get("/recommendations")
