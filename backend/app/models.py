@@ -72,6 +72,20 @@ class UploadedMedia(Base):
     mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
+class PhotoVerification(Base):
+    __tablename__ = "photo_verifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    profile_photo_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    selfie_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
 class CastingProject(Base):
     __tablename__ = "casting_projects"
 
