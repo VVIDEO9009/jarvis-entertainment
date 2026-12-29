@@ -120,3 +120,18 @@ Report review records a moderation decision; it does not automatically suspend a
 - `PATCH /api/v1/admin/users/{user_id}/status` — set `is_active` and provide a required reason (minimum 3 characters); every status change is recorded.
 - `GET /api/v1/admin/account-actions` — view the account suspension/reactivation audit log.
 - Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
+
+
+## Optional AI provider for profile coaching
+
+The deterministic matching and local profile coach work without external AI credentials. To enable enhanced profile-coaching suggestions, configure an OpenAI-compatible Chat Completions endpoint in the backend environment:
+
+```bash
+export AI_API_BASE_URL="https://api.openai.com/v1"
+export AI_API_KEY="your-provider-issued-key"
+export AI_MODEL="your-enabled-model"
+```
+
+The provider integration is opt-in: without all required settings, the API uses the local deterministic coach. Only role, artist category, city, public portfolio sample count, and whether an organization name is present are sent. Names, email addresses, phone numbers, photos, biographies, and messages are not sent. Remote endpoints must use HTTPS; HTTP is permitted only for localhost development. Requests have a short timeout, redirects are disabled, provider errors are not exposed to clients, and local coaching remains the fallback. Provider suggestions are guidance only and never make casting or hiring decisions.
+
+Keep the API key in the hosting provider's secret/environment manager. Never commit it to Git or put it in the Flutter app.
