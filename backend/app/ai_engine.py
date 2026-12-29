@@ -81,7 +81,7 @@ def profile_coaching(*, role: str, category: str | None, city: str | None,
     else:
         if not organization_name:
             tips.append("Complete your organization name to build hirer trust.")
-        tips.append("Write casting briefs with role, age range where lawful and relevant, skills, location, compensation, and audition expectations.")
+        tips.append("Write casting briefs with role responsibilities, relevant skills, location, compensation, and audition expectations.")
         tips.append("Keep selection criteria job-related and review every recommendation yourself.")
     if not tips:
         tips.append("Your basic profile looks complete. Keep your details and portfolio up to date.")
