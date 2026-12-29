@@ -1747,6 +1747,62 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     }
   }
 
+
+  Future<void> _report(Map<String, dynamic> item) async {
+    const reasons = <String, String>{
+      'harassment': 'Harassment',
+      'scam': 'Scam / fraud',
+      'contact_sharing': 'Contact details sharing',
+      'inappropriate': 'Inappropriate content',
+      'other': 'Other',
+    };
+    var selected = 'harassment';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report message'),
+          content: DropdownButtonFormField<String>(
+            value: selected,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            items: reasons.entries.map((entry) => DropdownMenuItem(
+              value: entry.key, child: Text(entry.value),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) setDialogState(() => selected = value);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('SUBMIT REPORT'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _api.reportCastingMessage(
+        token: await _token(),
+        applicationId: widget.applicationId,
+        messageId: item['id'] as int,
+        reason: selected,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report submit ho gayi. JARVIS team review karegi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -1783,8 +1839,36 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                         alignment: Alignment.centerLeft,
                         child: Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(item['body'] as String? ?? ''),
+                            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    child: Text(item['body'] as String? ?? ''),
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Report message',
+                                  onSelected: (value) {
+                                    if (value == 'report') _report(item);
+                                  },
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem(
+                                      value: 'report',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.flag_outlined, size: 18),
+                                          SizedBox(width: 8),
+                                          Text('Report message'),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
