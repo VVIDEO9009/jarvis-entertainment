@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, PortfolioItem, UploadedMedia, User
+from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
@@ -85,6 +86,22 @@ async def upload_portfolio_image(
 
     if image_format not in ALLOWED_IMAGE_FORMATS:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WEBP images are supported.")
+
+    try:
+        contact_findings = scan_image_for_contact_data(data)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="Image safety scanning is temporarily unavailable. Please try again later.",
+        )
+    if contact_findings:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "This image appears to contain contact details or a contact link "
+                f"({', '.join(contact_findings)}). Remove them and upload again."
+            ),
+        )
 
     mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
     storage_name = f"{uuid.uuid4().hex}{extension}"
