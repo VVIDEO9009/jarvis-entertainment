@@ -328,6 +328,39 @@ class ApiService {
     'GET', '/api/v1/users/$userId/ratings?offset=$offset&limit=$limit',
   );
 
+  Future<Map<String, dynamic>> reportCastingReview({
+    required String token,
+    required int reviewId,
+    required String reason,
+    String? details,
+  }) => _send(
+    'POST', '/api/v1/casting-reviews/$reviewId/reports',
+    token: token,
+    body: {'reason': reason, 'details': _emptyToNull(details)},
+  );
+
+  Future<List<Map<String, dynamic>>> getAdminCastingReviewReports(
+    String token, {String status = 'pending'}
+  ) async {
+    final result = await _send(
+      'GET', '/api/v1/admin/casting-review-reports?status=$status',
+      token: token,
+    );
+    return List<Map<String, dynamic>>.from(result['items'] as List? ?? []);
+  }
+
+  Future<Map<String, dynamic>> decideAdminCastingReviewReport({
+    required String token,
+    required int reportId,
+    required String decision,
+    String? adminNote,
+  }) => _send(
+    'PATCH', '/api/v1/admin/casting-review-reports/$reportId',
+    token: token,
+    body: {'decision': decision, 'admin_note': _emptyToNull(adminNote)},
+  );
+
+
   Future<Map<String, dynamic>> updateProfilePhoto({
     required String token,
     required int uploadId,
