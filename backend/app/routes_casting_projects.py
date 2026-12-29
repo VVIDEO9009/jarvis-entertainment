@@ -323,7 +323,11 @@ def list_project_applications(
     rows = (
         db.query(CastingApplication, User.full_name)
         .join(User, CastingApplication.artist_user_id == User.id)
-        .filter(CastingApplication.project_id == project_id, User.is_active.is_(True))
+        .filter(
+            CastingApplication.project_id == project_id,
+            CastingApplication.status != "withdrawn",
+            User.is_active.is_(True),
+        )
         .order_by(CastingApplication.id.desc())
         .limit(100)
         .all()
