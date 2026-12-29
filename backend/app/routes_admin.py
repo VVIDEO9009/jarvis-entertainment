@@ -1,0 +1,149 @@
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from .admin_security import get_admin_user
+from .database import get_db
+from .models import (
+    CastingApplication,
+    CastingMessage,
+    CastingMessageReport,
+    CastingProject,
+    PhotoVerification,
+    User,
+)
+
+router = APIRouter(prefix="/api/v1/admin", tags=["admin control panel"])
+
+
+class AdminOverviewResponse(BaseModel):
+    total_users: int
+    artists: int
+    hirers: int
+    active_users: int
+    pending_message_reports: int
+    pending_photo_verifications: int
+
+
+class AdminMessageReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    message_id: int
+    application_id: int
+    project_title: str
+    message_body: str
+    sender_name: str
+    reporter_name: str
+    reason: str
+    details: str | None
+    status: str
+    created_at: datetime
+
+
+class AdminReportReview(BaseModel):
+    decision: str = Field(pattern="^(reviewed|dismissed)$")
+
+
+@router.get("/me")
+def admin_identity(admin: User = Depends(get_admin_user)):
+    return {"is_admin": True, "user_id": admin.id, "full_name": admin.full_name}
+
+
+@router.get("/overview", response_model=AdminOverviewResponse)
+def admin_overview(
+    admin: User = Depends(get_admin_user), db: Session = Depends(get_db)
+):
+    return AdminOverviewResponse(
+        total_users=db.query(func.count(User.id)).scalar() or 0,
+        artists=db.query(func.count(User.id)).filter(User.role == "artist").scalar() or 0,
+        hirers=db.query(func.count(User.id)).filter(User.role == "hirer").scalar() or 0,
+        active_users=db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0,
+        pending_message_reports=db.query(func.count(CastingMessageReport.id))
+        .filter(CastingMessageReport.status == "pending").scalar() or 0,
+        pending_photo_verifications=db.query(func.count(PhotoVerification.id))
+        .filter(PhotoVerification.status == "pending").scalar() or 0,
+    )
+
+
+@router.get("/message-reports", response_model=list[AdminMessageReportResponse])
+def list_message_reports(
+    report_status: str = Query(default="pending", alias="status", pattern="^(pending|reviewed|dismissed|all)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = (
+        db.query(
+            CastingMessageReport,
+            CastingMessage,
+            CastingApplication,
+            CastingProject,
+            User.full_name.label("reporter_name"),
+        )
+        .join(CastingMessage, CastingMessageReport.message_id == CastingMessage.id)
+        .join(CastingApplication, CastingMessage.application_id == CastingApplication.id)
+        .join(CastingProject, CastingApplication.project_id == CastingProject.id)
+        .join(User, CastingMessageReport.reporter_user_id == User.id)
+    )
+    if report_status != "all":
+        query = query.filter(CastingMessageReport.status == report_status)
+
+    rows = query.order_by(CastingMessageReport.created_at.asc()).offset(offset).limit(limit).all()
+    results = []
+    for report, message, application, project, reporter_name in rows:
+        sender = db.get(User, message.sender_user_id)
+        results.append(AdminMessageReportResponse(
+            id=report.id,
+            message_id=message.id,
+            application_id=application.id,
+            project_title=project.title,
+            message_body=message.body,
+            sender_name=sender.full_name if sender else "Unavailable account",
+            reporter_name=reporter_name,
+            reason=report.reason,
+            details=report.details,
+            status=report.status,
+            created_at=report.created_at,
+        ))
+    return results
+
+
+@router.patch("/message-reports/{report_id}", response_model=AdminMessageReportResponse)
+def review_message_report(
+    report_id: int,
+    payload: AdminReportReview,
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    report = db.get(CastingMessageReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Message report not found.")
+    if report.status != "pending":
+        raise HTTPException(status_code=409, detail="Only pending reports can be reviewed.")
+
+    report.status = payload.decision
+    db.commit()
+    db.refresh(report)
+    message = db.get(CastingMessage, report.message_id)
+    application = db.get(CastingApplication, message.application_id)
+    project = db.get(CastingProject, application.project_id)
+    sender = db.get(User, message.sender_user_id)
+    reporter = db.get(User, report.reporter_user_id)
+    return AdminMessageReportResponse(
+        id=report.id,
+        message_id=message.id,
+        application_id=application.id,
+        project_title=project.title,
+        message_body=message.body,
+        sender_name=sender.full_name if sender else "Unavailable account",
+        reporter_name=reporter.full_name if reporter else "Unavailable account",
+        reason=report.reason,
+        details=report.details,
+        status=report.status,
+        created_at=report.created_at,
+    )
