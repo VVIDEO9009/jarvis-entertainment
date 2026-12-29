@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.models import CastingApplication, CastingProject, Notification, User
+from app.models import CastingApplication, CastingProject, Notification, PushDeviceToken, User
 from app.security import create_access_token
 
 
@@ -216,5 +216,111 @@ def test_casting_events_create_notifications_for_other_participant():
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
         finally:
             db.close()
+    finally:
+        _cleanup(client, engine)
+
+
+
+def test_push_device_registration_is_authenticated_idempotent_and_user_scoped():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    token = "fcm-test-device-token-0123456789"
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+
+        unauthorized = client.post(
+            "/api/v1/push/devices",
+            json={"token": token, "platform": "android"},
+        )
+        assert unauthorized.status_code == 401
+
+        registered = client.post(
+            "/api/v1/push/devices",
+            headers=artist_headers,
+            json={"token": token, "platform": "android"},
+        )
+        assert registered.status_code == 200
+        assert registered.json() == {"registered": True, "platform": "android"}
+
+        # Re-registration updates the same installation rather than duplicating it.
+        repeated = client.post(
+            "/api/v1/push/devices",
+            headers=artist_headers,
+            json={"token": token, "platform": "ios"},
+        )
+        assert repeated.status_code == 200
+        db = testing_session()
+        try:
+            rows = db.query(PushDeviceToken).filter_by(token=token).all()
+            assert len(rows) == 1
+            assert rows[0].user_id == ids["artist"]
+            assert rows[0].platform == "ios"
+            assert rows[0].is_active is True
+        finally:
+            db.close()
+
+        # Another account cannot disable a token it does not own.
+        outsider_delete = client.request(
+            "DELETE",
+            "/api/v1/push/devices",
+            headers=hirer_headers,
+            json={"token": token, "platform": "ios"},
+        )
+        assert outsider_delete.status_code == 200
+        assert outsider_delete.json()["registered"] is False
+        db = testing_session()
+        try:
+            assert db.query(PushDeviceToken).filter_by(token=token).one().is_active is True
+        finally:
+            db.close()
+
+        removed = client.request(
+            "DELETE",
+            "/api/v1/push/devices",
+            headers=artist_headers,
+            json={"token": token, "platform": "ios"},
+        )
+        assert removed.status_code == 200
+        db = testing_session()
+        try:
+            assert db.query(PushDeviceToken).filter_by(token=token).one().is_active is False
+        finally:
+            db.close()
+
+        # A device token may be re-bound after a user switches accounts.
+        rebound = client.post(
+            "/api/v1/push/devices",
+            headers=hirer_headers,
+            json={"token": token, "platform": "android"},
+        )
+        assert rebound.status_code == 200
+        db = testing_session()
+        try:
+            row = db.query(PushDeviceToken).filter_by(token=token).one()
+            assert row.user_id == ids["hirer"]
+            assert row.platform == "android"
+            assert row.is_active is True
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+
+def test_push_device_registration_validates_platform_and_token_length():
+    client, testing_session, engine, artist_token, _, _ = _setup()
+    try:
+        headers = {"Authorization": f"Bearer {artist_token}"}
+        invalid_platform = client.post(
+            "/api/v1/push/devices",
+            headers=headers,
+            json={"token": "fcm-test-device-token-0123456789", "platform": "windows"},
+        )
+        assert invalid_platform.status_code == 422
+        short_token = client.post(
+            "/api/v1/push/devices",
+            headers=headers,
+            json={"token": "short", "platform": "android"},
+        )
+        assert short_token.status_code == 422
     finally:
         _cleanup(client, engine)
