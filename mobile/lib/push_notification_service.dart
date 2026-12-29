@@ -57,15 +57,21 @@ class PushNotificationService {
         );
       }
 
-      final token = await messaging.getToken();
-      if (token != null && token.isNotEmpty) {
-        await _register(token);
-      }
-
+      // Listen before requesting the first token. On iOS the APNs token may
+      // not be ready immediately; a later FCM token refresh can still register.
       await _tokenSubscription?.cancel();
       _tokenSubscription = messaging.onTokenRefresh.listen((newToken) {
         _register(newToken);
       });
+
+      try {
+        final token = await messaging.getToken();
+        if (token != null && token.isNotEmpty) {
+          await _register(token);
+        }
+      } catch (_) {
+        // A later token-refresh event may succeed once APNs is ready.
+      }
 
       await _foregroundSubscription?.cancel();
       _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
