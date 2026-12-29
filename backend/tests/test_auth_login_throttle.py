@@ -66,9 +66,9 @@ def test_login_locks_after_five_failed_attempts_and_returns_retry_after():
 
         db = testing_session()
         try:
-            bucket = db.query(AuthLoginAttempt).one()
-            assert bucket.failed_attempts == 5
-            assert bucket.blocked_until is not None
+            buckets = db.query(AuthLoginAttempt).all()
+            assert len(buckets) == 2
+            assert any(bucket.failed_attempts == 5 and bucket.blocked_until is not None for bucket in buckets)
         finally:
             db.close()
     finally:
@@ -98,6 +98,58 @@ def test_successful_login_clears_failed_attempt_bucket():
         db = testing_session()
         try:
             assert db.query(AuthLoginAttempt).count() == 0
+        finally:
+            db.close()
+    finally:
+        app.dependency_overrides.clear()
+        client.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+\n
+
+def test_account_limit_cannot_be_bypassed_by_rotating_source_ip():
+    client, testing_session, engine = _client_and_session()
+    try:
+        for attempt in range(5):
+            source = TestClient(app, client=(f"198.51.100.{attempt + 1}", 12345))
+            try:
+                response = source.post("/api/v1/auth/login", json={
+                    "email": "login-security@example.com",
+                    "password": f"WrongPassword{attempt}!",
+                })
+                assert response.status_code == (429 if attempt == 4 else 401)
+            finally:
+                source.close()
+
+        another_ip = TestClient(app, client=("203.0.113.99", 12345))
+        try:
+            blocked = another_ip.post("/api/v1/auth/login", json={
+                "email": "login-security@example.com",
+                "password": "CorrectHorseBattery9!",
+            })
+            assert blocked.status_code == 429
+        finally:
+            another_ip.close()
+    finally:
+        app.dependency_overrides.clear()
+        client.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_unknown_emails_share_ip_limit_without_creating_account_buckets():
+    client, testing_session, engine = _client_and_session()
+    try:
+        for attempt in range(30):
+            response = client.post("/api/v1/auth/login", json={
+                "email": f"unknown-{attempt}@example.com",
+                "password": "WrongPassword!",
+            })
+            assert response.status_code == (429 if attempt == 29 else 401)
+
+        db = testing_session()
+        try:
+            assert db.query(AuthLoginAttempt).count() == 1
         finally:
             db.close()
     finally:
