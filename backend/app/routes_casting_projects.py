@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import CastingApplication, CastingProject, User
+from .models import AuditionInvitation, CastingApplication, CastingProject, User
 from .routes_messages import contains_contact_details
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
@@ -165,6 +165,25 @@ class CastingApplicationCreate(BaseModel):
     message: str = Field(min_length=10, max_length=2000)
 
 
+class AuditionInvitationResponse(BaseModel):
+    id: int
+    scheduled_at: datetime
+    mode: str
+    location: str | None = None
+    meeting_url: str | None = None
+    instructions: str | None = None
+    status: str
+    updated_at: datetime
+
+
+class AuditionInvitationUpsert(BaseModel):
+    scheduled_at: datetime
+    mode: str = Field(pattern="^(online|offline)$")
+    location: str | None = Field(default=None, max_length=500)
+    meeting_url: str | None = Field(default=None, max_length=1000)
+    instructions: str | None = Field(default=None, max_length=1500)
+
+
 class CastingApplicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -174,6 +193,7 @@ class CastingApplicationResponse(BaseModel):
     message: str
     status: str
     created_at: datetime
+    audition: AuditionInvitationResponse | None = None
 
 
 class HirerApplicationResponse(CastingApplicationResponse):
@@ -278,6 +298,7 @@ def list_my_applications(
             project_title=project.title,
             project_category=project.category,
             project_city=project.city,
+            audition=_audition_response(db, application.id),
         )
         for application, project in rows
     ]
@@ -353,6 +374,92 @@ def list_project_applications(
             status=application.status,
             created_at=application.created_at,
             artist_name=artist_name,
+            audition=_audition_response(db, application.id),
         )
         for application, artist_name in rows
     ]
+
+
+
+def _audition_response(db: Session, application_id: int):
+    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    return AuditionInvitationResponse.model_validate(invitation) if invitation else None
+
+
+@router.put(
+    "/{project_id}/applications/{application_id}/audition",
+    response_model=AuditionInvitationResponse,
+)
+def schedule_or_reschedule_audition(
+    project_id: int,
+    application_id: int,
+    payload: AuditionInvitationUpsert,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_hirer(user)
+    project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    if application.status not in {"submitted", "shortlisted"}:
+        raise HTTPException(status_code=409, detail="Auditions can only be scheduled for submitted or shortlisted applications.")
+    if payload.scheduled_at.tzinfo is None or payload.scheduled_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="Audition date and time must include a timezone.")
+    scheduled_at = payload.scheduled_at.astimezone(timezone.utc)
+    if scheduled_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=422, detail="Audition date and time must be in the future.")
+    location = payload.location.strip() if payload.location and payload.location.strip() else None
+    meeting_url = payload.meeting_url.strip() if payload.meeting_url and payload.meeting_url.strip() else None
+    if payload.mode == "offline" and not location:
+        raise HTTPException(status_code=422, detail="Location is required for an offline audition.")
+    if payload.mode == "online":
+        if not meeting_url or not meeting_url.startswith("https://"):
+            raise HTTPException(status_code=422, detail="A secure HTTPS meeting link is required for an online audition.")
+        location = None
+    else:
+        meeting_url = None
+    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    if invitation is None:
+        invitation = AuditionInvitation(application_id=application_id)
+        db.add(invitation)
+    invitation.scheduled_at = scheduled_at
+    invitation.mode = payload.mode
+    invitation.location = location
+    invitation.meeting_url = meeting_url
+    invitation.instructions = payload.instructions.strip() if payload.instructions and payload.instructions.strip() else None
+    invitation.status = "scheduled"
+    db.commit()
+    db.refresh(invitation)
+    return invitation
+
+
+@router.delete(
+    "/{project_id}/applications/{application_id}/audition",
+    response_model=AuditionInvitationResponse,
+)
+def cancel_audition(
+    project_id: int,
+    application_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_hirer(user)
+    project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(id=application_id, project_id=project_id).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    if invitation.status != "cancelled":
+        invitation.status = "cancelled"
+        db.commit()
+        db.refresh(invitation)
+    return invitation
