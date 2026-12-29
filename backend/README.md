@@ -72,7 +72,7 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 
 - `POST /api/v1/casting-projects` — hirer creates a project.
 - `GET /api/v1/casting-projects/mine` — hirer lists only their own projects.
-- `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters.
+- `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters. Search checks title, category, city, casting description, and audition details; title matches rank ahead of other field matches.
 - `PUT /api/v1/casting-projects/{project_id}` — owning hirer edits a project.
 - `PATCH /api/v1/casting-projects/{project_id}/close` — owning hirer closes a project.
 - `POST /api/v1/casting-projects/{project_id}/applications` — artist applies with a short introduction; one application per artist per project.
@@ -108,6 +108,7 @@ Admin access is fail-closed and is configured only by the server operator using 
 - `GET /api/v1/admin/me` — confirms whether the authenticated account is allowlisted.
 - `GET /api/v1/admin/overview` — summary counts for users, pending message reports, and pending photo verifications.
 - `GET /api/v1/admin/message-reports?status=pending` — list reports (statuses: pending, reviewed, dismissed, all).
+- `GET /api/v1/admin/risk-signals` — surfaces accounts with pending reports from at least two distinct reporters across at least two messages. This is a triage hint only; reports are unverified allegations and admins must review the underlying evidence. It never suspends, restricts, ranks, or rejects an account.
 - `PATCH /api/v1/admin/message-reports/{report_id}` — review a pending report with JSON `{"decision":"reviewed"}` or `{"decision":"dismissed"}`.
 - `GET /api/v1/photo-verification/admin/pending` and `PATCH /api/v1/photo-verification/admin/{verification_id}` — review photo verification requests.
 
