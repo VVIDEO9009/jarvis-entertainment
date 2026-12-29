@@ -2137,74 +2137,366 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.isArtist ? 'Casting Opportunities' : 'My Casting Projects'),
-      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+      title: Text(widget.isArtist ? 'Casting Opportunities' : 'My Projects'),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh projects',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
     ),
-    floatingActionButton: widget.isArtist ? null : FloatingActionButton.extended(
-      onPressed: _create, icon: const Icon(Icons.add), label: const Text('Post project')),
-    body: Column(children: [
-      if (widget.isArtist) Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(children: [
-          TextField(controller: _query, decoration: const InputDecoration(
-            labelText: 'Project title', prefixIcon: Icon(Icons.search))),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: _category,
-              decoration: const InputDecoration(labelText: 'Category'))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: _city,
-              decoration: const InputDecoration(labelText: 'City'))),
-          ]),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton(
-            onPressed: _loading ? null : _load, child: const Text('SEARCH PROJECTS'))),
-        ]),
-      ),
-      const Divider(height: 1),
-      Expanded(child: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-          ? Center(child: Text(_error!, textAlign: TextAlign.center))
-          : _projects.isEmpty
-            ? Center(child: Text(widget.isArtist
-                ? 'Abhi koi open casting project nahi mila.'
-                : 'Aapne abhi koi casting project post nahi kiya.'))
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: _projects.length,
-                itemBuilder: (context, index) {
-                  final p = _projects[index];
-                  final closed = p['status'] == 'closed';
-                  final deadline = p['deadline'] as String?;
-                  return JarvisGlassCard(child: ListTile(
-                    title: Text(p['title'] as String? ?? 'Casting project'),
-                    subtitle: Text(
-                      '${p['category'] ?? 'Talent'} • ${p['city'] ?? ''}'
-                      '\n${p['description'] ?? ''}'
-                      '${(p['compensation'] as String?)?.isNotEmpty == true ? '\nCompensation: ${p['compensation']}' : ''}'
-                      '${deadline == null ? '' : '\nDeadline: $deadline'}',
-                      maxLines: 5, overflow: TextOverflow.ellipsis),
-                    isThreeLine: true,
-                    trailing: widget.isArtist
-                      ? FilledButton(
-                          onPressed: () => _apply(p),
-                          child: const Text('APPLY'))
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton(
-                              onPressed: () => _viewApplicants(p),
-                              child: const Text('APPLICANTS')),
-                            if (!closed) TextButton(
-                              onPressed: () => _close(p),
-                              child: const Text('CLOSE')),
-                          ],
+    floatingActionButton: widget.isArtist
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: _create,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Post project'),
+          ),
+    body: JarvisGlassBackdrop(
+      child: Column(
+        children: [
+          if (widget.isArtist)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+              child: JarvisGlassCard(
+                padding: const EdgeInsets.all(15),
+                borderRadius: 22,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded, color: Color(0xFFD8C5FF)),
+                        const SizedBox(width: 9),
+                        Text(
+                          'Find your next opportunity',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                  ));
-                },
-              )),
-    ]),
+                      ],
+                    ),
+                    const SizedBox(height: 13),
+                    TextField(
+                      controller: _query,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _load(),
+                      decoration: const InputDecoration(
+                        labelText: 'Project title',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 390;
+                        final fields = [
+                          TextField(
+                            controller: _category,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Talent category',
+                              prefixIcon: Icon(Icons.category_outlined),
+                            ),
+                          ),
+                          TextField(
+                            controller: _city,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => _load(),
+                            decoration: const InputDecoration(
+                              labelText: 'City',
+                              prefixIcon: Icon(Icons.location_city_outlined),
+                            ),
+                          ),
+                        ];
+                        if (compact) {
+                          return Column(
+                            children: [
+                              fields[0],
+                              const SizedBox(height: 9),
+                              fields[1],
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: fields[0]),
+                            const SizedBox(width: 9),
+                            Expanded(child: fields[1]),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.search_rounded),
+                        label: const Text('SEARCH PROJECTS'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+              child: JarvisGlassCard(
+                padding: const EdgeInsets.all(17),
+                borderRadius: 22,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFB28AFF).withOpacity(.17),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(Icons.movie_filter_outlined, color: Color(0xFFE0D2FF)),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Your casting workspace',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 3),
+                          const Text('Manage projects, review applicants and schedule auditions.',
+                            style: TextStyle(color: Colors.white70, height: 1.35)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (_loading)
+            const LinearProgressIndicator(minHeight: 2)
+          else
+            const SizedBox(height: 2),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: JarvisGlassCard(
+                            padding: const EdgeInsets.all(22),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.cloud_off_rounded, size: 38, color: Colors.white70),
+                                const SizedBox(height: 10),
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 14),
+                                FilledButton.icon(
+                                  onPressed: _load,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('TRY AGAIN'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : _projects.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: JarvisGlassCard(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      widget.isArtist ? Icons.search_off_rounded : Icons.post_add_rounded,
+                                      size: 44,
+                                      color: const Color(0xFFD8C5FF),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      widget.isArtist
+                                          ? 'No open casting projects yet'
+                                          : 'Your workspace is ready',
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      widget.isArtist
+                                          ? 'Try another category or city, or check again later.'
+                                          : 'Post your first project to start receiving artist applications.',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(color: Colors.white70, height: 1.4),
+                                    ),
+                                    if (!widget.isArtist) ...[
+                                      const SizedBox(height: 15),
+                                      FilledButton.icon(
+                                        onPressed: _create,
+                                        icon: const Icon(Icons.add_rounded),
+                                        label: const Text('POST A PROJECT'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
+                            itemCount: _projects.length,
+                            itemBuilder: (context, index) {
+                              final p = _projects[index];
+                              final closed = p['status'] == 'closed';
+                              final deadline = p['deadline'] as String?;
+                              final title = p['title'] as String? ?? 'Casting project';
+                              final category = p['category'] as String? ?? 'Talent';
+                              final city = p['city'] as String? ?? '';
+                              final description = p['description'] as String? ?? '';
+                              final compensation = p['compensation'] as String? ?? '';
+                              return JarvisGlassCard(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(16),
+                                borderRadius: 22,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 42,
+                                          height: 42,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(14),
+                                            color: const Color(0xFFB28AFF).withOpacity(.17),
+                                          ),
+                                          child: const Icon(Icons.movie_creation_outlined, color: Color(0xFFE0D2FF)),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(title,
+                                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                                              const SizedBox(height: 7),
+                                              Wrap(
+                                                spacing: 7,
+                                                runSpacing: 6,
+                                                children: [
+                                                  _CastingMetaChip(icon: Icons.category_outlined, label: category),
+                                                  if (city.isNotEmpty)
+                                                    _CastingMetaChip(icon: Icons.location_on_outlined, label: city),
+                                                  _CastingMetaChip(
+                                                    icon: closed ? Icons.lock_outline : Icons.circle,
+                                                    label: closed ? 'CLOSED' : 'OPEN',
+                                                    accent: closed ? Colors.white54 : const Color(0xFF8DE8CC),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (description.isNotEmpty) ...[
+                                      const SizedBox(height: 13),
+                                      Text(
+                                        description,
+                                        maxLines: 4,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white70, height: 1.45),
+                                      ),
+                                    ],
+                                    if (compensation.isNotEmpty || deadline != null) ...[
+                                      const SizedBox(height: 13),
+                                      const Divider(color: Colors.white24, height: 1),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 14,
+                                        runSpacing: 8,
+                                        children: [
+                                          if (compensation.isNotEmpty)
+                                            _CastingMetaChip(icon: Icons.payments_outlined, label: compensation),
+                                          if (deadline != null)
+                                            _CastingMetaChip(icon: Icons.event_outlined, label: 'Deadline: $deadline'),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    if (widget.isArtist)
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton.icon(
+                                          onPressed: closed ? null : () => _apply(p),
+                                          icon: const Icon(Icons.send_rounded),
+                                          label: Text(closed ? 'APPLICATIONS CLOSED' : 'APPLY NOW'),
+                                        ),
+                                      )
+                                    else
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          OutlinedButton.icon(
+                                            onPressed: () => _viewApplicants(p),
+                                            icon: const Icon(Icons.people_alt_outlined),
+                                            label: const Text('APPLICANTS'),
+                                          ),
+                                          if (!closed)
+                                            TextButton.icon(
+                                              onPressed: () => _close(p),
+                                              icon: const Icon(Icons.lock_outline),
+                                              label: const Text('CLOSE PROJECT'),
+                                            ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CastingMetaChip extends StatelessWidget {
+  const _CastingMetaChip({
+    required this.icon,
+    required this.label,
+    this.accent = Colors.white70,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(.07),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: Colors.white.withOpacity(.15)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: accent),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+      ],
+    ),
   );
 }
 
