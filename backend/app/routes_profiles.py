@@ -94,16 +94,17 @@ def update_profile_photo(
     if media is None:
         raise HTTPException(status_code=404, detail="Uploaded image not found.")
     photo = db.query(UserProfilePhoto).filter_by(user_id=user.id).first()
+    photo_changed = photo is None or photo.uploaded_media_id != media.id
     if photo is None:
         photo = UserProfilePhoto(user_id=user.id, uploaded_media_id=media.id)
         db.add(photo)
-    else:
-        if photo.uploaded_media_id != media.id:
-            photo.uploaded_media_id = media.id
-            # A previously approved identity photo no longer matches the current profile photo.
-            verification = db.query(PhotoVerification).filter_by(user_id=user.id).first()
-            if verification is not None:
-                db.delete(verification)
+    elif photo_changed:
+        photo.uploaded_media_id = media.id
+    if photo_changed:
+        # A previously approved identity photo no longer matches the current profile photo.
+        verification = db.query(PhotoVerification).filter_by(user_id=user.id).first()
+        if verification is not None:
+            db.delete(verification)
     db.commit()
     return {"profile_photo_url": f"/api/v1/portfolio/uploads/{media.id}"}
 
