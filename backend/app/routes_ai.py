@@ -90,7 +90,8 @@ def _enforce_ai_rate_limit(user: User, db: Session) -> None:
 
 
 @router.get("/status")
-def ai_status(user: User = Depends(get_current_user)):
+def ai_status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _enforce_ai_rate_limit(user, db)
     """Report safe capability status without exposing provider secrets or model IDs."""
     return {
         "local_brain": "ready",
@@ -115,6 +116,7 @@ def artist_recommendations(
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
+    _enforce_ai_rate_limit(user, db)
     profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
     portfolio_count = db.query(PortfolioItem).filter_by(
         artist_user_id=user.id, is_public=True
@@ -177,6 +179,7 @@ def hirer_artist_matches(
 ):
     if user.role != "hirer":
         raise HTTPException(status_code=403, detail="Hirer account required.")
+    _enforce_ai_rate_limit(user, db)
     project = db.query(CastingProject).filter_by(
         id=project_id, hirer_user_id=user.id
     ).first()
@@ -256,6 +259,7 @@ def discover_public_artists(
     """Discover opt-in public artist profiles for a hirer's own casting."""
     if user.role != "hirer":
         raise HTTPException(status_code=403, detail="Hirer account required.")
+    _enforce_ai_rate_limit(user, db)
     project = db.query(CastingProject).filter_by(
         id=project_id, hirer_user_id=user.id
     ).first()
@@ -346,6 +350,7 @@ def get_profile_coaching(
     db: Session = Depends(get_db),
     allow_external_ai: bool = Query(default=False),
 ):
+    _enforce_ai_rate_limit(user, db)
     if user.role == "artist":
         profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
         count = db.query(PortfolioItem).filter_by(
@@ -403,10 +408,12 @@ class CastingBriefCoachInput(BaseModel):
 def coach_casting_brief(
     payload: CastingBriefCoachInput,
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """Hirer-invoked AI drafting help; does not publish or change a casting."""
     if user.role != "hirer":
         raise HTTPException(status_code=403, detail="Hirer account required.")
+    _enforce_ai_rate_limit(user, db)
 
     facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
     allow_external_ai = facts.pop("allow_external_ai", False)
@@ -452,10 +459,12 @@ class AuditionPreparationInput(BaseModel):
 def prepare_audition(
     payload: AuditionPreparationInput,
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """Artist-requested preparation support; never evaluates or selects an artist."""
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
+    _enforce_ai_rate_limit(user, db)
 
     facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
     allow_external_ai = facts.pop("allow_external_ai", False)
