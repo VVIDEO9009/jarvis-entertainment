@@ -166,6 +166,8 @@ class CastingApplicationCreate(BaseModel):
 
 
 class AuditionInvitationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     scheduled_at: datetime
     mode: str
