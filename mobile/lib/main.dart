@@ -2525,7 +2525,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   String get _profileInitials {
-    final parts = _name.text.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).toList();
+    final parts = _name.text.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
     if (parts.isEmpty) return 'J';
     return parts.take(2).map((part) => part[0].toUpperCase()).join();
   }
