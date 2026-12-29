@@ -3,7 +3,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy.orm import Session
@@ -115,12 +115,15 @@ async def upload_portfolio_image(
             db.rollback()
             destination.unlink(missing_ok=True)
             raise
-        return {
-            "status": "pending_review",
-            "review_id": review.id,
-            "detected_categories": contact_findings,
-            "message": "Image private review mein bhej di gayi hai. Approval se pehle portfolio mein visible nahi hogi.",
-        }
+        return JSONResponse(
+            status_code=status.HTTP_202_ACCEPTED,
+            content={
+                "status": "pending_review",
+                "review_id": review.id,
+                "detected_categories": contact_findings,
+                "message": "Image private review mein bhej di gayi hai. Approval se pehle portfolio mein visible nahi hogi.",
+            },
+        )
 
     mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
     storage_name = f"{uuid.uuid4().hex}{extension}"
