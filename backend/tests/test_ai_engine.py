@@ -1,0 +1,42 @@
+from app.ai_engine import profile_coaching, score_artist_for_project
+
+
+def test_artist_match_rewards_category_city_and_portfolio():
+    score, reasons = score_artist_for_project(
+        artist_category="Actor",
+        artist_city="Ayodhya",
+        portfolio_count=3,
+        project_category="Actor",
+        project_city="Ayodhya",
+    )
+    assert score == 95
+    assert any("category matches" in reason for reason in reasons)
+
+
+def test_artist_match_handles_missing_profile_fields():
+    score, reasons = score_artist_for_project(
+        artist_category=None,
+        artist_city=None,
+        portfolio_count=0,
+        project_category="Singer",
+        project_city="Lucknow",
+    )
+    assert score == 0
+    assert any("portfolio" in reason.lower() for reason in reasons)
+
+
+def test_artist_profile_coach_suggests_missing_category_city_and_portfolio():
+    tips = profile_coaching(
+        role="artist", category=None, city=None, portfolio_count=0
+    )
+    assert any("category" in tip.lower() for tip in tips)
+    assert any("city" in tip.lower() for tip in tips)
+    assert any("portfolio" in tip.lower() for tip in tips)
+
+
+def test_hirer_coach_suggests_organization_completion():
+    tips = profile_coaching(
+        role="hirer", category=None, city=None,
+        portfolio_count=0, organization_name=None,
+    )
+    assert any("organization name" in tip.lower() for tip in tips)
