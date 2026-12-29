@@ -127,9 +127,9 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: mobile
         run: flutter pub get
-      - name: Analyze Flutter code
+      - name: Analyze Flutter app and tests
         working-directory: mobile
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze lib test --no-fatal-infos
       - name: Generate iOS platform scaffold
         working-directory: mobile
         run: flutter create --platforms=ios .
