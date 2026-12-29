@@ -1662,19 +1662,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _chooseImage() async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 90,
-    );
-    if (picked != null && mounted) {
-      setState(() {
-        _selectedImage = picked;
-        _type = 'photo';
-      });
-    }
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -2168,6 +2155,19 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
   String _type = 'photo';
   bool _public = true;
   bool _saving = false;
+
+  Future<void> _chooseImage() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedImage = picked;
+        _type = 'photo';
+      });
+    }
+  }
 
   @override
   void dispose() {
