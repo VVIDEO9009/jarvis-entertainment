@@ -2527,93 +2527,121 @@ class _PublicArtistPortfolioScreenState
     body: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(
-            children: [
-              TextField(
-                controller: _name,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  labelText: 'Artist name',
-                  prefixIcon: Icon(Icons.person_search),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.travel_explore_rounded, color: Color(0xFFFFA4D9)),
+                    SizedBox(width: 10),
+                    Text('Find your next talent',
+                      style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+                  ],
                 ),
-                onSubmitted: (_) => _load(),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _category,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        hintText: 'Actor, Singer...',
-                        prefixIcon: Icon(Icons.category_outlined),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _name,
+                  style: const TextStyle(color: Colors.white),
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    labelText: 'Artist name',
+                    prefixIcon: Icon(Icons.person_search),
+                  ),
+                  onSubmitted: (_) => _load(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _category,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                          hintText: 'Actor, Singer...',
+                          prefixIcon: Icon(Icons.category_outlined),
+                        ),
+                        onSubmitted: (_) => _load(),
                       ),
-                      onSubmitted: (_) => _load(),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _city,
-                      decoration: const InputDecoration(
-                        labelText: 'City',
-                        prefixIcon: Icon(Icons.location_city),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _city,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'City',
+                          prefixIcon: Icon(Icons.location_city),
+                        ),
+                        onSubmitted: (_) => _load(),
                       ),
-                      onSubmitted: (_) => _load(),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.search),
-                      label: const Text('SEARCH ARTISTS'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.search),
+                        label: const Text('SEARCH ARTISTS'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Clear filters',
-                    onPressed: _loading ? null : () {
-                      _name.clear();
-                      _category.clear();
-                      _city.clear();
-                      _load();
-                    },
-                    icon: const Icon(Icons.filter_alt_off),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Clear filters',
+                      onPressed: _loading ? null : () {
+                        _name.clear();
+                        _category.clear();
+                        _city.clear();
+                        _load();
+                      },
+                      icon: const Icon(Icons.filter_alt_off, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const Divider(height: 1),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Column(
+                  child: _FrostedPanel(child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(_error!, textAlign: TextAlign.center),
+                      const Icon(Icons.cloud_off_rounded, size: 36, color: Color(0xFFFFA4D9)),
+                      const SizedBox(height: 10),
+                      Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                       const SizedBox(height: 12),
                       FilledButton(onPressed: _load, child: const Text('RETRY')),
                     ],
-                  ),
+                  )),
                 ))
               : _items.isEmpty
-                ? const Center(
-                    child: Text('Koi public artist result nahi mila. Filters badal kar dekhein.'),
-                  )
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: _FrostedPanel(child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.person_search_rounded, size: 42, color: Color(0xFFFFA4D9)),
+                        SizedBox(height: 12),
+                        Text('No artists found yet',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
+                        SizedBox(height: 6),
+                        Text('Try changing your filters to discover more talent.',
+                          textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                      ],
+                    )),
+                  ))
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
                       final item = _items[index];
@@ -2625,35 +2653,57 @@ class _PublicArtistPortfolioScreenState
                       final skills = item['skills'] as String? ?? '';
                       final bio = item['bio'] as String? ?? '';
                       final languages = item['languages'] as String? ?? '';
-                      return Card(
-                        child: ListTile(
-                          leading: _thumbnail(item),
-                          title: Text(item['title'] as String? ?? 'Portfolio work'),
-                          subtitle: Text(
-                            '$artist • $category' +
-                            (city.isEmpty ? '' : ' • $city') +
-                            (experience == 0 ? '' : '\nExperience: $experience years') +
-                            (skills.isEmpty ? '' : '\nSkills: $skills') +
-                            (languages.isEmpty ? '' : '\nLanguages: $languages') +
-                            (bio.isEmpty ? '' : '\n$bio') +
-                            (description.isEmpty ? '' : '\n$description'),
-                            maxLines: 7,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          isThreeLine: description.isNotEmpty,
-                          onTap: () {
-                            final artistId =
-                                (item['artist_user_id'] as num?)?.toInt() ?? 0;
-                            if (artistId > 0) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => PublicArtistProfileScreen(
-                                    artistUserId: artistId,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _FrostedPanel(
+                          padding: const EdgeInsets.all(13),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () {
+                              final artistId = (item['artist_user_id'] as num?)?.toInt() ?? 0;
+                              if (artistId > 0) {
+                                Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => PublicArtistProfileScreen(artistUserId: artistId),
+                                ));
+                              }
+                            },
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _thumbnail(item),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(item['title'] as String? ?? 'Portfolio work',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                                      const SizedBox(height: 4),
+                                      Text(artist, style: const TextStyle(color: Color(0xFFFFA4D9), fontWeight: FontWeight.w600)),
+                                      const SizedBox(height: 5),
+                                      Wrap(spacing: 6, runSpacing: 5, children: [
+                                        _profileTag(category),
+                                        if (city.isNotEmpty) _profileTag(city),
+                                        if (experience > 0) _profileTag('$experience yrs'),
+                                      ]),
+                                      if (skills.isNotEmpty || languages.isNotEmpty || bio.isNotEmpty || description.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Text([
+                                          if (skills.isNotEmpty) 'Skills: $skills',
+                                          if (languages.isNotEmpty) 'Languages: $languages',
+                                          if (bio.isNotEmpty) bio,
+                                          if (description.isNotEmpty) description,
+                                        ].join(' • '),
+                                          maxLines: 3, overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white70, height: 1.35)),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                              );
-                            }
-                          },
+                                const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -2662,16 +2712,7 @@ class _PublicArtistPortfolioScreenState
       ],
     ),
   );
-}
 
-
-class PublicArtistProfileScreen extends StatefulWidget {
-  const PublicArtistProfileScreen({super.key, required this.artistUserId});
-  final int artistUserId;
-
-  @override
-  State<PublicArtistProfileScreen> createState() =>
-      _PublicArtistProfileScreenState();
 }
 
 class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
@@ -3226,6 +3267,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _add,
+      backgroundColor: const Color(0xFF875BFF),
+      foregroundColor: Colors.white,
       icon: const Icon(Icons.add),
       label: const Text('Add work'),
     ),
@@ -3234,58 +3277,87 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       : _error != null
         ? Center(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
+            child: _FrostedPanel(child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error!, textAlign: TextAlign.center),
+                Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 12),
                 FilledButton(onPressed: _load, child: const Text('RETRY')),
               ],
-            ),
+            )),
           ))
         : _items.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Text(
-                  'Abhi portfolio khaali hai. Add work dabakar apne photo, video ya showreel ka link jodein.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: _FrostedPanel(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.collections_outlined, size: 46, color: Color(0xFFFFA4D9)),
+                  SizedBox(height: 12),
+                  Text('Your portfolio starts here',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 7),
+                  Text('Add photos, videos or a showreel link to showcase your best work.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                ],
+              )),
+            ))
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
               itemCount: _items.length,
               itemBuilder: (context, index) {
                 final item = _items[index];
                 final type = item['media_type'] as String? ?? 'photo';
                 final title = item['title'] as String? ?? 'Untitled';
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      type == 'video' || type == 'showreel'
-                        ? Icons.play_circle_outline
-                        : Icons.image_outlined,
-                    ),
-                    title: Text(title),
-                    subtitle: Text(
-                      type.toUpperCase() +
-                      (item['is_public'] == true ? ' • Public' : ' • Private') +
-                      '\n' + (item['media_url'] as String? ?? ''),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    isThreeLine: true,
-                    trailing: IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () => _delete(item),
-                      icon: const Icon(Icons.delete_outline),
+                final isPublic = item['is_public'] == true;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _FrostedPanel(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 52, height: 52,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            gradient: const LinearGradient(colors: [Color(0xFFB86BFF), Color(0xFF6657FF)]),
+                            border: Border.all(color: Colors.white30),
+                          ),
+                          child: Icon(
+                            type == 'video' || type == 'showreel'
+                              ? Icons.play_circle_outline_rounded : Icons.image_outlined,
+                            color: Colors.white, size: 27,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 5),
+                            Wrap(spacing: 6, runSpacing: 5, children: [
+                              _profileTag(type.toUpperCase()),
+                              _profileTag(isPublic ? 'PUBLIC' : 'PRIVATE'),
+                            ]),
+                            const SizedBox(height: 5),
+                            Text(item['media_url'] as String? ?? '',
+                              maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                          ],
+                        )),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () => _delete(item),
+                          icon: const Icon(Icons.delete_outline, color: Color(0xFFFF9DBB)),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
             ),
   );
+
 }
 
 class AddPortfolioItemScreen extends StatefulWidget {
