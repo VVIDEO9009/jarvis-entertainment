@@ -128,6 +128,10 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert summary.status_code == 200
             assert summary.json()["average_rating"] == 5.0
             assert summary.json()["review_count"] == 1
+            public_review = summary.json()["reviews"][0]
+            assert public_review["rating"] == 5
+            assert "reviewer_user_id" not in public_review
+            assert "application_id" not in public_review
 
             invalid_rating = client.post(
                 f"{base}/reviews",
