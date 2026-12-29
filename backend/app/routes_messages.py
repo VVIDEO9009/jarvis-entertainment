@@ -134,6 +134,7 @@ def send_casting_message(
     payload: CastingMessageCreate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
 ):
     application = get_participating_application(application_id, user, db)
     project = db.get(CastingProject, application.project_id)
@@ -166,6 +167,7 @@ def send_casting_message(
     db.add(message)
     create_notification(
         db,
+        background_tasks=background_tasks,
         user_id=recipient_user_id,
         title="New casting message",
         body=f"{user.full_name} sent you a message.",
