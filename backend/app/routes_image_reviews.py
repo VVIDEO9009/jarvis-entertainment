@@ -134,6 +134,7 @@ def get_quarantined_image(
 @admin_router.patch("/{review_id}")
 def decide_image_review(
     review_id: int,
+    request: Request,
     payload: AdminImageReviewDecision,
     admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
@@ -183,4 +184,4 @@ def decide_image_review(
             os.replace(destination, source)
         raise
     db.refresh(review)
-    return _review_response(review)
+    return _review_response(review, str(request.base_url))
