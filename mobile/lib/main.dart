@@ -2785,6 +2785,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     return {'Authorization': 'Bearer ' + token};
   }
 
+  // ignore: unused_element
   Widget _profileTag(String label) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
   decoration: BoxDecoration(
