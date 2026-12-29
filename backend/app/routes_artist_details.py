@@ -12,12 +12,16 @@ router = APIRouter(prefix="/api/v1/profile/artist", tags=["artist profile detail
 class ArtistProfileDetailsUpdate(BaseModel):
     experience_years: int = Field(ge=0, le=60)
     skills: str | None = Field(default=None, max_length=1200)
+    bio: str | None = Field(default=None, max_length=1500)
+    languages: str | None = Field(default=None, max_length=500)
 
 
 class ArtistProfileDetailsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     experience_years: int
     skills: str | None
+    bio: str | None
+    languages: str | None
 
 
 def require_artist(user: User) -> None:
@@ -33,7 +37,7 @@ def get_artist_profile_details(
     require_artist(user)
     details = db.query(ArtistProfileDetails).filter_by(artist_user_id=user.id).first()
     if details is None:
-        return ArtistProfileDetailsResponse(experience_years=0, skills=None)
+        return ArtistProfileDetailsResponse(experience_years=0, skills=None, bio=None, languages=None)
     return details
 
 
@@ -50,6 +54,8 @@ def update_artist_profile_details(
         db.add(details)
     details.experience_years = payload.experience_years
     details.skills = payload.skills.strip() if payload.skills and payload.skills.strip() else None
+    details.bio = payload.bio.strip() if payload.bio and payload.bio.strip() else None
+    details.languages = payload.languages.strip() if payload.languages and payload.languages.strip() else None
     db.commit()
     db.refresh(details)
     return details
