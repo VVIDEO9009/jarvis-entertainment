@@ -66,3 +66,5 @@ def test_hirer_coach_suggests_organization_completion():
         portfolio_count=0, organization_name=None,
     )
     assert any("organization name" in tip.lower() for tip in tips)
+    assert any("role responsibilities" in tip.lower() for tip in tips)
+    assert all("age range" not in tip.lower() for tip in tips)
