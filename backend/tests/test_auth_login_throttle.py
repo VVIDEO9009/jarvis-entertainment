@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -151,6 +153,86 @@ def test_unknown_emails_share_ip_limit_without_creating_account_buckets():
         db = testing_session()
         try:
             assert db.query(AuthLoginAttempt).count() == 1
+        finally:
+            db.close()
+    finally:
+        app.dependency_overrides.clear()
+        client.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_many_known_accounts_from_one_ip_share_the_ip_limit():
+    client, testing_session, engine = _client_and_session()
+    try:
+        password_hash = hash_password("CorrectHorseBattery9!")
+        db = testing_session()
+        try:
+            db.add_all([
+                User(
+                    full_name=f"Known Account {index}",
+                    email=f"known-{index}@example.com",
+                    password_hash=password_hash,
+                    role="artist",
+                    is_active=True,
+                    email_verified=True,
+                )
+                for index in range(29)
+            ])
+            db.commit()
+        finally:
+            db.close()
+
+        emails = ["login-security@example.com"] + [
+            f"known-{index}@example.com" for index in range(29)
+        ]
+        for attempt, email in enumerate(emails):
+            response = client.post("/api/v1/auth/login", json={
+                "email": email,
+                "password": "WrongPassword!",
+            })
+            assert response.status_code == (429 if attempt == 29 else 401)
+
+        db = testing_session()
+        try:
+            buckets = db.query(AuthLoginAttempt).all()
+            assert len(buckets) == 31
+            assert sum(bucket.failed_attempts == 30 and bucket.blocked_until is not None
+                       for bucket in buckets) == 1
+        finally:
+            db.close()
+    finally:
+        app.dependency_overrides.clear()
+        client.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_expired_login_buckets_are_removed_during_request():
+    client, testing_session, engine = _client_and_session()
+    try:
+        db = testing_session()
+        try:
+            db.add(AuthLoginAttempt(
+                bucket_key="a" * 64,
+                window_started_at=datetime.now(timezone.utc) - timedelta(hours=1),
+                failed_attempts=4,
+                blocked_until=datetime.now(timezone.utc) - timedelta(minutes=45),
+            ))
+            db.commit()
+        finally:
+            db.close()
+
+        response = client.post("/api/v1/auth/login", json={
+            "email": "login-security@example.com",
+            "password": "WrongPassword!",
+        })
+        assert response.status_code == 401
+
+        db = testing_session()
+        try:
+            assert db.query(AuthLoginAttempt).filter_by(bucket_key="a" * 64).count() == 0
+            assert db.query(AuthLoginAttempt).count() == 2
         finally:
             db.close()
     finally:
