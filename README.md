@@ -60,9 +60,10 @@ The app includes a provider-independent, local AI-assistance layer:
 - Profile coaching tips for artists and hirers.
 - Explicit human review: scores are suggestions, never automatic hiring or rejection decisions.
 
-Current engine: `backend/app/ai_engine.py` (`jarvis-local-match-v1`, `jarvis-local-coach-v1`). It is deterministic and runs without paid API credentials. It is an initial recommendation engine, not a generative LLM or a face/audition identity evaluator. The API is isolated in `backend/app/routes_ai.py` so it can later be connected to the shared JARVIS AI brain or a selected model provider without changing the mobile UI contract.
+Current engine: `backend/app/ai_engine.py` (`jarvis-local-match-v2`, `jarvis-local-coach-v1`). Matching uses explainable category, city, public portfolio, explicitly listed skills, and language-keyword signals. It is deterministic and runs without paid API credentials. It is an initial recommendation engine, not a generative LLM or a face/audition identity evaluator. The API is isolated in `backend/app/routes_ai.py` so it can later be connected to the shared JARVIS AI brain or a selected model provider without changing the mobile UI contract.
 
 Authenticated endpoints:
+- `GET /api/v1/ai/status` — safe readiness status; never exposes provider secrets.
 - `GET /api/v1/ai/profile-coach`
 - `GET /api/v1/ai/recommendations` (artist)
 - `GET /api/v1/ai/projects/{project_id}/matches` (hirer; own project only)
@@ -78,3 +79,8 @@ Authenticated endpoints:
 ## Persistent media storage
 
 The backend reads `UPLOAD_STORAGE_DIR` to choose the private upload directory. For local development it defaults to `backend/private_uploads`. On a production host, mount a persistent disk and set `UPLOAD_STORAGE_DIR` to that mount path (for example, `/var/data/jarvis-uploads`). Keep this directory private; uploaded media is served only through authenticated API authorization. Do not point this variable at a public web root. No persistent disk has been provisioned and no production service has been changed by this code update.
+
+
+## Wallet foundation
+
+The backend now includes an INR wallet account and append-only ledger using integer paise, idempotent ledger posting, insufficient-balance protection, and authenticated read-only balance/history endpoints. Live payment collection, wallet credits from gateways, refunds, and payouts remain disabled until a payment provider and financial policies are approved. See `docs/WALLET_PAYMENT_REQUIREMENTS.md`.
