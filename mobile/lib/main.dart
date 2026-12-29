@@ -2269,6 +2269,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Widget _sectionTitle(IconData icon, String label) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 10),
+    child: Row(children: [
+      Icon(icon, color: const Color(0xFFFFA5DA), size: 19),
+      const SizedBox(width: 9),
+      Text(label, style: const TextStyle(color: Colors.white,
+        fontWeight: FontWeight.w700, letterSpacing: .4)),
+    ]),
+  );
+
+  Widget _field(TextEditingController controller, String label, {
+    String? hint, int minLines = 1, int maxLines = 1,
+    TextInputType? keyboardType, String? helperText, int? maxLength,
+    String? Function(String?)? validator,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: TextFormField(
+      controller: controller, minLines: minLines, maxLines: maxLines,
+      keyboardType: keyboardType, maxLength: maxLength, validator: validator,
+      style: const TextStyle(color: Colors.white),
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(labelText: label, hintText: hint,
+        helperText: helperText, alignLabelWithHint: maxLines > 1,
+        counterStyle: const TextStyle(color: Colors.white54)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
@@ -2279,124 +2306,116 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : _error != null
           ? Center(child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(_error!, textAlign: TextAlign.center),
+              child: Text(_error!, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white)),
             ))
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _name,
-                    decoration: const InputDecoration(labelText: 'Full name *'),
-                    validator: (v) => v == null || v.trim().length < 2
-                      ? 'Kam se kam 2 characters likhein' : null,
+                  _FrostedPanel(
+                    child: Row(children: [
+                      Container(
+                        width: 56, height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
+                          border: Border.all(color: Colors.white38)),
+                        child: Icon(widget.isArtist ? Icons.person_rounded
+                          : Icons.business_rounded, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.isArtist ? 'ARTIST ACCOUNT' : 'HIRER ACCOUNT',
+                            style: const TextStyle(color: Color(0xFFFFA5DA),
+                              fontSize: 11, letterSpacing: 1.2,
+                              fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(title, style: const TextStyle(color: Colors.white,
+                            fontSize: 19, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 3),
+                          const Text('Keep your details up to date',
+                            style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        ],
+                      )),
+                    ]),
                   ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    initialValue: _email,
-                    readOnly: true,
-                    decoration: const InputDecoration(labelText: 'Email (read only)'),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone number'),
-                  ),
-                  const SizedBox(height: 14),
-                  if (widget.isArtist) ...[
-                    TextFormField(
-                      controller: _category,
-                      decoration: const InputDecoration(labelText: 'Artist category'),
+                  _FrostedPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _sectionTitle(Icons.person_outline_rounded, 'PERSONAL DETAILS'),
+                        _field(_name, 'Full name *', validator: (v) =>
+                          v == null || v.trim().length < 2
+                            ? 'Kam se kam 2 characters likhein' : null),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 13),
+                          child: TextFormField(initialValue: _email, readOnly: true,
+                            style: const TextStyle(color: Colors.white70),
+                            decoration: const InputDecoration(
+                              labelText: 'Email address',
+                              helperText: 'Email address yahan change nahi ho sakta',
+                              prefixIcon: Icon(Icons.mail_outline_rounded))),
+                        ),
+                        _field(_phone, 'Phone number', keyboardType: TextInputType.phone),
+                        if (widget.isArtist) ...[
+                          _sectionTitle(Icons.stars_rounded, 'ARTIST INFORMATION'),
+                          _field(_category, 'Artist category', hint: 'Actor, Singer, Dancer...'),
+                          _field(_city, 'City', hint: 'Your current city'),
+                          _field(_experienceYears, 'Professional experience (years)',
+                            keyboardType: TextInputType.number,
+                            helperText: '0 se 60 saal tak',
+                            validator: (value) {
+                              final years = int.tryParse(value?.trim() ?? '');
+                              if (years == null || years < 0 || years > 60) {
+                                return '0 se 60 ke beech valid years likhein';
+                              }
+                              return null;
+                            }),
+                          _field(_skills, 'Skills',
+                            hint: 'Acting, Singing, Dance, Voice-over...',
+                            minLines: 2, maxLines: 4, maxLength: 1200,
+                            helperText: 'Apni skills comma se alag karke likhein'),
+                          _field(_bio, 'Artist bio',
+                            hint: 'Apne talent, training aur experience ke baare mein batayein...',
+                            minLines: 3, maxLines: 5, maxLength: 1500),
+                          _field(_languages, 'Languages',
+                            hint: 'Hindi, English, Awadhi...', maxLength: 500),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(.055),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white24)),
+                            child: SwitchListTile.adaptive(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                              value: _profilePublic,
+                              activeColor: const Color(0xFFFF8CCF),
+                              onChanged: (value) => setState(() => _profilePublic = value),
+                              title: const Text('Public artist profile',
+                                style: TextStyle(color: Colors.white)),
+                              subtitle: Text(_profilePublic
+                                ? 'Hirers Discover Artists mein aapki profile dekh sakte hain.'
+                                : 'Profile Hirers se hidden rahegi. Save Profile dabakar badlav save karein.',
+                                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                              secondary: const Icon(Icons.visibility_outlined,
+                                color: Color(0xFFFFA5DA)),
+                            ),
+                          ),
+                        ] else ...[
+                          _sectionTitle(Icons.business_center_outlined, 'ORGANIZATION DETAILS'),
+                          _field(_organization, 'Organization name'),
+                          _field(_organizationType, 'Organization type'),
+                        ],
+                        const SizedBox(height: 20),
+                        _GradientAuthButton(
+                          label: _saving ? 'SAVING...' : 'SAVE PROFILE',
+                          onPressed: _saving ? null : _save),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _city,
-                      decoration: const InputDecoration(labelText: 'City'),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _experienceYears,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Professional experience (years)',
-                        helperText: '0 se 60 saal tak',
-                      ),
-                      validator: (value) {
-                        final years = int.tryParse(value?.trim() ?? '');
-                        if (years == null || years < 0 || years > 60) {
-                          return '0 se 60 ke beech valid years likhein';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _skills,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 1200,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Skills',
-                        hintText: 'Acting, Singing, Dance, Voice-over...',
-                        helperText: 'Apni skills comma se alag karke likhein',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _bio,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 1500,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Artist bio',
-                        hintText: 'Apne talent, training aur experience ke baare mein batayein...',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _languages,
-                      maxLength: 500,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Languages',
-                        hintText: 'Hindi, English, Awadhi...',
-                        helperText: 'Woh languages likhein jinmein aap kaam kar sakte hain',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      value: _profilePublic,
-                      onChanged: (value) => setState(() => _profilePublic = value),
-                      title: const Text('Public artist profile'),
-                      subtitle: Text(_profilePublic
-                        ? 'Hirers Discover Artists mein aapki profile dekh sakte hain.'
-                        : 'Profile Hirers se hidden rahegi. Save Profile dabakar badlav save karein.'),
-                      secondary: const Icon(Icons.visibility_outlined),
-                    ),
-                  ] else ...[
-                    TextFormField(
-                      controller: _organization,
-                      decoration: const InputDecoration(labelText: 'Organization name'),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _organizationType,
-                      decoration: const InputDecoration(labelText: 'Organization type'),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'SAVING...' : 'SAVE PROFILE'),
                   ),
                 ],
               ),
