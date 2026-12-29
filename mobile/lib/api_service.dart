@@ -215,6 +215,39 @@ class ApiService {
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
       _send('POST', path, body: body);
 
+
+  Future<Map<String, dynamic>> applyToCastingProject({
+    required String token, required int projectId, required String message,
+  }) => _send('POST', '/api/v1/casting-projects/$projectId/applications',
+      token: token, body: {'message': message.trim()});
+
+  Future<List<Map<String, dynamic>>> getProjectApplications(
+      String token, int projectId) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/casting-projects/$projectId/applications'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Applications load nahi ho paayi.');
+  }
+
+  Future<List<Map<String, dynamic>>> getMyApplications(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/casting-projects/my-applications'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Aapki applications load nahi ho paayi.');
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
