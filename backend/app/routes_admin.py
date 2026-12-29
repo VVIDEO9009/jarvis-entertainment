@@ -119,6 +119,64 @@ def list_message_reports(
     return results
 
 
+@router.get("/risk-signals")
+def list_human_review_risk_signals(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    """Surface repeated independent reports for human review; never enforce automatically."""
+    report_count = func.count(CastingMessageReport.id)
+    reporter_count = func.count(func.distinct(CastingMessageReport.reporter_user_id))
+    message_count = func.count(func.distinct(CastingMessage.id))
+    rows = (
+        db.query(
+            CastingMessage.sender_user_id,
+            User.full_name,
+            report_count.label("pending_report_count"),
+            reporter_count.label("distinct_reporters"),
+            message_count.label("distinct_messages"),
+        )
+        .join(CastingMessage, CastingMessageReport.message_id == CastingMessage.id)
+        .join(User, CastingMessage.sender_user_id == User.id)
+        .filter(CastingMessageReport.status == "pending")
+        .group_by(CastingMessage.sender_user_id, User.full_name)
+        .having(reporter_count >= 2, message_count >= 2)
+        .order_by(report_count.desc(), CastingMessage.sender_user_id.asc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    signals = []
+    for user_id, full_name, pending_count, reporters, messages in rows:
+        reason_rows = (
+            db.query(CastingMessageReport.reason, func.count(CastingMessageReport.id))
+            .join(CastingMessage, CastingMessageReport.message_id == CastingMessage.id)
+            .filter(
+                CastingMessage.sender_user_id == user_id,
+                CastingMessageReport.status == "pending",
+            )
+            .group_by(CastingMessageReport.reason)
+            .all()
+        )
+        signals.append({
+            "user_id": user_id,
+            "full_name": full_name,
+            "signal": "multiple_independent_message_reports",
+            "review_recommended": True,
+            "pending_report_count": pending_count,
+            "distinct_reporters": reporters,
+            "distinct_messages": messages,
+            "reason_counts": {reason: count for reason, count in reason_rows},
+            "notice": (
+                "Reports are unverified allegations, not proof of misconduct. "
+                "Review the underlying conversations and evidence before taking any action."
+            ),
+        })
+    return signals
+
+
 @router.patch("/message-reports/{report_id}", response_model=AdminMessageReportResponse)
 def review_message_report(
     report_id: int,
