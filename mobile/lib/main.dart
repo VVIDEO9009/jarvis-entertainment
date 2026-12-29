@@ -5642,7 +5642,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  Text('Profile information', style: Theme.of(context).textTheme.titleLarge),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Profile information',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(.07),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: Colors.white.withOpacity(.14)),
+                        ),
+                        child: const Text('EDIT MODE',
+                          style: TextStyle(fontSize: 9, letterSpacing: 1,
+                            color: Color(0xFFD8C5FF), fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
@@ -7292,7 +7311,12 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         else
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final columns = constraints.maxWidth >= 760 ? 3 : 2;
+                              final columns = constraints.maxWidth >= 1120
+                                  ? 4
+                                  : constraints.maxWidth >= 680
+                                      ? 3
+                                      : 2;
+                              final cardAspectRatio = columns == 4 ? .88 : .76;
                               return GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
@@ -7301,7 +7325,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                   crossAxisCount: columns,
                                   crossAxisSpacing: 10,
                                   mainAxisSpacing: 10,
-                                  childAspectRatio: .76,
+                                  childAspectRatio: cardAspectRatio,
                                 ),
                                 itemBuilder: (context, index) {
                                   final item = visibleItems[index];
