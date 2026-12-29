@@ -389,6 +389,30 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _resendVerification() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pehle email address enter karein.')),
+      );
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _api.resendEmailVerification(email: email);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: email)),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
@@ -454,6 +478,10 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton(
             onPressed: _loading ? null : _login,
             child: Text(_loading ? 'PLEASE WAIT...' : 'LOGIN'),
+          ),
+          TextButton(
+            onPressed: _loading ? null : _resendVerification,
+            child: const Text('Email verify nahi hua? Resend code'),
           ),
         ],
       ),
