@@ -2655,110 +2655,307 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Applicants: ${widget.projectTitle}')),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!, textAlign: TextAlign.center))
-        : _applications.isEmpty
-          ? const Center(child: Text('Abhi koi application nahi aayi.'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: _applications.length,
-              itemBuilder: (context, index) {
-                final a = _applications[index];
-                final current = a['status'] as String? ?? 'submitted';
-                final matchingRows = _aiMatches.where((m) => m['application_id'] == a['id']).toList();
-                final match = matchingRows.isEmpty ? null : matchingRows.first;
-                return JarvisGlassCard(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) {
+    final shortlisted = _applications.where((a) => a['status'] == 'shortlisted').length;
+    final selected = _applications.where((a) => a['status'] == 'selected').length;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Applicants: ${widget.projectTitle}'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh applicants',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: JarvisGlassBackdrop(
+        child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: JarvisGlassCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                          title: Text(a['artist_name'] as String? ?? 'Artist'),
-                          subtitle: Text(a['message'] as String? ?? ''),
-                        ),
-                        if (match != null) ...[
-                          const SizedBox(height: 6),
-                          Chip(
-                            avatar: const Icon(Icons.auto_awesome, size: 16),
-                            label: Text('AI match: ${match['match_score']} / 100'),
-                          ),
-                          Text((match['reasons'] as List? ?? []).join(' ')),
-                        ],
-                        Text('STATUS: ' + current.toUpperCase(),
-                          style: Theme.of(context).textTheme.labelLarge),
-                        const SizedBox(height: 8),
-                        if (current == 'submitted' || current == 'shortlisted')
-                          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                            icon: const Icon(Icons.event_available),
-                            label: Text(a['audition'] is Map && (a['audition'] as Map)['status'] == 'scheduled'
-                                ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
-                            onPressed: () => _manageAudition(a),
-                          )),
-                        if (current == 'selected')
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.task_alt),
-                              label: const Text('CONFIRM COMPLETION / REVIEW'),
-                              onPressed: () => _confirmCastingAndReview(
-                                context, ApiService(), AuthStorage(), a['id'] as int,
-                              ),
-                            ),
-                          ),
-                        if (current == 'submitted' || current == 'shortlisted')
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              if (current == 'submitted')
-                                OutlinedButton(
-                                  onPressed: () => _setStatus(a, 'shortlisted'),
-                                  child: const Text('SHORTLIST'),
-                                ),
-                              OutlinedButton(
-                                onPressed: () => _setStatus(a, 'rejected'),
-                                child: const Text('REJECT'),
-                              ),
-                              FilledButton(
-                                onPressed: () => _setStatus(a, 'selected'),
-                                child: const Text('SELECT'),
-                              ),
-                            ],
-                          )
-                        else
-                          Text(
-                            current == 'withdrawn'
-                                ? 'This application was withdrawn by the artist.'
-                                : 'This application has a final decision.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.lock_outline),
-                            label: const Text('OPEN SECURE CHAT'),
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => CastingChatScreen(
-                                applicationId: a['id'] as int,
-                                title: a['artist_name'] as String? ?? 'Artist',
-                              ),
-                            )),
-                          ),
+                        const Icon(Icons.cloud_off_outlined, size: 40),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('RETRY'),
                         ),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              )
+            : _applications.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: JarvisGlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.group_outlined, size: 48),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Abhi koi application nahi aayi',
+                            style: Theme.of(context).textTheme.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Naye artist applications aane par yahan dikhengi.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  children: [
+                    JarvisGlassCard(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Applicant overview', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              _ApplicantStat(label: 'TOTAL', value: _applications.length.toString(), icon: Icons.groups_outlined),
+                              _ApplicantStat(label: 'SHORTLISTED', value: shortlisted.toString(), icon: Icons.star_outline),
+                              _ApplicantStat(label: 'SELECTED', value: selected.toString(), icon: Icons.check_circle_outline),
+                            ],
+                          ),
+                          if (_aiMatches.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                const Icon(Icons.auto_awesome, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_aiMatches.length} AI matching suggestion${_aiMatches.length == 1 ? '' : 's'} available',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'AI scores are decision-support signals only. Review each artist yourself before making a selection.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._applications.map((a) {
+                      final current = a['status'] as String? ?? 'submitted';
+                      final matchingRows = _aiMatches.where((m) => m['application_id'] == a['id']).toList();
+                      final match = matchingRows.isEmpty ? null : matchingRows.first;
+                      final artistName = a['artist_name'] as String? ?? 'Artist';
+                      final audition = a['audition'] is Map ? Map<String, dynamic>.from(a['audition'] as Map) : null;
+                      final auditionScheduled = audition?['status'] == 'scheduled';
+                      final statusColor = current == 'selected'
+                          ? Colors.green
+                          : current == 'rejected' || current == 'withdrawn'
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.primary;
+                      return JarvisGlassCard(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                  child: Text(
+                                    artistName.trim().isEmpty ? 'A' : artistName.trim().substring(0, 1).toUpperCase(),
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(artistName, style: Theme.of(context).textTheme.titleMedium),
+                                      const SizedBox(height: 3),
+                                      Text('Application #${a['id']}', style: Theme.of(context).textTheme.bodySmall),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                  ),
+                                  child: Text(current.replaceAll('_', ' ').toUpperCase(),
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: statusColor)),
+                                ),
+                              ],
+                            ),
+                            if ((a['message'] as String? ?? '').trim().isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Text('Message from artist', style: Theme.of(context).textTheme.labelMedium),
+                              const SizedBox(height: 4),
+                              Text(a['message'] as String),
+                            ],
+                            if (match != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.auto_awesome, size: 18),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: Text('AI match: ${match['match_score']} / 100',
+                                          style: Theme.of(context).textTheme.titleSmall)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text((match['reasons'] as List? ?? []).join(' ')),
+                                    const SizedBox(height: 5),
+                                    Text('Suggestion only — final decision aapka hai.',
+                                      style: Theme.of(context).textTheme.bodySmall),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (audition != null) ...[
+                              const SizedBox(height: 12),
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: Icon(auditionScheduled ? Icons.event_available : Icons.event_busy),
+                                title: Text(auditionScheduled ? 'Audition scheduled' : 'Audition ${audition['status'] ?? 'update'}'),
+                                subtitle: Text(audition['scheduled_at'] is String
+                                  ? (DateTime.tryParse(audition['scheduled_at'] as String)?.toLocal().toString() ?? '')
+                                  : 'Audition details available'),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            if (current == 'submitted' || current == 'shortlisted')
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: () => _manageAudition(a),
+                                    icon: const Icon(Icons.event_available),
+                                    label: Text(auditionScheduled ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
+                                  ),
+                                  if (current == 'submitted')
+                                    OutlinedButton(
+                                      onPressed: () => _setStatus(a, 'shortlisted'),
+                                      child: const Text('SHORTLIST'),
+                                    ),
+                                  OutlinedButton(
+                                    onPressed: () => _setStatus(a, 'rejected'),
+                                    child: const Text('REJECT'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => _setStatus(a, 'selected'),
+                                    child: const Text('SELECT'),
+                                  ),
+                                ],
+                              )
+                            else if (current == 'selected')
+                              OutlinedButton.icon(
+                                onPressed: () => _confirmCastingAndReview(
+                                  context, _api, _storage, a['id'] as int,
+                                ),
+                                icon: const Icon(Icons.task_alt),
+                                label: const Text('CONFIRM COMPLETION / REVIEW'),
+                              )
+                            else
+                              Text(
+                                current == 'withdrawn'
+                                  ? 'Artist ne yeh application withdraw kar di hai.'
+                                  : 'Is application par final decision ho chuka hai.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.lock_outline),
+                                label: const Text('OPEN SECURE CHAT'),
+                                onPressed: () => Navigator.push(context, MaterialPageRoute(
+                                  builder: (_) => CastingChatScreen(
+                                    applicationId: a['id'] as int,
+                                    title: artistName,
+                                  ),
+                                )),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+      ),
+    );
+  }
+}
+
+class _ApplicantStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  const _ApplicantStat({required this.label, required this.value, required this.icon});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17),
+        const SizedBox(width: 7),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: Theme.of(context).textTheme.titleSmall),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ],
+    ),
   );
 }
 
