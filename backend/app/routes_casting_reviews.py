@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import CastingApplication, CastingCompletion, CastingProject, CastingReview, User
+from .models import CastingApplication, CastingCompletion, CastingProject, CastingReview, CastingReviewReport, User
 
 router = APIRouter(prefix="/api/v1", tags=["casting completion and ratings"])
 
@@ -43,6 +43,17 @@ class PublicCastingReviewResponse(BaseModel):
     rating: int
     comment: str | None
     created_at: datetime
+
+
+class CastingReviewReportCreate(BaseModel):
+    reason: str = Field(pattern="^(harassment|hate_speech|spam|privacy|false_information|other)$")
+    details: str | None = Field(default=None, max_length=500)
+
+
+class CastingReviewReportResponse(BaseModel):
+    id: int
+    review_id: int
+    status: str
 
 
 class RatingSummaryResponse(BaseModel):
@@ -168,6 +179,39 @@ def create_casting_review(
     return review
 
 
+@router.post(
+    "/casting-reviews/{review_id}/reports",
+    response_model=CastingReviewReportResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def report_casting_review(
+    review_id: int,
+    payload: CastingReviewReportCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    review = db.get(CastingReview, review_id)
+    if review is None or review.moderation_status != "visible":
+        raise HTTPException(status_code=404, detail="Review not found.")
+    if review.reviewer_user_id == user.id or review.reviewee_user_id == user.id:
+        raise HTTPException(status_code=403, detail="Casting participants cannot report their own engagement review.")
+    existing = db.query(CastingReviewReport).filter_by(
+        review_id=review.id, reporter_user_id=user.id
+    ).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="You have already reported this review.")
+    report = CastingReviewReport(
+        review_id=review.id,
+        reporter_user_id=user.id,
+        reason=payload.reason,
+        details=payload.details.strip() if payload.details and payload.details.strip() else None,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+    return CastingReviewReportResponse(id=report.id, review_id=review.id, status=report.status)
+
+
 @router.get("/users/{user_id}/ratings", response_model=RatingSummaryResponse)
 def get_user_rating_summary(
     user_id: int,
@@ -179,10 +223,10 @@ def get_user_rating_summary(
         raise HTTPException(status_code=404, detail="User not found.")
     average, count = db.query(
         func.avg(CastingReview.rating), func.count(CastingReview.id)
-    ).filter(CastingReview.reviewee_user_id == user_id).one()
+    ).filter(CastingReview.reviewee_user_id == user_id, CastingReview.moderation_status == "visible").one()
     reviews = (
         db.query(CastingReview)
-        .filter(CastingReview.reviewee_user_id == user_id)
+        .filter(CastingReview.reviewee_user_id == user_id, CastingReview.moderation_status == "visible")
         .order_by(CastingReview.created_at.desc(), CastingReview.id.desc())
         .offset(offset)
         .limit(limit)
