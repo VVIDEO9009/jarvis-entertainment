@@ -6406,11 +6406,11 @@ class _ImageReviewStatusScreenState extends State<ImageReviewStatusScreen> {
                       const SizedBox(height: 12),
                       if (categories.isNotEmpty) Text('Detected: $categories'),
                       if ((review['review_note'] as String? ?? '').isNotEmpty)
-                        Text('Admin note: ${review['review_note']}'),
+                        Text("Admin note: ${review['review_note']}"),
                       if (review['appeal_status'] != null)
-                        Text('Appeal: ${review['appeal_status']}'),
+                        Text("Appeal: ${review['appeal_status']}"),
                       if ((review['appeal_review_note'] as String? ?? '').isNotEmpty)
-                        Text('Appeal note: ${review['appeal_review_note']}'),
+                        Text("Appeal note: ${review['appeal_review_note']}"),
                       if (status == 'rejected' && review['appeal_status'] == null)
                         OutlinedButton(
                           onPressed: () => _appeal(review),
