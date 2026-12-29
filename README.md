@@ -50,3 +50,19 @@ jarvis-entertainment/
 ## Project status
 
 Planning and repository setup. The MVP scope and architecture will be refined before implementation.
+
+
+## AI features (initial release)
+
+The app includes a provider-independent, local AI-assistance layer:
+- Artist casting recommendations using category, city, and public portfolio completeness.
+- Hirer-side artist match scores for applicants to an owned casting project.
+- Profile coaching tips for artists and hirers.
+- Explicit human review: scores are suggestions, never automatic hiring or rejection decisions.
+
+Current engine: `backend/app/ai_engine.py` (`jarvis-local-match-v1`, `jarvis-local-coach-v1`). It is deterministic and runs without paid API credentials. It is an initial recommendation engine, not a generative LLM or a face/audition identity evaluator. The API is isolated in `backend/app/routes_ai.py` so it can later be connected to the shared JARVIS AI brain or a selected model provider without changing the mobile UI contract.
+
+Authenticated endpoints:
+- `GET /api/v1/ai/profile-coach`
+- `GET /api/v1/ai/recommendations` (artist)
+- `GET /api/v1/ai/projects/{project_id}/matches` (hirer; own project only)
