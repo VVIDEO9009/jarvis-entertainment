@@ -8,7 +8,6 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.dependencies import get_current_user
-from app.admin_security import get_admin_user
 from app.main import app
 from app.models import CastingApplication, CastingProject, User
 
@@ -166,7 +165,10 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert duplicate_report.status_code == 409
 
             current["user"] = admin
-            app.dependency_overrides[get_admin_user] = lambda: current["user"]
+            with patch.dict(os.environ, {"ADMIN_USER_IDS": ""}):
+                denied_admin = client.get("/api/v1/admin/casting-review-reports")
+                assert denied_admin.status_code == 403
+
             with patch.dict(os.environ, {"ADMIN_USER_IDS": str(admin.id)}):
                 pending = client.get("/api/v1/admin/casting-review-reports")
                 assert pending.status_code == 200
