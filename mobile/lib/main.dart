@@ -4632,27 +4632,26 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                                 const SizedBox(height: 4),
                                 Text(category + (city.isEmpty ? '' : ' • ' + city)),
                                 const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
+                                if (_social != null)
+                                  Wrap(
+                                    spacing: 24,
+                                    runSpacing: 12,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text('$followersCount', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                                           const Text('Followers', style: TextStyle(color: Colors.white70, fontSize: 11)),
                                         ],
                                       ),
-                                    ),
-                                    Expanded(
-                                      child: Column(
+                                      Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text('$fansCount', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                                           const Text('Artist Fans', style: TextStyle(color: Colors.white70, fontSize: 11)),
                                         ],
                                       ),
-                                    ),
-                                    if (_social != null)
                                       OutlinedButton.icon(
                                         onPressed: _socialBusy ? null : _toggleFollow,
                                         icon: _socialBusy
@@ -4660,8 +4659,8 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                                             : Icon(isFollowing ? Icons.check : Icons.person_add_alt_1, size: 16),
                                         label: Text(isFollowing ? 'FOLLOWING' : 'FOLLOW'),
                                       ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
                                 if (experience > 0) ...[
                                   const SizedBox(height: 8),
                                   Text('Experience: $experience years'),
