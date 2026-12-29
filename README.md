@@ -68,6 +68,13 @@ Authenticated endpoints:
 - `GET /api/v1/ai/projects/{project_id}/matches` (hirer; own project only)
 
 
+## Database schema and production startup
+
+- Local development and tests may use SQLAlchemy `create_all()` at startup.
+- Set `APP_ENV=production` (or `prod`) on production hosts. In this mode the API will **not** create or alter tables during startup.
+- Production schema changes must be reviewed and applied as explicit Alembic migrations during a controlled release.
+- The current Alembic history is additive and does not yet contain a verified baseline for every possible existing database. Do not run `alembic upgrade head` against an existing or empty production database until its schema has been inspected, backed up, and matched to a reviewed baseline. No production database migration is run by this repository change.
+
 ## Persistent media storage
 
 The backend reads `UPLOAD_STORAGE_DIR` to choose the private upload directory. For local development it defaults to `backend/private_uploads`. On a production host, mount a persistent disk and set `UPLOAD_STORAGE_DIR` to that mount path (for example, `/var/data/jarvis-uploads`). Keep this directory private; uploaded media is served only through authenticated API authorization. Do not point this variable at a public web root. No persistent disk has been provisioned and no production service has been changed by this code update.

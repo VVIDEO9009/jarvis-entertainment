@@ -69,8 +69,17 @@ app.include_router(admin_image_reviews_router)
 
 @app.on_event("startup")
 def create_development_tables():
-    # Convenience for local development. Use Alembic migrations in production.
-    Base.metadata.create_all(bind=engine)
+    # Never mutate a production schema implicitly during application startup.
+    # Production schema changes must be reviewed and applied through Alembic.
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    if app_env in {"development", "dev", "test"}:
+        Base.metadata.create_all(bind=engine)
+    elif app_env in {"production", "prod"}:
+        return
+    else:
+        raise RuntimeError(
+            "APP_ENV must be one of: development, dev, test, production, prod."
+        )
 
 
 @app.get("/")
