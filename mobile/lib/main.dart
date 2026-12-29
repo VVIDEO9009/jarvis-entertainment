@@ -4242,6 +4242,32 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     }
   }
 
+  Future<void> _respondToAudition(Map<String, dynamic> item, String response) async {
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.respondToAudition(
+        token: token,
+        projectId: item['project_id'] as int,
+        applicationId: item['id'] as int,
+        response: response,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response == 'accepted'
+            ? 'Audition invitation accepted.'
+            : 'Audition invitation declined.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        final message = e is ApiException ? e.message : 'Audition response save nahi hua.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+  }
+
   String _auditionSummary(dynamic value) {
     if (value is! Map) return '';
     final audition = Map<String, dynamic>.from(value);
@@ -4486,6 +4512,24 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(_auditionSummary(item['audition']).trim()),
+                            ),
+                          ],
+                          if (item['audition'] is Map && (item['audition'] as Map)['status'] == 'scheduled') ...[
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: () => _respondToAudition(item, 'accepted'),
+                                  icon: const Icon(Icons.check_circle_outline),
+                                  label: const Text('ACCEPT AUDITION'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => _respondToAudition(item, 'declined'),
+                                  icon: const Icon(Icons.close),
+                                  label: const Text('DECLINE'),
+                                ),
+                              ],
                             ),
                           ],
                           const SizedBox(height: 12),
