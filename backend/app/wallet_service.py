@@ -41,7 +41,9 @@ def post_wallet_entry(
             and existing.amount_paise == amount_paise
             and existing.reference_type == reference_type
             and existing.reference_id == reference_id
-            and existing.wallet.user_id == user_id
+            and db.query(WalletAccount.id).filter_by(
+                id=existing.wallet_id, user_id=user_id
+            ).first() is not None
         )
         if not same_request:
             raise ValueError("Idempotency key was already used for a different wallet entry.")
