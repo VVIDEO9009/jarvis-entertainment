@@ -217,3 +217,64 @@ def coach_casting_brief(
         "fairness_notes": ["Use only role-relevant criteria and review every applicant fairly."],
         "notice": "Local drafting guidance is available. Configure an AI provider for enhanced rewriting.",
     }
+
+
+
+class AuditionPreparationInput(BaseModel):
+    role_name: str = Field(min_length=2, max_length=120)
+    category: str = Field(min_length=2, max_length=80)
+    script_excerpt: str = Field(min_length=10, max_length=2000)
+    audition_format: str = Field(min_length=2, max_length=80)
+    experience_level: str | None = Field(default=None, max_length=60)
+
+
+@router.post("/audition-preparation")
+def prepare_audition(
+    payload: AuditionPreparationInput,
+    user: User = Depends(get_current_user),
+):
+    """Artist-requested preparation support; never evaluates or selects an artist."""
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+
+    facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    enhanced = enhance_audition_preparation(**facts)
+    if enhanced:
+        return {
+            "engine": "jarvis-provider-audition-coach-v1",
+            "provider_enhanced": True,
+            **enhanced,
+            "notice": "Preparation guidance only. This is not an audition score or selection prediction.",
+        }
+
+    return {
+        "engine": "jarvis-local-audition-coach-v1",
+        "provider_enhanced": False,
+        "role_understanding": (
+            f"Prepare the {payload.role_name.strip()} role in the {payload.category.strip()} category. "
+            "Identify the character's objective, circumstances, obstacles and emotional changes."
+        ),
+        "preparation_plan": [
+            "Read the script aloud twice and mark the character's objective and key changes.",
+            "Break the scene into beats; note what changes the character's approach in each beat.",
+            "Rehearse once for meaning, once for vocal clarity, and once with natural movement.",
+            "Record a practice take and review framing, sound, pacing and whether every line is clear.",
+        ],
+        "practice_prompts": [
+            "What does the character want in this scene, and why now?",
+            "What changes from the beginning to the end of the scene?",
+            "Try the scene with a different intention while keeping the written facts unchanged.",
+        ],
+        "performance_tips": [
+            "Make clear, specific choices rather than exaggerating every emotion.",
+            "Keep diction understandable and allow pauses to feel intentional.",
+            "Follow the audition brief and keep the recording within its requested duration.",
+        ],
+        "self_review_checklist": [
+            "Can the dialogue be heard clearly without background noise?",
+            "Does the performance communicate a clear objective?",
+            "Are the framing, lighting and file format suitable for the brief?",
+            "Have you followed all submission instructions and deadlines?",
+        ],
+        "notice": "Local preparation guidance only. This is not an audition score or selection prediction.",
+    }
