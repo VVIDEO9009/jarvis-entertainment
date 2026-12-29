@@ -218,3 +218,15 @@ class ArtistAvailability(Base):
     available_date: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class ArtistProfileDetails(Base):
+    __tablename__ = "artist_profile_details"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    artist_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    experience_years: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    skills: Mapped[str | None] = mapped_column(Text, nullable=True)
+
