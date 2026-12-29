@@ -28,7 +28,7 @@ def _login_bucket_key(scope: str, identity: str) -> str:
         raise RuntimeError("JWT_SECRET must be configured before login throttling.")
     value = f"{scope}|{identity.strip().lower()}"
     digest = hmac.new(JWT_SECRET.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{scope[0]}:{digest}"
+    return digest
 
 
 def _aware_utc(value: datetime) -> datetime:
