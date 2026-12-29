@@ -206,3 +206,54 @@ def test_audition_preparation_provider_redacts_contact_details(monkeypatch):
     assert "actor@example.com" not in sent
     assert "[phone removed]" in sent
     assert "[contact removed]" in sent
+
+
+
+def test_audition_preparation_provider_bounds_malformed_or_oversized_output(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+
+    def fake_post(url, **kwargs):
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "role_understanding": "R" * 900,
+                "preparation_plan": ["P" * 400 for _ in range(8)],
+                "practice_prompts": "not-a-list",
+                "performance_tips": [None, "Keep the intention clear."],
+                "self_review_checklist": [],
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    result = ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="A short scene about a difficult choice.",
+        audition_format="Self-tape",
+    )
+
+    assert result is not None
+    assert len(result["role_understanding"]) == 500
+    assert len(result["preparation_plan"]) == 5
+    assert all(len(item) == 220 for item in result["preparation_plan"])
+    assert result["practice_prompts"] == []
+    assert result["performance_tips"] == ["Keep the intention clear."]
+    assert result["self_review_checklist"] == []
+
+
+def test_audition_preparation_provider_failure_uses_local_fallback(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+
+    def fail(*args, **kwargs):
+        raise httpx.ReadTimeout("private provider detail")
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fail)
+    assert ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="A short scene about a difficult choice.",
+        audition_format="Self-tape",
+    ) is None
