@@ -433,6 +433,15 @@ class RoleDashboard extends StatelessWidget {
                   builder: (_) => const PublicArtistPortfolioScreen(),
                 )),
           ),
+          if (isArtist)
+            _DashboardTile(
+              icon: Icons.assignment_outlined,
+              title: 'My Applications',
+              subtitle: 'Apne submitted applications ka status dekhein',
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => const MyApplicationsScreen(),
+              )),
+            ),
           _DashboardTile(
             icon: Icons.chat_bubble_outline,
             title: 'Messages',
@@ -681,6 +690,24 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
     }
   }
 
+  Future<void> _setStatus(Map<String, dynamic> application, String status) async {
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.updateApplicationStatus(
+        token: token,
+        projectId: widget.projectId,
+        applicationId: application['id'] as int,
+        status: status,
+      );
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('Applicants: ${widget.projectTitle}')),
@@ -695,12 +722,113 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
               itemCount: _applications.length,
               itemBuilder: (context, index) {
                 final a = _applications[index];
-                return Card(child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                  title: Text(a['artist_name'] as String? ?? 'Artist'),
-                  subtitle: Text(a['message'] as String? ?? ''),
-                  isThreeLine: true,
-                ));
+                final current = a['status'] as String? ?? 'submitted';
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                          title: Text(a['artist_name'] as String? ?? 'Artist'),
+                          subtitle: Text(a['message'] as String? ?? ''),
+                        ),
+                        Text('STATUS: ' + current.toUpperCase(),
+                          style: Theme.of(context).textTheme.labelLarge),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            OutlinedButton(
+                              onPressed: current == 'shortlisted' ? null : () => _setStatus(a, 'shortlisted'),
+                              child: const Text('SHORTLIST'),
+                            ),
+                            OutlinedButton(
+                              onPressed: current == 'rejected' ? null : () => _setStatus(a, 'rejected'),
+                              child: const Text('REJECT'),
+                            ),
+                            FilledButton(
+                              onPressed: current == 'selected' ? null : () => _setStatus(a, 'selected'),
+                              child: const Text('SELECT'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+  );
+}
+
+class MyApplicationsScreen extends StatefulWidget {
+  const MyApplicationsScreen({super.key});
+
+  @override
+  State<MyApplicationsScreen> createState() => _MyApplicationsScreenState();
+}
+
+class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _applications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      _applications = await _api.getMyApplications(token);
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Applications load nahi ho paayi.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Applications'),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Text(_error!, textAlign: TextAlign.center))
+        : _applications.isEmpty
+          ? const Center(child: Text('Aapne abhi kisi project mein apply nahi kiya.'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: _applications.length,
+              itemBuilder: (context, index) {
+                final item = _applications[index];
+                final status = item['status'] as String? ?? 'submitted';
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.assignment_outlined),
+                    title: Text(item['project_title'] as String? ?? 'Casting project'),
+                    subtitle: Text(
+                      (item['project_category'] ?? 'Talent').toString() + ' • ' +
+                      (item['project_city'] ?? '').toString() +
+                      '\nStatus: ' + status.toUpperCase() +
+                      '\n' + (item['message'] ?? '').toString(),
+                    ),
+                    isThreeLine: true,
+                  ),
+                );
               },
             ),
   );
