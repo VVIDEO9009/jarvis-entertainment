@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'api_service.dart';
@@ -1191,6 +1192,46 @@ class _AiAuditionPreparationScreenState
     super.dispose();
   }
 
+  String _guideText() {
+    final result = _result ?? <String, dynamic>{};
+    final lines = <String>[
+      'JARVIS ENTERTAINMENT — AUDITION PREPARATION',
+      '',
+      'Role: ${_role.text.trim()}',
+      'Category: $_category',
+      'Format: $_format',
+      if (_level != null) 'Experience: $_level',
+      '',
+      'ROLE BREAKDOWN',
+      result['role_understanding']?.toString() ?? '',
+    ];
+    void addSection(String title, dynamic value) {
+      if (value is List) {
+        final items = value.whereType<String>().where((item) => item.trim().isNotEmpty);
+        if (items.isNotEmpty) {
+          lines.addAll(['', title, ...items.map((item) => '• $item')]);
+        }
+      }
+    }
+    addSection('PREPARATION PLAN', result['preparation_plan']);
+    addSection('PRACTICE PROMPTS', result['practice_prompts']);
+    addSection('PERFORMANCE TIPS', result['performance_tips']);
+    addSection('SELF-REVIEW CHECKLIST', result['self_review_checklist']);
+    lines.addAll([
+      '',
+      'Guidance only — not an audition score or selection prediction.',
+    ]);
+    return lines.join('\\n');
+  }
+
+  Future<void> _copyGuide() async {
+    await Clipboard.setData(ClipboardData(text: _guideText()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Preparation guide copied to clipboard.')),
+    );
+  }
+
   Future<void> _prepare() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -1624,8 +1665,12 @@ class _AiAuditionPreparationScreenState
                                 Expanded(child: Text('Your preparation guide',
                                   style: theme.textTheme.titleLarge?.copyWith(
                                     fontWeight: FontWeight.w800))),
-                                const Icon(Icons.verified_outlined,
-                                  color: Color(0xFF8DE8CC)),
+                                IconButton(
+                                  tooltip: 'Copy preparation guide',
+                                  onPressed: _copyGuide,
+                                  icon: const Icon(Icons.copy_rounded,
+                                    color: Color(0xFF8DE8CC)),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 10),
