@@ -18,6 +18,7 @@ class CompletionResponse(BaseModel):
     artist_confirmed: bool
     completed: bool
     completed_at: datetime | None
+    reviewed_by_current_user: bool = False
 
 
 class CastingReviewCreate(BaseModel):
@@ -98,6 +99,9 @@ def confirm_casting_completion(
         artist_confirmed=completion.artist_confirmed_at is not None,
         completed=completion.completed_at is not None,
         completed_at=completion.completed_at,
+        reviewed_by_current_user=db.query(CastingReview.id).filter_by(
+            application_id=application.id, reviewer_user_id=user.id
+        ).first() is not None,
     )
 
 
@@ -115,6 +119,9 @@ def get_casting_completion(
         artist_confirmed=bool(completion and completion.artist_confirmed_at),
         completed=bool(completion and completion.completed_at),
         completed_at=completion.completed_at if completion else None,
+        reviewed_by_current_user=db.query(CastingReview.id).filter_by(
+            application_id=application.id, reviewer_user_id=user.id
+        ).first() is not None,
     )
 
 
