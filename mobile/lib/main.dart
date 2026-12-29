@@ -1309,7 +1309,11 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
       _applications = await _api.getProjectApplications(token, widget.projectId);
-      _aiMatches = await _api.getAiArtistMatches(token, widget.projectId);
+      try {
+        _aiMatches = await _api.getAiArtistMatches(token, widget.projectId);
+      } on ApiException {
+        _aiMatches = [];
+      }
     } catch (e) {
       _error = e is ApiException ? e.message : 'Applications load nahi ho paayi.';
     } finally {
@@ -1350,7 +1354,8 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
               itemBuilder: (context, index) {
                 final a = _applications[index];
                 final current = a['status'] as String? ?? 'submitted';
-                final match = _aiMatches.where((m) => m['application_id'] == a['id']).firstOrNull;
+                final matchingRows = _aiMatches.where((m) => m['application_id'] == a['id']).toList();
+                final match = matchingRows.isEmpty ? null : matchingRows.first;
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
