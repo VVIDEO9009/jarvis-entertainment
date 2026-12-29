@@ -281,6 +281,20 @@ class ApiService {
   }) => _send('POST', '/api/v1/casting-applications/$applicationId/messages',
       token: token, body: {'body': body.trim()});
 
+
+  Future<Map<String, dynamic>> reportCastingMessage({
+    required String token,
+    required int applicationId,
+    required int messageId,
+    required String reason,
+    String? details,
+  }) => _send(
+    'POST',
+    '/api/v1/casting-applications/$applicationId/messages/$messageId/report',
+    token: token,
+    body: {'reason': reason, 'details': _emptyToNull(details)},
+  );
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
