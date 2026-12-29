@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, PortfolioImageReview, PortfolioItem, UploadedMedia, User
+from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PortfolioImageReview, PortfolioItem, UploadedMedia, User
 from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
@@ -207,7 +207,12 @@ def list_public_portfolio(
         .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
         .outerjoin(ArtistProfileDetails, ArtistProfileDetails.artist_user_id == User.id)
         .outerjoin(ArtistProfileBio, ArtistProfileBio.artist_user_id == User.id)
-        .filter(PortfolioItem.is_public.is_(True), User.is_active.is_(True))
+        .outerjoin(ArtistProfileVisibility, ArtistProfileVisibility.artist_user_id == User.id)
+        .filter(
+            PortfolioItem.is_public.is_(True),
+            User.is_active.is_(True),
+            (ArtistProfileVisibility.id.is_(None)) | (ArtistProfileVisibility.is_public.is_(True)),
+        )
     )
     if q and q.strip():
         term = "%" + q.strip()[:100] + "%"
@@ -257,6 +262,10 @@ def get_public_artist_profile(
         User.is_active.is_(True),
     ).first()
     if artist is None:
+        raise HTTPException(status_code=404, detail="Public artist profile not found.")
+
+    visibility = db.query(ArtistProfileVisibility).filter_by(artist_user_id=artist.id).first()
+    if visibility is not None and not visibility.is_public:
         raise HTTPException(status_code=404, detail="Public artist profile not found.")
 
     profile = db.query(ArtistProfile).filter_by(user_id=artist.id).first()
