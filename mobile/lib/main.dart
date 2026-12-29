@@ -2476,6 +2476,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  String get _profileInitials {
+    final parts = _name.text.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).toList();
+    if (parts.isEmpty) return 'J';
+    return parts.take(2).map((part) => part[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
@@ -2493,8 +2499,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 20),
+                  JarvisGlassCard(
+                    padding: const EdgeInsets.all(18),
+                    borderRadius: 24,
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 34,
+                          backgroundColor: const Color(0xFF9A70FF),
+                          child: Text(
+                            _profileInitials,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _name.text.isEmpty ? title : _name.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.isArtist
+                                  ? [_category.text, _city.text].where((v) => v.trim().isNotEmpty).join(' • ')
+                                  : (_organization.text.isEmpty ? 'Hirer account' : _organization.text),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.white70,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: _profilePublic && widget.isArtist
+                                    ? const Color(0xFF36C99A).withOpacity(.18)
+                                    : Colors.white.withOpacity(.10),
+                                  borderRadius: BorderRadius.circular(30),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: Text(
+                                  widget.isArtist
+                                    ? (_profilePublic ? 'PUBLIC PROFILE' : 'PRIVATE PROFILE')
+                                    : 'HIRER PROFILE',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: 1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.edit_outlined, color: Colors.white70),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Profile information', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _name,
                     decoration: const InputDecoration(labelText: 'Full name *'),
