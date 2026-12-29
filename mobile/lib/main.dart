@@ -6646,14 +6646,54 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Add Portfolio Work')),
-    body: Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
-          ),
+    body: JarvisGlassBackdrop(
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+          children: [
+            JarvisGlassCard(
+              padding: const EdgeInsets.all(18),
+              borderRadius: 23,
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      color: const Color(0xFFB28AFF).withOpacity(.18),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: const Icon(Icons.add_photo_alternate_outlined,
+                      color: Color(0xFFE0D2FF), size: 25),
+                  ),
+                  const SizedBox(width: 13),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Showcase your talent',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 4),
+                        Text('Add a photo, video or showreel to your creative portfolio.',
+                          style: TextStyle(color: Colors.white70, height: 1.35)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            JarvisGlassCard(
+              padding: const EdgeInsets.all(17),
+              borderRadius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
+                  ),
           const SizedBox(height: 20),
           TextFormField(
             controller: _title,
@@ -6720,12 +6760,23 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
             value: _public,
             onChanged: (value) => setState(() => _public = value),
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
-          ),
-        ],
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox(width: 17, height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.cloud_upload_outlined),
+                      label: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
