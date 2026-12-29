@@ -241,3 +241,13 @@ class ArtistProfileBio(Base):
     )
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     languages: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class ArtistProfileVisibility(Base):
+    __tablename__ = "artist_profile_visibility"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    artist_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    is_public: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
