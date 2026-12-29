@@ -766,37 +766,111 @@ class _NotificationScreenState extends State<NotificationScreen> {
         TextButton(onPressed: _loading ? null : _markAllRead, child: const Text('Mark all read')),
       ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!))
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: _notifications.isEmpty
-              ? ListView(children: const [
-                  SizedBox(height: 180),
-                  Center(child: Text('Abhi koi notification nahi hai.')),
-                ])
-              : ListView.separated(
-                  itemCount: _notifications.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = _notifications[index];
-                    final isRead = item['is_read'] == true;
-                    return ListTile(
-                      leading: Icon(
-                        isRead ? Icons.notifications_none : Icons.notifications_active,
-                        color: isRead ? null : Theme.of(context).colorScheme.primary,
+    body: JarvisGlassBackdrop(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: JarvisGlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 34, color: Colors.orangeAccent),
+                          const SizedBox(height: 10),
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('RETRY'),
+                          ),
+                        ],
                       ),
-                      title: Text(item['title']?.toString() ?? 'Notification',
-                        style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
-                      subtitle: Text(item['body']?.toString() ?? ''),
-                      trailing: Text(_formatDate(item['created_at'])),
-                      onTap: () => _markRead(item),
-                    );
-                  },
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: _notifications.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: const [
+                            SizedBox(height: 110),
+                            JarvisGlassCard(
+                              padding: EdgeInsets.all(24),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.notifications_none, size: 42, color: Color(0xFFD8C5FF)),
+                                  SizedBox(height: 12),
+                                  Text('Abhi koi notification nahi hai.'),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Naye updates yahan dikhai denge.',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _notifications.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final item = _notifications[index];
+                            final isRead = item['is_read'] == true;
+                            return JarvisGlassCard(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: isRead
+                                      ? Colors.white12
+                                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.22),
+                                  child: Icon(
+                                    isRead ? Icons.notifications_none : Icons.notifications_active,
+                                    color: isRead ? Colors.white70 : const Color(0xFFD8C5FF),
+                                  ),
+                                ),
+                                title: Text(
+                                  item['title']?.toString() ?? 'Notification',
+                                  style: TextStyle(
+                                    fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(item['body']?.toString() ?? ''),
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(_formatDate(item['created_at']),
+                                      style: Theme.of(context).textTheme.labelSmall),
+                                    if (!isRead) ...[
+                                      const SizedBox(height: 5),
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFD8C5FF),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                onTap: () => _markRead(item),
+                              ),
+                            );
+                          },
+                        ),
                 ),
-          ),
+    ),
   );
 }
 
