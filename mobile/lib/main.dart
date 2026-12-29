@@ -4389,6 +4389,8 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic>? _profile;
   Map<String, dynamic>? _ratings;
+  Map<String, dynamic>? _social;
+  bool _socialBusy = false;
   String? _token;
   String? _error;
   bool _loading = true;
@@ -4416,10 +4418,17 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
       } on ApiException {
         // Public profile remains available if the optional ratings request fails.
       }
+      Map<String, dynamic>? social;
+      try {
+        social = await _api.getArtistSocialStats(_token!, widget.artistUserId);
+      } on ApiException {
+        // Profile details remain available if optional social stats fail.
+      }
       if (mounted) {
         setState(() {
           _profile = profile;
           _ratings = ratings;
+          _social = social;
         });
       }
     } catch (e) {
@@ -4444,6 +4453,25 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
       return null;
     }
     return {'Authorization': 'Bearer ' + token};
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_socialBusy || _token == null || _social == null) return;
+    setState(() => _socialBusy = true);
+    try {
+      final updated = _social!['is_following'] == true
+          ? await _api.unfollowArtist(_token!, widget.artistUserId)
+          : await _api.followArtist(_token!, widget.artistUserId);
+      if (mounted) setState(() => _social = updated);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _socialBusy = false);
+    }
   }
 
   Future<void> _reportReview(int reviewId, String reason) async {
@@ -4496,6 +4524,13 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     final experience = profile?['experience_years'] as int? ?? 0;
     final ratingAverage = (_ratings?['average_rating'] as num?)?.toDouble();
     final ratingCount = _ratings?['review_count'] as int? ?? 0;
+    final followersCount = _social?['followers_count'] as int? ?? 0;
+    final fansCount = _social?['fans_count'] as int? ?? 0;
+    final isFollowing = _social?['is_following'] == true;
+    final profilePhotoPath = profile?['profile_photo_url'] as String?;
+    final profilePhotoUrl = profilePhotoPath == null
+        ? null
+        : Uri.parse(ApiService.baseUrl).resolve(profilePhotoPath).toString();
     final reviews = _ratings?['reviews'] is List
         ? List<Map<String, dynamic>>.from(
             (_ratings!['reviews'] as List).map(
@@ -4536,9 +4571,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const CircleAvatar(
-                                  radius: 30,
-                                  child: Icon(Icons.person, size: 34),
+                                CircleAvatar(
+                                  radius: 38,
+                                  backgroundColor: const Color(0xFF9A70FF),
+                                  backgroundImage: profilePhotoUrl == null
+                                      ? null
+                                      : NetworkImage(
+                                          profilePhotoUrl,
+                                          headers: _imageHeaders(profilePhotoUrl),
+                                        ),
+                                  child: profilePhotoUrl == null
+                                      ? const Icon(Icons.person, size: 38)
+                                      : null,
                                 ),
                                 const SizedBox(height: 12),
                                 Row(
@@ -4587,6 +4631,37 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(category + (city.isEmpty ? '' : ' • ' + city)),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('$followersCount', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                                          const Text('Followers', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('$fansCount', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                                          const Text('Artist Fans', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                                        ],
+                                      ),
+                                    ),
+                                    if (_social != null)
+                                      OutlinedButton.icon(
+                                        onPressed: _socialBusy ? null : _toggleFollow,
+                                        icon: _socialBusy
+                                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                            : Icon(isFollowing ? Icons.check : Icons.person_add_alt_1, size: 16),
+                                        label: Text(isFollowing ? 'FOLLOWING' : 'FOLLOW'),
+                                      ),
+                                  ],
+                                ),
                                 if (experience > 0) ...[
                                   const SizedBox(height: 8),
                                   Text('Experience: $experience years'),
