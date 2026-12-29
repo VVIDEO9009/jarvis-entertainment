@@ -76,6 +76,9 @@ def test_unregistered_fcm_token_is_deactivated():
     db.add_all([notification, device])
     db.commit()
     db.refresh(notification)
+    db.refresh(device)
+    notification_id = notification.id
+    device_id = device.id
     db.close()
 
     response = Mock(status_code=404)
@@ -87,11 +90,11 @@ def test_unregistered_fcm_token_is_deactivated():
     with patch.object(push_delivery, "SessionLocal", TestingSession):
         with patch.object(push_delivery, "_fcm_configuration", return_value=("demo-project", "oauth-token")):
             with patch.object(push_delivery.httpx, "post", return_value=response):
-                push_delivery.dispatch_notification(notification.id)
+                push_delivery.dispatch_notification(notification_id)
 
     verify = TestingSession()
     try:
-        saved_device = verify.query(PushDeviceToken).filter_by(id=device.id).one()
+        saved_device = verify.query(PushDeviceToken).filter_by(id=device_id).one()
         assert saved_device.is_active is False
     finally:
         verify.close()
