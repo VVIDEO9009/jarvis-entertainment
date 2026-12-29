@@ -3460,99 +3460,138 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
     body: Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
-          ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: _title,
-            decoration: const InputDecoration(labelText: 'Title *'),
-            validator: (v) => v == null || v.trim().length < 2
-              ? 'Title kam se kam 2 characters ka ho' : null,
-          ),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            value: _type,
-            decoration: const InputDecoration(labelText: 'Media type'),
-            items: const [
-              DropdownMenuItem(value: 'photo', child: Text('Photo')),
-              DropdownMenuItem(value: 'video', child: Text('Video')),
-              DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  _type = value;
-                  if (value != 'photo') _selectedImage = null;
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: _saving ? null : _chooseImage,
-            icon: const Icon(Icons.photo_library_outlined),
-            label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
-          ),
-          if (_selectedImage != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Selected: ${_selectedImage!.name}', maxLines: 2, overflow: TextOverflow.ellipsis),
+          _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFA4D9)),
+                    SizedBox(width: 10),
+                    Expanded(child: Text('Showcase your talent',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
+                  style: TextStyle(color: Colors.white70, height: 1.4),
+                ),
+              ],
             ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
-            validator: (v) {
-              if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
-              final uri = Uri.tryParse((v ?? '').trim());
-              if (uri == null || !uri.hasScheme ||
-                  (uri.scheme != 'https' && uri.scheme != 'http') ||
-                  uri.host.isEmpty) {
-                return 'Valid http/https link likhein';
-              }
-              return null;
-            },
           ),
           const SizedBox(height: 14),
-          TextFormField(
-            controller: _description,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _AuthLabel('Work Title'),
+                TextFormField(
+                  controller: _title,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Title *'),
+                  validator: (v) => v == null || v.trim().length < 2
+                    ? 'Title kam se kam 2 characters ka ho' : null,
+                ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Media Type'),
+                DropdownButtonFormField<String>(
+                  value: _type,
+                  dropdownColor: const Color(0xFF292344),
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Media type'),
+                  items: const [
+                    DropdownMenuItem(value: 'photo', child: Text('Photo')),
+                    DropdownMenuItem(value: 'video', child: Text('Video')),
+                    DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _type = value;
+                        if (value != 'photo') _selectedImage = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _chooseImage,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                    backgroundColor: Colors.white.withOpacity(.06),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  ),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
+                ),
+                if (_selectedImage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Selected: ${_selectedImage!.name}', maxLines: 2,
+                      overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFA4D9))),
+                  ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Media Link'),
+                TextFormField(
+                  controller: _url,
+                  style: const TextStyle(color: Colors.white),
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
+                  validator: (v) {
+                    if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
+                    final uri = Uri.tryParse((v ?? '').trim());
+                    if (uri == null || !uri.hasScheme ||
+                        (uri.scheme != 'https' && uri.scheme != 'http') ||
+                        uri.host.isEmpty) {
+                      return 'Valid http/https link likhein';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Description'),
+                TextFormField(
+                  controller: _description,
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Description (optional)'),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Public portfolio item'),
-            subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.'),
-            value: _public,
-            onChanged: (value) => setState(() => _public = value),
+          const SizedBox(height: 14),
+          _FrostedPanel(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: const Color(0xFFFF8BCF),
+              title: const Text('Public portfolio item', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.',
+                style: TextStyle(color: Colors.white70)),
+              value: _public,
+              onChanged: (value) => setState(() => _public = value),
+            ),
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cloud_upload_outlined),
+              label: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+            ),
           ),
+          const SizedBox(height: 24),
         ],
       ),
     ),
   );
-}
-
-
-
-class CastingChatScreen extends StatefulWidget {
-  const CastingChatScreen({
-    super.key, required this.applicationId, required this.title,
-  });
-  final int applicationId;
-  final String title;
-
-  @override
-  State<CastingChatScreen> createState() => _CastingChatScreenState();
 }
 
 class _CastingChatScreenState extends State<CastingChatScreen> {
