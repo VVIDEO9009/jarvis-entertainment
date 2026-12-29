@@ -1158,18 +1158,29 @@ class AiAuditionPreparationScreen extends StatefulWidget {
   const AiAuditionPreparationScreen({super.key});
 
   @override
-  State<AiAuditionPreparationScreen> createState() => _AiAuditionPreparationScreenState();
+  State<AiAuditionPreparationScreen> createState() =>
+      _AiAuditionPreparationScreenState();
 }
 
-class _AiAuditionPreparationScreenState extends State<AiAuditionPreparationScreen> {
+class _AiAuditionPreparationScreenState
+    extends State<AiAuditionPreparationScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   final _formKey = GlobalKey<FormState>();
   final _role = TextEditingController();
-  final _category = TextEditingController();
   final _script = TextEditingController();
-  final _format = TextEditingController(text: 'Self-tape');
   final _experience = TextEditingController();
+
+  static const _categories = [
+    'Acting', 'Singing', 'Dancing', 'Modelling', 'Voice Over', 'Anchoring',
+    'Other',
+  ];
+  static const _formats = ['Self-tape', 'Live audition', 'Dance video', 'Voice recording'];
+  static const _levels = ['Beginner', 'Intermediate', 'Experienced', 'Professional'];
+
+  String _category = 'Acting';
+  String _format = 'Self-tape';
+  String? _level;
   Map<String, dynamic>? _result;
   bool _loading = false;
   String? _error;
@@ -1177,116 +1188,554 @@ class _AiAuditionPreparationScreenState extends State<AiAuditionPreparationScree
   @override
   void dispose() {
     _role.dispose();
-    _category.dispose();
     _script.dispose();
-    _format.dispose();
     _experience.dispose();
     super.dispose();
   }
 
   Future<void> _prepare() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    setState(() { _loading = true; _error = null; _result = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+      _result = null;
+    });
     try {
       final token = await _storage.readToken();
-      if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+      if (token == null) {
+        throw ApiException('Session expire ho gaya. Dobara login karein.');
+      }
       final result = await _api.prepareAiAudition(
         token: token,
         roleName: _role.text.trim(),
-        category: _category.text.trim(),
+        category: _category,
         scriptExcerpt: _script.text.trim(),
-        auditionFormat: _format.text.trim(),
-        experienceLevel: _experience.text.trim().isEmpty ? null : _experience.text.trim(),
+        auditionFormat: _format,
+        experienceLevel: _level,
       );
       if (mounted) setState(() => _result = result);
     } catch (e) {
-      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Preparation guide generate nahi ho paayi.');
+      if (mounted) {
+        setState(() => _error = e is ApiException
+            ? e.message
+            : 'Preparation guide generate nahi ho paayi. Dobara try karein.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Widget _section(String title, dynamic value, IconData icon) {
-    final items = value is List ? value.whereType<String>().toList() : <String>[];
+  Widget _section({
+    required String title,
+    required String subtitle,
+    required dynamic value,
+    required IconData icon,
+    required int number,
+  }) {
+    final items = value is List
+        ? value.whereType<String>().where((item) => item.trim().isNotEmpty).toList()
+        : <String>[];
     if (items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: JarvisGlassCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Icon(icon, color: const Color(0xFFD8C5FF)), const SizedBox(width: 9),
-            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))]),
-          const SizedBox(height: 8),
-          ...items.map((item) => Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('•  '), Expanded(child: Text(item)),
-            ]),
-          )),
-        ]),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF9B7BFF).withOpacity(.18),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Icon(icon, color: const Color(0xFFD8C5FF), size: 20),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15)),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: const TextStyle(
+                        color: Colors.white60, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                Text(number.toString().padLeft(2, '0'),
+                  style: const TextStyle(color: Colors.white38,
+                    fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 13),
+            ...items.asMap().entries.map((entry) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFB69AFF), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(entry.value,
+                    style: const TextStyle(height: 1.45, color: Colors.white))),
+                ],
+              ),
+            )),
+          ],
+        ),
       ),
     );
   }
 
+  Widget _label(String text, {String? helper}) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: const TextStyle(
+          fontWeight: FontWeight.w700, fontSize: 13))),
+        if (helper != null)
+          Text(helper, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      ],
+    ),
+  );
+
+  Widget _choiceChips({
+    required List<String> choices,
+    required String selected,
+    required ValueChanged<String> onSelected,
+  }) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: choices.map((choice) {
+      final active = choice == selected;
+      return ChoiceChip(
+        label: Text(choice),
+        selected: active,
+        onSelected: (_) => setState(() => onSelected(choice)),
+        selectedColor: const Color(0xFF8060D8).withOpacity(.55),
+        backgroundColor: Colors.white.withOpacity(.055),
+        side: BorderSide(
+          color: active ? const Color(0xFFC9B6FF) : Colors.white24),
+        labelStyle: TextStyle(
+          color: active ? Colors.white : Colors.white70,
+          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          fontSize: 12,
+        ),
+        showCheckmark: false,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      );
+    }).toList(),
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('AI Audition Preparation')),
-    body: JarvisGlassBackdrop(
-      child: Form(
-        key: _formKey,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          const JarvisGlassCard(child: ListTile(
-            leading: Icon(Icons.theater_comedy_outlined),
-            title: Text('Prepare with JARVIS'),
-            subtitle: Text('Script aur role ke liye practice guidance paayein. AI aapko score, pass ya fail nahi karta.'),
-          )),
-          const SizedBox(height: 14),
-          TextFormField(controller: _role, decoration: const InputDecoration(labelText: 'Role / character name'),
-            validator: (v) => v == null || v.trim().length < 2 ? 'Role name likhein' : null),
-          const SizedBox(height: 10),
-          TextFormField(controller: _category, decoration: const InputDecoration(labelText: 'Category (Actor, Singer, Dancer...)'),
-            validator: (v) => v == null || v.trim().length < 2 ? 'Category likhein' : null),
-          const SizedBox(height: 10),
-          TextFormField(controller: _script, minLines: 4, maxLines: 7,
-            decoration: const InputDecoration(labelText: 'Script excerpt / audition scene', alignLabelWithHint: true),
-            validator: (v) => v == null || v.trim().length < 10 ? 'Scene ka chhota excerpt likhein' : null),
-          const SizedBox(height: 10),
-          TextFormField(controller: _format, decoration: const InputDecoration(labelText: 'Audition format (Self-tape / Live / Dance...)'),
-            validator: (v) => v == null || v.trim().length < 2 ? 'Audition format likhein' : null),
-          const SizedBox(height: 10),
-          TextFormField(controller: _experience, decoration: const InputDecoration(labelText: 'Experience level (optional)')),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _loading ? null : _prepare,
-            icon: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
-            label: Text(_loading ? 'PREPARING...' : 'CREATE MY PRACTICE GUIDE'),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Audition Studio'),
+        actions: [
+          IconButton(
+            tooltip: 'Clear form',
+            onPressed: _loading ? null : () {
+              _formKey.currentState?.reset();
+              _role.clear();
+              _script.clear();
+              setState(() {
+                _category = 'Acting';
+                _format = 'Self-tape';
+                _level = null;
+                _result = null;
+                _error = null;
+              });
+            },
+            icon: const Icon(Icons.restart_alt_rounded),
           ),
-          if (_error != null) Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: JarvisGlassCard(child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-          ),
-          if (_result != null) ...[
-            const SizedBox(height: 16),
-            JarvisGlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Your Role Breakdown', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-              const SizedBox(height: 8),
-              Text(_result!['role_understanding']?.toString() ?? ''),
-              const SizedBox(height: 8),
-              Text(_result!['provider_enhanced'] == true ? 'AI-assisted guidance' : 'JARVIS local practice guide',
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ])),
-            _section('Preparation Plan', _result!['preparation_plan'], Icons.event_note),
-            _section('Practice Prompts', _result!['practice_prompts'], Icons.record_voice_over),
-            _section('Performance Tips', _result!['performance_tips'], Icons.lightbulb_outline),
-            _section('Self-review Checklist', _result!['self_review_checklist'], Icons.fact_check_outlined),
-            const SizedBox(height: 12),
-            const JarvisGlassCard(child: ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('Guidance, not a verdict'),
-              subtitle: Text('AI selection predict nahi karta. Apni judgement aur casting ki official instructions ko priority dein.'),
-            )),
-          ],
-        ]),
+        ],
       ),
+      body: JarvisGlassBackdrop(
+        child: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          const Color(0xFF6847B8).withOpacity(.72),
+                          const Color(0xFF29234A).withOpacity(.82),
+                          const Color(0xFF172B43).withOpacity(.78),
+                        ],
+                      ),
+                      border: Border.all(color: Colors.white.withOpacity(.2)),
+                      boxShadow: [
+                        BoxShadow(color: const Color(0xFF8060D8).withOpacity(.16),
+                          blurRadius: 28, offset: const Offset(0, 12)),
+                      ],
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: -10,
+                          top: -12,
+                          child: Icon(Icons.theater_comedy_rounded,
+                            size: 104, color: Colors.white.withOpacity(.07)),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(.12),
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.auto_awesome, size: 14,
+                                    color: Color(0xFFE4D8FF)),
+                                  SizedBox(width: 6),
+                                  Text('JARVIS AI • ARTIST TOOLKIT',
+                                    style: TextStyle(fontSize: 10,
+                                      letterSpacing: 1.1,
+                                      fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 17),
+                            const Text('Own the\nAudition.',
+                              style: TextStyle(fontSize: 30,
+                                height: 1.05, fontWeight: FontWeight.w900,
+                                letterSpacing: -.6)),
+                            const SizedBox(height: 9),
+                            const Text(
+                              'Apne role ko samjhein, focused practice karein aur camera ke saamne confidence laayein.',
+                              style: TextStyle(color: Colors.white70,
+                                height: 1.45, fontSize: 13)),
+                            const SizedBox(height: 17),
+                            const Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                _AuditionHeroTag(icon: Icons.menu_book_outlined, text: 'Role breakdown'),
+                                _AuditionHeroTag(icon: Icons.fitness_center, text: 'Practice plan'),
+                                _AuditionHeroTag(icon: Icons.fact_check_outlined, text: 'Self review'),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Build your practice guide',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800, fontSize: 19))),
+                      const Text('STEP 01 / 03',
+                        style: TextStyle(color: Color(0xFFCDBBFF),
+                          fontSize: 10, letterSpacing: 1,
+                          fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  const Text('Audition ki basic details bharein. JARVIS aapke liye preparation guide banayega.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
+                  const SizedBox(height: 13),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _label('01  ROLE DETAILS', helper: 'Required'),
+                              TextFormField(
+                                controller: _role,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.person_outline),
+                                  labelText: 'Role / character name',
+                                  hintText: 'e.g. A young detective',
+                                ),
+                                validator: (v) => v == null || v.trim().length < 2
+                                  ? 'Role ya character ka naam likhein' : null,
+                              ),
+                              const SizedBox(height: 17),
+                              _label('PERFORMANCE CATEGORY'),
+                              _choiceChips(
+                                choices: _categories,
+                                selected: _category,
+                                onSelected: (value) => _category = value,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 11),
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _label('02  YOUR SCRIPT / SCENE', helper: 'Required'),
+                              const Text(
+                                'Scene ka relevant hissa paste karein. Private contact details include na karein.',
+                                style: TextStyle(color: Colors.white60,
+                                  fontSize: 11, height: 1.4)),
+                              const SizedBox(height: 11),
+                              TextFormField(
+                                controller: _script,
+                                minLines: 5,
+                                maxLines: 9,
+                                maxLength: 2000,
+                                textCapitalization: TextCapitalization.sentences,
+                                decoration: const InputDecoration(
+                                  alignLabelWithHint: true,
+                                  hintText: 'Yahan apna dialogue ya audition scene paste karein...',
+                                  prefixIcon: Padding(
+                                    padding: EdgeInsets.only(bottom: 94),
+                                    child: Icon(Icons.description_outlined),
+                                  ),
+                                ),
+                                validator: (v) => v == null || v.trim().length < 10
+                                  ? 'Kam se kam 10 characters ka scene likhein' : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 11),
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _label('03  AUDITION FORMAT'),
+                              _choiceChips(
+                                choices: _formats,
+                                selected: _format,
+                                onSelected: (value) => _format = value,
+                              ),
+                              const SizedBox(height: 18),
+                              _label('EXPERIENCE LEVEL', helper: 'Optional'),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _levels.map((level) {
+                                  final active = _level == level;
+                                  return ChoiceChip(
+                                    label: Text(level),
+                                    selected: active,
+                                    onSelected: (_) => setState(() =>
+                                      _level = active ? null : level),
+                                    selectedColor: const Color(0xFF8060D8).withOpacity(.55),
+                                    backgroundColor: Colors.white.withOpacity(.055),
+                                    side: BorderSide(color: active
+                                      ? const Color(0xFFC9B6FF) : Colors.white24),
+                                    labelStyle: TextStyle(fontSize: 12,
+                                      color: active ? Colors.white : Colors.white70),
+                                    showCheckmark: false,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(13)),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: JarvisGlassCard(
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.error_outline,
+                                    color: Colors.orangeAccent),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(_error!)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 17),
+                              backgroundColor: const Color(0xFF8060D8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16)),
+                            ),
+                            onPressed: _loading ? null : _prepare,
+                            icon: _loading
+                              ? const SizedBox(width: 18, height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.auto_awesome),
+                            label: Text(_loading
+                              ? 'BUILDING YOUR GUIDE...'
+                              : 'GENERATE MY AUDITION GUIDE',
+                              style: const TextStyle(fontWeight: FontWeight.w800,
+                                letterSpacing: .5)),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Center(
+                          child: Text('Your script is used only to prepare this guide.',
+                            style: TextStyle(color: Colors.white54, fontSize: 10)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: _result == null
+                      ? const SizedBox.shrink()
+                      : Column(
+                          key: const ValueKey('audition-result'),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(child: Text('Your preparation guide',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800))),
+                                const Icon(Icons.verified_outlined,
+                                  color: Color(0xFF8DE8CC)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            JarvisGlassCard(
+                              padding: const EdgeInsets.all(17),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('ROLE BREAKDOWN',
+                                    style: TextStyle(color: Color(0xFFD8C5FF),
+                                      fontSize: 10, letterSpacing: 1.2,
+                                      fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 9),
+                                  Text(_result!['role_understanding']?.toString() ?? '',
+                                    style: const TextStyle(fontSize: 14, height: 1.5)),
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(.07),
+                                      borderRadius: BorderRadius.circular(10)),
+                                    child: Text(
+                                      _result!['provider_enhanced'] == true
+                                        ? '✦  AI-ASSISTED GUIDE'
+                                        : '◈  JARVIS PRACTICE GUIDE',
+                                      style: const TextStyle(fontSize: 10,
+                                        color: Colors.white70,
+                                        fontWeight: FontWeight.w700)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _section(
+                              title: 'Preparation plan',
+                              subtitle: 'A clear path to get ready',
+                              value: _result!['preparation_plan'],
+                              icon: Icons.route_outlined,
+                              number: 1,
+                            ),
+                            _section(
+                              title: 'Practice prompts',
+                              subtitle: 'Questions to explore your character',
+                              value: _result!['practice_prompts'],
+                              icon: Icons.record_voice_over_outlined,
+                              number: 2,
+                            ),
+                            _section(
+                              title: 'Performance tips',
+                              subtitle: 'Make every choice intentional',
+                              value: _result!['performance_tips'],
+                              icon: Icons.lightbulb_outline,
+                              number: 3,
+                            ),
+                            _section(
+                              title: 'Self-review checklist',
+                              subtitle: 'Review your take before submission',
+                              value: _result!['self_review_checklist'],
+                              icon: Icons.fact_check_outlined,
+                              number: 4,
+                            ),
+                            const SizedBox(height: 12),
+                            const JarvisGlassCard(
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(Icons.shield_outlined,
+                                  color: Color(0xFF8DE8CC)),
+                                title: Text('You stay in control'),
+                                subtitle: Text(
+                                  'Yeh preparation support hai, audition score ya selection prediction nahi. Final performance aur casting decision insaan hi karte hain.',
+                                  style: TextStyle(color: Colors.white70,
+                                    height: 1.4)),
+                              ),
+                            ),
+                          ],
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuditionHeroTag extends StatelessWidget {
+  const _AuditionHeroTag({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(.10),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: Colors.white.withOpacity(.12)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: const Color(0xFFE4D8FF)),
+        const SizedBox(width: 5),
+        Text(text, style: const TextStyle(fontSize: 10,
+          color: Colors.white, fontWeight: FontWeight.w600)),
+      ],
     ),
   );
 }
