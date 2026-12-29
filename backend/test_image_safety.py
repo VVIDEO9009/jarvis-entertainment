@@ -55,6 +55,8 @@ def test_scans_real_qr_image_for_contact_details(monkeypatch):
 
     encoder = cv2.QRCodeEncoder_create()
     qr = encoder.encode("https://example.com/contact")
+    qr = cv2.copyMakeBorder(qr, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+    qr = cv2.resize(qr, None, fx=10, fy=10, interpolation=cv2.INTER_NEAREST)
     image_bytes = BytesIO()
     Image.fromarray(qr).save(image_bytes, format="PNG")
 
@@ -69,16 +71,18 @@ def test_scans_real_mecard_qr_image_for_phone_and_contact_card(monkeypatch):
     import cv2
     from io import BytesIO
     from PIL import Image
-    from app.image_safety import scan_image_for_contact_data
+    from app import image_safety
 
     encoder = cv2.QRCodeEncoder_create()
     qr = encoder.encode("MECARD:N:Artist;TEL:9876543210;")
+    qr = cv2.copyMakeBorder(qr, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+    qr = cv2.resize(qr, None, fx=10, fy=10, interpolation=cv2.INTER_NEAREST)
     image_bytes = BytesIO()
     Image.fromarray(qr).save(image_bytes, format="PNG")
 
     monkeypatch.setattr("app.image_safety.pytesseract.get_tesseract_version", lambda: "5.3.0")
-    monkeypatch.setattr("app.image_safety", "_available_ocr_languages", lambda: "eng")
+    monkeypatch.setattr(image_safety, "_available_ocr_languages", lambda: "eng")
     monkeypatch.setattr("app.image_safety.pytesseract.image_to_string", lambda *args, **kwargs: "")
 
-    findings = scan_image_for_contact_data(image_bytes.getvalue())
+    findings = image_safety.scan_image_for_contact_data(image_bytes.getvalue())
     assert {"phone", "contact_card"}.issubset(findings)
