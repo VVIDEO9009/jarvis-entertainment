@@ -17,11 +17,6 @@ void main() {
   });
 
   testWidgets('glass card renders content with bounded layout', (tester) async {
-    await tester.view.setPhysicalSize(const Size(800, 1200));
-    await tester.view.setDevicePixelRatio(1);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
