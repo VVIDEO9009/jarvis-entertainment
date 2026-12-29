@@ -42,7 +42,8 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 ## Artist portfolio
 
 - `POST /api/v1/portfolio/upload` — authenticated artist image upload (multipart field: `file`).
-- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated owner-only image retrieval.
+- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated image retrieval; the owner can view their own upload, and hirers can view it only while it is attached to a public portfolio item.
+- `GET /api/v1/portfolio/public` — list up to 100 public portfolio entries for authenticated hirer accounts.
 - `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
 
 Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link.
