@@ -1,0 +1,112 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.dependencies import get_current_user
+from app.main import app
+from app.models import (
+    ArtistProfile,
+    ArtistProfileVisibility,
+    HirerProfile,
+    PortfolioItem,
+    UploadedMedia,
+    User,
+    UserProfilePhoto,
+)
+
+
+def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = testing_session()
+    artist = User(
+        full_name="Photo Artist",
+        email="photo-artist@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    hirer = User(
+        full_name="Photo Hirer",
+        email="photo-hirer@example.test",
+        password_hash="test-hash",
+        role="hirer",
+        is_active=True,
+    )
+    db.add_all([artist, hirer])
+    db.commit()
+    db.refresh(artist)
+    db.refresh(hirer)
+    db.add_all([
+        ArtistProfile(user_id=artist.id, category="Actor", city="Ayodhya"),
+        HirerProfile(user_id=hirer.id),
+    ])
+    media = UploadedMedia(
+        owner_user_id=artist.id,
+        storage_name="profile-photo-test.jpg",
+        mime_type="image/jpeg",
+    )
+    db.add(media)
+    db.commit()
+    db.refresh(media)
+    db.add_all([
+        UserProfilePhoto(user_id=artist.id, uploaded_media_id=media.id),
+        PortfolioItem(
+            artist_user_id=artist.id,
+            title="Public work",
+            media_type="photo",
+            media_url="https://cdn.example.test/work.jpg",
+            is_public=True,
+        ),
+    ])
+    db.commit()
+
+    current = {"user": artist}
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: current["user"]
+    try:
+        with TestClient(app) as client:
+            mine = client.get("/api/v1/profile/me")
+            assert mine.status_code == 200
+            assert mine.json()["user"]["profile_photo_url"] == (
+                f"/api/v1/portfolio/uploads/{media.id}"
+            )
+
+            # A different account cannot attach another user's uploaded image.
+            current["user"] = hirer
+            forbidden = client.put(
+                "/api/v1/profile/photo", json={"upload_id": media.id}
+            )
+            assert forbidden.status_code == 404
+
+            # The photo can be fetched by a hirer only while the artist is public.
+            public_photo = client.get(f"/api/v1/portfolio/uploads/{media.id}")
+            assert public_photo.status_code == 200
+
+            current["user"] = artist
+            private = client.put(
+                "/api/v1/profile/artist/visibility", json={"is_public": False}
+            )
+            assert private.status_code == 200
+            current["user"] = hirer
+            hidden_photo = client.get(f"/api/v1/portfolio/uploads/{media.id}")
+            assert hidden_photo.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(bind=engine)
