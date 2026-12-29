@@ -6,7 +6,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
-from .ai_provider import enhance_casting_brief, enhance_profile_coaching
+from .ai_provider import enhance_audition_preparation, enhance_casting_brief, enhance_profile_coaching
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
