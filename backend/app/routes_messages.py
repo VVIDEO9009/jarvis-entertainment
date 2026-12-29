@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import CastingApplication, CastingMessage, CastingMessageReport, CastingProject, User
+from .models import CastingApplication, CastingMessage, CastingMessageReport, CastingProject, CastingUserBlock, User
 
 router = APIRouter(prefix="/api/v1/casting-applications", tags=["controlled casting communication"])
 
@@ -90,6 +90,14 @@ def send_casting_message(
     db: Session = Depends(get_db),
 ):
     application = get_participating_application(application_id, user, db)
+    if db.query(CastingUserBlock).filter(
+        CastingUserBlock.application_id == application.id,
+        (
+            (CastingUserBlock.blocker_user_id == user.id)
+            | (CastingUserBlock.blocked_user_id == user.id)
+        ),
+    ).first() is not None:
+        raise HTTPException(status_code=403, detail="Messaging is unavailable because a participant has blocked this conversation.")
     body = payload.body.strip()
     if not body:
         raise HTTPException(status_code=422, detail="Message cannot be empty.")
@@ -173,3 +181,80 @@ def report_casting_message(
     db.commit()
     db.refresh(report)
     return report
+
+
+def get_conversation_other_participant(application_id: int, user: User, db: Session):
+    application = get_participating_application(application_id, user, db)
+    project = db.get(CastingProject, application.project_id)
+    other_user_id = (
+        project.hirer_user_id if user.id == application.artist_user_id
+        else application.artist_user_id
+    )
+    return application, other_user_id
+
+
+@router.get("/{application_id}/block-status")
+def get_casting_block_status(
+    application_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application, other_user_id = get_conversation_other_participant(application_id, user, db)
+    blocked_by_me = db.query(CastingUserBlock).filter_by(
+        application_id=application.id,
+        blocker_user_id=user.id,
+        blocked_user_id=other_user_id,
+    ).first() is not None
+    blocked_by_other = db.query(CastingUserBlock).filter_by(
+        application_id=application.id,
+        blocker_user_id=other_user_id,
+        blocked_user_id=user.id,
+    ).first() is not None
+    return {
+        "application_id": application.id,
+        "blocked_by_me": blocked_by_me,
+        "blocked_by_other": blocked_by_other,
+        "can_send_messages": not (blocked_by_me or blocked_by_other),
+    }
+
+
+@router.post("/{application_id}/block", status_code=status.HTTP_201_CREATED)
+def block_casting_participant(
+    application_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application, other_user_id = get_conversation_other_participant(application_id, user, db)
+    existing = db.query(CastingUserBlock).filter_by(
+        application_id=application.id,
+        blocker_user_id=user.id,
+        blocked_user_id=other_user_id,
+    ).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="This participant is already blocked.")
+    db.add(CastingUserBlock(
+        application_id=application.id,
+        blocker_user_id=user.id,
+        blocked_user_id=other_user_id,
+    ))
+    db.commit()
+    return {"blocked": True, "application_id": application.id}
+
+
+@router.delete("/{application_id}/block")
+def unblock_casting_participant(
+    application_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application, other_user_id = get_conversation_other_participant(application_id, user, db)
+    existing = db.query(CastingUserBlock).filter_by(
+        application_id=application.id,
+        blocker_user_id=user.id,
+        blocked_user_id=other_user_id,
+    ).first()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="You have not blocked this participant.")
+    db.delete(existing)
+    db.commit()
+    return {"blocked": False, "application_id": application.id}
