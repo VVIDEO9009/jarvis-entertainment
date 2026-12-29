@@ -20,16 +20,41 @@ class JarvisEntertainmentApp extends StatelessWidget {
         seedColor: const Color(0xFF8055FF),
         brightness: Brightness.dark,
       ),
-      scaffoldBackgroundColor: const Color(0xFF10101A),
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: const Color(0xFF17142A),
+      dividerColor: Colors.white24,
       useMaterial3: true,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1B1B29),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+        fillColor: Colors.white.withOpacity(.08),
+        hintStyle: TextStyle(color: Colors.white60),
+        labelStyle: TextStyle(color: Colors.white70),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.white24),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Color(0xFFFF8CCF), width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.redAccent),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.redAccent),
         ),
       ),
+    ),
+    builder: (context, child) => _GlobalFrostedBackdrop(
+      child: child ?? const SizedBox.shrink(),
     ),
     home: const AuthEntryScreen(),
   );
@@ -3807,6 +3832,43 @@ class AuthEntryScreen extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _GlobalFrostedBackdrop extends StatelessWidget {
+  const _GlobalFrostedBackdrop({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
+          ),
+        ),
+      ),
+      const Positioned(
+        top: -105,
+        right: -85,
+        child: _GlowOrb(size: 280, color: Color(0xFF8C4DFF)),
+      ),
+      const Positioned(
+        bottom: 20,
+        left: -105,
+        child: _GlowOrb(size: 270, color: Color(0xFFE34DAF)),
+      ),
+      const Positioned(
+        top: 270,
+        left: 65,
+        child: _GlowOrb(size: 110, color: Color(0xFF4F9CFF)),
+      ),
+      child,
+    ],
   );
 }
 
