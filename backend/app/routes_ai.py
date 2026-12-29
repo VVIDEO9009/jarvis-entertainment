@@ -91,8 +91,8 @@ def _enforce_ai_rate_limit(user: User, db: Session) -> None:
 
 @router.get("/status")
 def ai_status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _enforce_ai_rate_limit(user, db)
     """Report safe capability status without exposing provider secrets or model IDs."""
+    _enforce_ai_rate_limit(user, db)
     return {
         "local_brain": "ready",
         "external_provider_configured": ai_provider_is_configured(),
