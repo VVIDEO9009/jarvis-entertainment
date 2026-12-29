@@ -38,8 +38,26 @@ Interactive API documentation: `/docs`.
 - `POST /api/v1/auth/register/artist`
 - `POST /api/v1/auth/register/hirer`
 - `POST /api/v1/auth/login`
+- `POST /api/v1/auth/verify-email` — verifies a six-digit, time-limited code and returns the JWT.
+- `POST /api/v1/auth/resend-verification` — safely requests a replacement code.
 
-Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short-lived JWT access token. Keep `JWT_SECRET` private and use HTTPS in deployed environments.
+New registrations remain inactive for authentication until their email is verified. Existing accounts are preserved as verified by the additive migration. Verification codes are stored only as HMAC digests, expire after 10 minutes, allow at most five incorrect attempts, and have a 60-second resend cooldown.
+
+Configure SMTP delivery in the backend environment before enabling public registration:
+
+```bash
+export SMTP_HOST="smtp.example.com"
+export SMTP_PORT="587"
+export SMTP_USERNAME="your-smtp-user"
+export SMTP_PASSWORD="your-smtp-password"
+export SMTP_FROM_EMAIL="no-reply@example.com"
+export SMTP_STARTTLS="true"
+export SMTP_USE_SSL="false"
+```
+
+Use a provider-issued SMTP credential, not a personal mailbox password. For implicit TLS on port 465, set `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false`. The API does not expose OTP values in responses or logs. If email delivery is unavailable after registration, configure SMTP and use the resend endpoint.
+
+Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short-lived JWT access token only after email verification. Keep `JWT_SECRET` private and use HTTPS in deployed environments.
 
 ## Artist portfolio
 
