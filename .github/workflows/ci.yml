@@ -81,6 +81,9 @@ jobs:
             mobile/ios/
           if-no-files-found: error
           retention-days: 7
+      - name: Disable Gradle VFS watching on CI
+        run: |
+          printf '\n# Avoid duplicate filesystem watcher registration on hosted CI runners\norg.gradle.vfs.watch=false\n' >> mobile/android/gradle.properties
       - name: Build Android debug APK
         working-directory: mobile
         timeout-minutes: 20
