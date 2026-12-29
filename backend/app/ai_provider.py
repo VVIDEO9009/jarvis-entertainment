@@ -116,7 +116,7 @@ def _clean_brief_text(value: str | None, limit: int) -> str:
 
 
 def enhance_casting_brief(
-    *, title: str, category: str, city: str | None, description: str,
+    *, title: str, category: str, description: str, city: str | None = None,
     compensation: str | None = None, audition_details: str | None = None,
 ) -> dict | None:
     """Improve a hirer's own casting draft; None means local fallback should be used."""
