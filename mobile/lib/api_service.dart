@@ -66,6 +66,37 @@ class ApiService {
     token: token, body: {'decision': decision},
   );
 
+  Future<List<Map<String, dynamic>>> getPendingPhotoVerifications(
+    String token,
+  ) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/photo-verification/admin/pending'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String
+      ? detail : 'Photo verification requests load nahi ho paayi.');
+  }
+
+  Future<Map<String, dynamic>> reviewPhotoVerification({
+    required String token,
+    required int verificationId,
+    required String decision,
+    String? reviewNote,
+  }) => _send(
+    'PATCH',
+    '/api/v1/photo-verification/admin/$verificationId',
+    token: token,
+    body: {
+      'decision': decision,
+      'review_note': _emptyToNull(reviewNote),
+    },
+  );
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
