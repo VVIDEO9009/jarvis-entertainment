@@ -1746,6 +1746,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _organizationType = TextEditingController();
   final _experienceYears = TextEditingController(text: '0');
   final _skills = TextEditingController();
+  final _bio = TextEditingController();
+  final _languages = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = true;
@@ -1769,6 +1771,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _organizationType.dispose();
     _experienceYears.dispose();
     _skills.dispose();
+    _bio.dispose();
+    _languages.dispose();
     super.dispose();
   }
 
@@ -1787,6 +1791,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final details = await _api.getArtistProfileDetails(token);
         _experienceYears.text = (details['experience_years'] ?? 0).toString();
         _skills.text = details['skills'] as String? ?? '';
+        _bio.text = details['bio'] as String? ?? '';
+        _languages.text = details['languages'] as String? ?? '';
       } else {
         _organization.text = data['organization_name'] as String? ?? '';
         _organizationType.text = data['organization_type'] as String? ?? '';
@@ -1816,6 +1822,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           token: token,
           experienceYears: int.parse(_experienceYears.text.trim()),
           skills: _skills.text,
+          bio: _bio.text,
+          languages: _languages.text,
         );
       } else {
         await _api.updateHirerProfile(
@@ -1914,6 +1922,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         hintText: 'Acting, Singing, Dance, Voice-over...',
                         helperText: 'Apni skills comma se alag karke likhein',
                         alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _bio,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: 1500,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Artist bio',
+                        hintText: 'Apne talent, training aur experience ke baare mein batayein...',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _languages,
+                      maxLength: 500,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Languages',
+                        hintText: 'Hindi, English, Awadhi...',
+                        helperText: 'Woh languages likhein jinmein aap kaam kar sakte hain',
                       ),
                     ),
                   ] else ...[
@@ -2138,6 +2170,8 @@ class _PublicArtistPortfolioScreenState
                       final description = item['description'] as String? ?? '';
                       final experience = item['experience_years'] as int? ?? 0;
                       final skills = item['skills'] as String? ?? '';
+                      final bio = item['bio'] as String? ?? '';
+                      final languages = item['languages'] as String? ?? '';
                       return Card(
                         child: ListTile(
                           leading: _thumbnail(item),
@@ -2147,8 +2181,10 @@ class _PublicArtistPortfolioScreenState
                             (city.isEmpty ? '' : ' • $city') +
                             (experience == 0 ? '' : '\nExperience: $experience years') +
                             (skills.isEmpty ? '' : '\nSkills: $skills') +
+                            (languages.isEmpty ? '' : '\nLanguages: $languages') +
+                            (bio.isEmpty ? '' : '\n$bio') +
                             (description.isEmpty ? '' : '\n$description'),
-                            maxLines: 5,
+                            maxLines: 7,
                             overflow: TextOverflow.ellipsis,
                           ),
                           isThreeLine: description.isNotEmpty,
