@@ -521,6 +521,54 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
     }
   }
 
+
+  Future<void> _apply(Map<String, dynamic> project) async {
+    final controller = TextEditingController();
+    final message = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Apply for this project'),
+        content: TextField(
+          controller: controller, maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Introduce yourself *',
+            hintText: 'Your experience, skills and why you fit this role...',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('SUBMIT')),
+        ],
+      ),
+    );
+    final text = message?.trim() ?? '';
+    controller.dispose();
+    if (text.length < 10) {
+      if (message != null && mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Application message kam se kam 10 characters ka ho.')));
+      return;
+    }
+    try {
+      await _api.applyToCastingProject(
+        token: await _token(), projectId: project['id'] as int, message: text);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Application submit ho gayi.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _viewApplicants(Map<String, dynamic> project) async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => CastingApplicantsScreen(
+        projectId: project['id'] as int,
+        projectTitle: project['title'] as String? ?? 'Casting project',
+      )));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -573,14 +621,88 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       '${deadline == null ? '' : '\nDeadline: $deadline'}',
                       maxLines: 5, overflow: TextOverflow.ellipsis),
                     isThreeLine: true,
-                    trailing: widget.isArtist ? null : closed
-                      ? const Chip(label: Text('Closed'))
-                      : TextButton(onPressed: () => _close(p),
-                          child: const Text('CLOSE')),
+                    trailing: widget.isArtist
+                      ? FilledButton(
+                          onPressed: () => _apply(p),
+                          child: const Text('APPLY'))
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => _viewApplicants(p),
+                              child: const Text('APPLICANTS')),
+                            if (!closed) TextButton(
+                              onPressed: () => _close(p),
+                              child: const Text('CLOSE')),
+                          ],
+                        ),
                   ));
                 },
               )),
     ]),
+  );
+}
+
+
+class CastingApplicantsScreen extends StatefulWidget {
+  const CastingApplicantsScreen({
+    super.key, required this.projectId, required this.projectTitle,
+  });
+  final int projectId;
+  final String projectTitle;
+
+  @override
+  State<CastingApplicantsScreen> createState() => _CastingApplicantsScreenState();
+}
+
+class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _applications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      _applications = await _api.getProjectApplications(token, widget.projectId);
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Applications load nahi ho paayi.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Applicants: ${widget.projectTitle}')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Text(_error!, textAlign: TextAlign.center))
+        : _applications.isEmpty
+          ? const Center(child: Text('Abhi koi application nahi aayi.'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: _applications.length,
+              itemBuilder: (context, index) {
+                final a = _applications[index];
+                return Card(child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                  title: Text(a['artist_name'] as String? ?? 'Artist'),
+                  subtitle: Text(a['message'] as String? ?? ''),
+                  isThreeLine: true,
+                ));
+              },
+            ),
   );
 }
 
