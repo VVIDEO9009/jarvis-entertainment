@@ -118,8 +118,12 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> getAiProfileCoaching(String token) =>
-      _send('GET', '/api/v1/ai/profile-coach', token: token);
+  Future<Map<String, dynamic>> getAiProfileCoaching(
+    String token, {bool allowExternalAi = false}
+  ) => _send(
+    'GET', '/api/v1/ai/profile-coach?allow_external_ai=$allowExternalAi',
+    token: token,
+  );
 
 
   Future<Map<String, dynamic>> prepareAiAudition({
@@ -129,12 +133,14 @@ class ApiService {
     required String scriptExcerpt,
     required String auditionFormat,
     String? experienceLevel,
+    bool allowExternalAi = false,
   }) => _send('POST', '/api/v1/ai/audition-preparation', token: token, body: {
     'role_name': roleName,
     'category': category,
     'script_excerpt': scriptExcerpt,
     'audition_format': auditionFormat,
     'experience_level': experienceLevel,
+    'allow_external_ai': allowExternalAi,
   });
 
   Future<List<Map<String, dynamic>>> getAiRecommendations(String token) async {
