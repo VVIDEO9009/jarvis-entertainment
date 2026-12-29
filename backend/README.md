@@ -31,7 +31,7 @@ uvicorn app.main:app --reload
 
 Interactive API documentation: `/docs`.
 
-## Initial authentication endpoints
+## Authentication endpoints
 
 - `POST /api/v1/auth/register/artist`
 - `POST /api/v1/auth/register/hirer`
@@ -39,6 +39,16 @@ Interactive API documentation: `/docs`.
 
 Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short-lived JWT access token. Keep `JWT_SECRET` private and use HTTPS in deployed environments.
 
+## Artist portfolio
+
+- `POST /api/v1/portfolio/upload` — authenticated artist image upload (multipart field: `file`).
+- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated owner-only image retrieval.
+- `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
+
+Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link.
+
+This is a development-only local storage implementation. Before production, move storage behind a private object-storage adapter, add authenticated access or short-lived signed URLs, upload rate limits, quotas, malware/content scanning as appropriate, retention/deletion policies, database migrations, and security tests. Back up uploaded files securely. Do not put private uploads in Git or serve the folder as static content.
+
 ## Important before production
 
-This is an initial development implementation, not a production-ready authentication system. Add Alembic migrations, email/phone verification, password reset, login throttling, stricter CORS origins, refresh-token/session revocation, monitoring, and security tests before public launch. Do not commit secrets or real user data.
+This is an initial development implementation, not a production-ready system. Add Alembic migrations, email/phone verification, password reset, login throttling, stricter CORS origins, refresh-token/session revocation, monitoring, secure admin provisioning, and security tests before public launch. Do not commit secrets or real user data.
