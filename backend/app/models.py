@@ -504,7 +504,7 @@ class WalletAccount(Base):
     __table_args__ = (UniqueConstraint("user_id", name="uq_wallet_accounts_user"),)
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
     )
     currency: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -524,7 +524,7 @@ class WalletLedgerEntry(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     wallet_id: Mapped[int] = mapped_column(
-        ForeignKey("wallet_accounts.id", ondelete="CASCADE"), index=True, nullable=False
+        ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), index=True, nullable=False
     )
     entry_type: Mapped[str] = mapped_column(String(10), nullable=False)
     amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
