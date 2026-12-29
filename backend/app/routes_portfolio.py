@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import PortfolioItem, UploadedMedia, User
+from .models import ArtistProfile, PortfolioItem, UploadedMedia, User
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
@@ -51,6 +51,11 @@ class UploadResponse(BaseModel):
 def require_artist(user: User) -> None:
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
+
+
+def require_hirer(user: User) -> None:
+    if user.role != "hirer":
+        raise HTTPException(status_code=403, detail="Hirer account required.")
 
 
 @router.post("/upload", response_model=UploadResponse, status_code=status.HTTP_201_CREATED)
@@ -116,11 +121,22 @@ def get_private_upload(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    require_artist(user)
-    record = db.query(UploadedMedia).filter_by(
-        id=upload_id, owner_user_id=user.id
-    ).first()
+    record = db.query(UploadedMedia).filter_by(id=upload_id).first()
     if record is None:
+        raise HTTPException(status_code=404, detail="Image not found.")
+
+    is_owner = user.role == "artist" and record.owner_user_id == user.id
+    is_public_to_hirer = (
+        user.role == "hirer"
+        and db.query(PortfolioItem.id).filter(
+            PortfolioItem.artist_user_id == record.owner_user_id,
+            PortfolioItem.is_public.is_(True),
+            PortfolioItem.media_url.like(
+                f"%/api/v1/portfolio/uploads/{upload_id}"
+            ),
+        ).first() is not None
+    )
+    if not (is_owner or is_public_to_hirer):
         raise HTTPException(status_code=404, detail="Image not found.")
     path = PRIVATE_UPLOAD_DIR / record.storage_name
     if not path.is_file():
@@ -130,6 +146,39 @@ def get_private_upload(
         media_type=record.mime_type,
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+
+@router.get("/public")
+def list_public_portfolio(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """List public portfolio entries for authenticated hirers only."""
+    require_hirer(user)
+    rows = (
+        db.query(PortfolioItem, User, ArtistProfile)
+        .join(User, PortfolioItem.artist_user_id == User.id)
+        .outerjoin(ArtistProfile, ArtistProfile.user_id == User.id)
+        .filter(PortfolioItem.is_public.is_(True), User.is_active.is_(True))
+        .order_by(PortfolioItem.id.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        {
+            "id": item.id,
+            "title": item.title,
+            "media_type": item.media_type,
+            "media_url": item.media_url,
+            "description": item.description,
+            "is_public": item.is_public,
+            "artist_user_id": artist.id,
+            "artist_name": artist.full_name,
+            "category": profile.category if profile else None,
+            "city": profile.city if profile else None,
+        }
+        for item, artist, profile in rows
+    ]
 
 
 @router.get("")
