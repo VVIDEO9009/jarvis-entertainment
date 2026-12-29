@@ -1661,6 +1661,95 @@ class AdminUserDetailsScreen extends StatelessWidget {
 }
 
 
+Future<void> _confirmCastingAndReview(
+  BuildContext context,
+  ApiService api,
+  AuthStorage storage,
+  int applicationId,
+) async {
+  try {
+    final token = await storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    final completion = await api.confirmCastingCompletion(
+      token: token,
+      applicationId: applicationId,
+    );
+    if (completion['completed'] != true) {
+      final message = completion['hirer_confirmed'] == true
+          ? 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ka intezar hai.'
+          : 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ke baad review de sakenge.';
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
+
+    final comment = TextEditingController();
+    var rating = 5;
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Rate this casting engagement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$rating / 5 stars', style: Theme.of(context).textTheme.titleMedium),
+              Slider(
+                value: rating.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                label: '$rating',
+                onChanged: (value) => setDialogState(() => rating = value.round()),
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Review (optional)',
+                  hintText: 'Share your experience',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('LATER'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'rating': rating,
+                'comment': comment.text,
+              }),
+              child: const Text('SUBMIT REVIEW'),
+            ),
+          ],
+        ),
+      ),
+    );
+    comment.dispose();
+    if (payload == null) return;
+    await api.createCastingReview(
+      token: token,
+      applicationId: applicationId,
+      rating: payload['rating'] as int,
+      comment: payload['comment'] as String,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your review has been submitted.')),
+      );
+    }
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
 class CastingProjectsScreen extends StatefulWidget {
   const CastingProjectsScreen({super.key, required this.isArtist});
   final bool isArtist;
@@ -2055,6 +2144,17 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                                 ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
                             onPressed: () => _manageAudition(a),
                           )),
+                        if (current == 'selected')
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.task_alt),
+                              label: const Text('CONFIRM COMPLETION / REVIEW'),
+                              onPressed: () => _confirmCastingAndReview(
+                                context, ApiService(), AuthStorage(), a['id'] as int,
+                              ),
+                            ),
+                          ),
                         if (current == 'submitted' || current == 'shortlisted')
                           Wrap(
                             spacing: 8,
@@ -2226,6 +2326,14 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                     trailing: Wrap(
                       spacing: 4,
                       children: [
+                        if (status == 'selected')
+                          IconButton(
+                            tooltip: 'Confirm completion and review',
+                            icon: const Icon(Icons.task_alt),
+                            onPressed: () => _confirmCastingAndReview(
+                              context, _api, _storage, item['id'] as int,
+                            ),
+                          ),
                         if (status == 'submitted' || status == 'shortlisted')
                           IconButton(
                             tooltip: 'Withdraw application',
@@ -2699,7 +2807,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '$_reviewCount verified engagement review${_reviewCount == 1 ? '' : 's'}',
+                                '$_reviewCount completed engagement review${_reviewCount == 1 ? '' : 's'}',
                                 style: const TextStyle(color: Colors.white70, fontSize: 12),
                               ),
                             ],
