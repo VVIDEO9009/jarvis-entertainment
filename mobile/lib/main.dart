@@ -585,6 +585,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return token;
   }
 
+  Map<String, String>? _verificationImageHeaders(String url, String token) {
+    final imageUri = Uri.tryParse(url);
+    final apiUri = Uri.tryParse(ApiService.baseUrl);
+    if (imageUri == null || apiUri == null ||
+        imageUri.scheme != apiUri.scheme ||
+        imageUri.host != apiUri.host ||
+        imageUri.port != apiUri.port) {
+      return null;
+    }
+    return {'Authorization': 'Bearer $token'};
+  }
+
   @override
   void initState() {
     super.initState();
@@ -724,7 +736,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 borderRadius: BorderRadius.circular(10),
                 child: Image.network(
                   url,
-                  headers: {'Authorization': 'Bearer ${snapshot.data}'},
+                  headers: _verificationImageHeaders(url, snapshot.data!),
                   height: 150,
                   width: double.infinity,
                   fit: BoxFit.cover,
