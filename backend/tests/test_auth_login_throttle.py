@@ -25,6 +25,7 @@ def _client_and_session():
         password_hash=hash_password("CorrectHorseBattery9!"),
         role="artist",
         is_active=True,
+        email_verified=True,
     ))
     db.commit()
     db.close()
