@@ -82,6 +82,32 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> uploadPortfolioImage({
+    required String token,
+    required String filePath,
+  }) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse(baseUrl + '/api/v1/portfolio/upload'),
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+      final streamed = await request.send().timeout(const Duration(seconds: 45));
+      final response = await http.Response.fromStream(streamed);
+      final decoded = response.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
+      final detail = decoded['detail'];
+      throw ApiException(detail is String ? detail : 'Image upload failed (' + response.statusCode.toString() + ').');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Image upload nahi ho paaya. Connection aur file check karein.');
+    }
+  }
+
   Future<Map<String, dynamic>> addPortfolioItem({
     required String token,
     required String title,
