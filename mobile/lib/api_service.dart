@@ -40,6 +40,24 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> getAiProfileCoaching(String token) =>
+      _send('GET', '/api/v1/ai/profile-coach', token: token);
+
+  Future<List<Map<String, dynamic>>> getAiRecommendations(String token) async {
+    final result = await _send('GET', '/api/v1/ai/recommendations', token: token);
+    final rows = result['recommendations'] as List? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAiArtistMatches(
+    String token, int projectId,
+  ) async {
+    final result = await _send(
+      'GET', '/api/v1/ai/projects/$projectId/matches', token: token);
+    final rows = result['matches'] as List? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
   Future<Map<String, dynamic>> getAdminOverview(String token) =>
       _send('GET', '/api/v1/admin/overview', token: token);
 
