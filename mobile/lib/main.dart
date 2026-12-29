@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'glass_ui.dart';
@@ -17,6 +18,23 @@ void _openNotificationInbox() {
   if (navigator == null) return;
   navigator.push(
     MaterialPageRoute(builder: (_) => const NotificationScreen()),
+  );
+}
+
+void _showForegroundNotification(RemoteMessage message) {
+  final context = jarvisNavigatorKey.currentContext;
+  if (context == null) return;
+  final notification = message.notification;
+  final title = notification?.title ?? 'JARVIS ENTERTAINMENT';
+  final body = notification?.body ?? 'Aapke liye nayi notification hai.';
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text('$title\n$body'),
+      action: SnackBarAction(
+        label: 'DEKHEIN',
+        onPressed: _openNotificationInbox,
+      ),
+    ),
   );
 }
 
@@ -334,7 +352,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         throw ApiException('Verification response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
-      await PushNotificationService.instance.start(onNotificationTap: _openNotificationInbox);
+      await PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      );
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
