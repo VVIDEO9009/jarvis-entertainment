@@ -175,6 +175,16 @@ class HirerApplicationResponse(CastingApplicationResponse):
     artist_name: str
 
 
+class ArtistApplicationResponse(CastingApplicationResponse):
+    project_title: str
+    project_category: str
+    project_city: str
+
+
+class CastingApplicationStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(shortlisted|rejected|selected)$")
+
+
 @router.post("/{project_id}/applications", response_model=CastingApplicationResponse,
              status_code=status.HTTP_201_CREATED)
 def apply_to_casting_project(
@@ -211,20 +221,60 @@ def apply_to_casting_project(
     return application
 
 
-@router.get("/my-applications", response_model=list[CastingApplicationResponse])
+@router.get("/my-applications", response_model=list[ArtistApplicationResponse])
 def list_my_applications(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
-    return (
-        db.query(CastingApplication)
+    rows = (
+        db.query(CastingApplication, CastingProject)
+        .join(CastingProject, CastingApplication.project_id == CastingProject.id)
         .filter(CastingApplication.artist_user_id == user.id)
         .order_by(CastingApplication.id.desc())
         .limit(100)
         .all()
     )
+    return [
+        ArtistApplicationResponse(
+            id=application.id,
+            project_id=application.project_id,
+            artist_user_id=application.artist_user_id,
+            message=application.message,
+            status=application.status,
+            created_at=application.created_at,
+            project_title=project.title,
+            project_category=project.category,
+            project_city=project.city,
+        )
+        for application, project in rows
+    ]
+
+
+@router.patch("/{project_id}/applications/{application_id}", response_model=CastingApplicationResponse)
+def update_application_status(
+    project_id: int,
+    application_id: int,
+    payload: CastingApplicationStatusUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_hirer(user)
+    project = db.query(CastingProject).filter_by(
+        id=project_id, hirer_user_id=user.id
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    application.status = payload.status
+    db.commit()
+    db.refresh(application)
+    return application
 
 
 @router.get("/{project_id}/applications", response_model=list[HirerApplicationResponse])
