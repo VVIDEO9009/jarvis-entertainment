@@ -164,6 +164,54 @@ class ApiService {
     await _send('DELETE', '/api/v1/portfolio/' + itemId.toString(), token: token);
   }
 
+
+  Future<List<Map<String, dynamic>>> getCastingProjects(
+    String token, {String? query, String? category, String? city}
+  ) async {
+    final params = <String, String>{};
+    if (query != null && query.trim().isNotEmpty) params['q'] = query.trim();
+    if (category != null && category.trim().isNotEmpty) params['category'] = category.trim();
+    if (city != null && city.trim().isNotEmpty) params['city'] = city.trim();
+    final uri = Uri.parse(baseUrl + '/api/v1/casting-projects/open')
+        .replace(queryParameters: params.isEmpty ? null : params);
+    final response = await http.get(uri, headers: {'Authorization': 'Bearer $token'})
+        .timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Casting projects load nahi ho paaye.');
+  }
+
+  Future<List<Map<String, dynamic>>> getMyCastingProjects(String token) async {
+    final response = await http.get(
+      Uri.parse(baseUrl + '/api/v1/casting-projects/mine'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Aapke projects load nahi ho paaye.');
+  }
+
+  Future<Map<String, dynamic>> createCastingProject({
+    required String token, required String title, required String category,
+    required String description, required String city,
+    String? compensation, String? auditionDetails,
+  }) => _send('POST', '/api/v1/casting-projects', token: token, body: {
+    'title': title.trim(), 'category': category.trim(),
+    'description': description.trim(), 'city': city.trim(),
+    'compensation': _emptyToNull(compensation),
+    'audition_details': _emptyToNull(auditionDetails),
+  });
+
+  Future<void> closeCastingProject({required String token, required int projectId}) async {
+    await _send('PATCH', '/api/v1/casting-projects/$projectId/close', token: token);
+  }
+
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
       _send('POST', path, body: body);
 
