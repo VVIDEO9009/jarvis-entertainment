@@ -1606,7 +1606,7 @@ class _AiAuditionPreparationScreenState
                         ),
                         const SizedBox(height: 8),
                         const Center(
-                          child: Text('Your script is used only to prepare this guide.',
+                          child: Text('Provider enabled hone par sanitized script excerpt configured AI service ko process ke liye bheja ja sakta hai. Sensitive details na daalein.',
                             style: TextStyle(color: Colors.white54, fontSize: 10)),
                         ),
                       ],
