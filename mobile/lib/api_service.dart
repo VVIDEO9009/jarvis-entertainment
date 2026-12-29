@@ -38,6 +38,20 @@ class ApiService {
     required String email,
   }) => _post('/api/v1/auth/resend-verification', {'email': email});
 
+  Future<Map<String, dynamic>> requestPasswordReset({
+    required String email,
+  }) => _post('/api/v1/auth/request-password-reset', {'email': email});
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) => _post('/api/v1/auth/reset-password', {
+    'email': email,
+    'code': code,
+    'new_password': newPassword,
+  });
+
 
   Future<bool> isAdmin(String token) async {
     try {
