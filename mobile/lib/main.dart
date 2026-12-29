@@ -1674,6 +1674,14 @@ Future<void> _confirmCastingAndReview(
       token: token,
       applicationId: applicationId,
     );
+    if (completion['reviewed_by_current_user'] == true) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('You have already reviewed this engagement.')),
+        );
+      }
+      return;
+    }
     if (completion['completed'] != true) {
       final message = completion['hirer_confirmed'] == true
           ? 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ka intezar hai.'
