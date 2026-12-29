@@ -82,6 +82,29 @@ class ApiService {
     }
   }
 
+
+  Future<List<Map<String, dynamic>>> getPublicPortfolio(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse(baseUrl + '/api/v1/portfolio/public'),
+        headers: {'Authorization': 'Bearer ' + token},
+      ).timeout(const Duration(seconds: 20));
+      final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (decoded is List) {
+          return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        }
+        throw ApiException('Public portfolio response invalid hai.');
+      }
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Public portfolio load nahi ho paaya.');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Artists ki portfolio list load nahi ho paayi.');
+    }
+  }
+
   Future<Map<String, dynamic>> uploadPortfolioImage({
     required String token,
     required String filePath,
