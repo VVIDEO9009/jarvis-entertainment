@@ -286,6 +286,7 @@ def get_public_artist_profile(
         raise HTTPException(status_code=404, detail="Public artist profile not found.")
 
     profile = db.query(ArtistProfile).filter_by(user_id=artist.id).first()
+    profile_photo = db.query(UserProfilePhoto).filter_by(user_id=artist.id).first()
     details = db.query(ArtistProfileDetails).filter_by(artist_user_id=artist.id).first()
     bio = db.query(ArtistProfileBio).filter_by(artist_user_id=artist.id).first()
     items = (
@@ -303,6 +304,10 @@ def get_public_artist_profile(
     return {
         "artist_user_id": artist.id,
         "artist_name": artist.full_name,
+        "profile_photo_url": (
+            f"/api/v1/portfolio/uploads/{profile_photo.uploaded_media_id}"
+            if profile_photo else None
+        ),
         "category": profile.category if profile else None,
         "city": profile.city if profile else None,
         "experience_years": details.experience_years if details else 0,
