@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -108,6 +108,9 @@ class CastingProject(Base):
 
 class CastingApplication(Base):
     __tablename__ = "casting_applications"
+    __table_args__ = (
+        UniqueConstraint("project_id", "artist_user_id", name="uq_casting_application_project_artist"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     project_id: Mapped[int] = mapped_column(
