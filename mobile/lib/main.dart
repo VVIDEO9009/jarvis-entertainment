@@ -400,6 +400,9 @@ class RoleDashboard extends StatelessWidget {
             icon: Icons.person_outline,
             title: isArtist ? 'My Artist Profile' : 'Organization Profile',
             subtitle: 'Profile details aur information',
+            onTap: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => ProfileScreen(isArtist: isArtist),
+            )),
           ),
           _DashboardTile(
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
@@ -436,11 +439,13 @@ class _DashboardTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -450,6 +455,177 @@ class _DashboardTile extends StatelessWidget {
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
     ),
   );
+}
+
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.isArtist});
+  final bool isArtist;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _category = TextEditingController();
+  final _city = TextEditingController();
+  final _organization = TextEditingController();
+  final _organizationType = TextEditingController();
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = true;
+  bool _saving = false;
+  String? _email;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _category.dispose();
+    _city.dispose();
+    _organization.dispose();
+    _organizationType.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      final data = await _api.getMyProfile(token);
+      final user = data['user'] as Map<String, dynamic>;
+      _name.text = user['full_name'] as String? ?? '';
+      _email = user['email'] as String?;
+      _phone.text = user['phone'] as String? ?? '';
+      if (widget.isArtist) {
+        _category.text = data['category'] as String? ?? '';
+        _city.text = data['city'] as String? ?? '';
+      } else {
+        _organization.text = data['organization_name'] as String? ?? '';
+        _organizationType.text = data['organization_type'] as String? ?? '';
+      }
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Profile load nahi ho paaya.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+      if (widget.isArtist) {
+        await _api.updateArtistProfile(
+          token: token,
+          fullName: _name.text,
+          phone: _phone.text,
+          category: _category.text,
+          city: _city.text,
+        );
+      } else {
+        await _api.updateHirerProfile(
+          token: token,
+          fullName: _name.text,
+          phone: _phone.text,
+          organizationName: _organization.text,
+          organizationType: _organizationType.text,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile successfully update ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(_error!, textAlign: TextAlign.center),
+            ))
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Full name *'),
+                    validator: (v) => v == null || v.trim().length < 2
+                      ? 'Kam se kam 2 characters likhein' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    initialValue: _email,
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'Email (read only)'),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Phone number'),
+                  ),
+                  const SizedBox(height: 14),
+                  if (widget.isArtist) ...[
+                    TextFormField(
+                      controller: _category,
+                      decoration: const InputDecoration(labelText: 'Artist category'),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _city,
+                      decoration: const InputDecoration(labelText: 'City'),
+                    ),
+                  ] else ...[
+                    TextFormField(
+                      controller: _organization,
+                      decoration: const InputDecoration(labelText: 'Organization name'),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _organizationType,
+                      decoration: const InputDecoration(labelText: 'Organization type'),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? 'SAVING...' : 'SAVE PROFILE'),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
 }
