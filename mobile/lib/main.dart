@@ -1450,6 +1450,98 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
     }
   }
 
+  Future<void> _manageAudition(Map<String, dynamic> application) async {
+    final existing = application['audition'] is Map
+        ? Map<String, dynamic>.from(application['audition'] as Map)
+        : null;
+    final location = TextEditingController(text: existing?['location'] as String? ?? '');
+    final meetingUrl = TextEditingController(text: existing?['meeting_url'] as String? ?? '');
+    final instructions = TextEditingController(text: existing?['instructions'] as String? ?? '');
+    final parsed = DateTime.tryParse(existing?['scheduled_at'] as String? ?? '');
+    DateTime selectedDate = parsed?.toLocal() ?? DateTime.now().add(const Duration(days: 1));
+    TimeOfDay selectedTime = parsed == null ? const TimeOfDay(hour: 11, minute: 0) : TimeOfDay.fromDateTime(parsed.toLocal());
+    String mode = existing?['mode'] as String? ?? 'online';
+    String? validationError;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'Schedule audition' : 'Manage audition'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.calendar_today),
+              title: const Text('Audition date'),
+              subtitle: Text(MaterialLocalizations.of(context).formatMediumDate(selectedDate)),
+              onTap: () async {
+                final picked = await showDatePicker(context: context,
+                  initialDate: selectedDate.isBefore(DateTime.now()) ? DateTime.now() : selectedDate,
+                  firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
+                if (picked != null) setDialogState(() => selectedDate = picked);
+              }),
+            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.access_time),
+              title: const Text('Audition time'), subtitle: Text(selectedTime.format(context)),
+              onTap: () async {
+                final picked = await showTimePicker(context: context, initialTime: selectedTime);
+                if (picked != null) setDialogState(() => selectedTime = picked);
+              }),
+            DropdownButtonFormField<String>(value: mode,
+              decoration: const InputDecoration(labelText: 'Audition mode'),
+              items: const [DropdownMenuItem(value: 'online', child: Text('Online')),
+                DropdownMenuItem(value: 'offline', child: Text('Offline'))],
+              onChanged: (value) => setDialogState(() => mode = value ?? 'online')),
+            if (mode == 'online') TextField(controller: meetingUrl,
+              decoration: const InputDecoration(labelText: 'Secure meeting link (HTTPS)'))
+            else TextField(controller: location,
+              decoration: const InputDecoration(labelText: 'Audition location')),
+            TextField(controller: instructions, maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Instructions (optional)')),
+            if (validationError != null) Padding(padding: const EdgeInsets.only(top: 8),
+              child: Text(validationError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE')),
+            if (existing != null && existing['status'] == 'scheduled') TextButton(
+              onPressed: () => Navigator.pop(dialogContext, {'cancel': true}),
+              child: const Text('CANCEL AUDITION')),
+            FilledButton(onPressed: () {
+              final scheduledAt = DateTime(selectedDate.year, selectedDate.month, selectedDate.day,
+                selectedTime.hour, selectedTime.minute);
+              if (!scheduledAt.isAfter(DateTime.now())) {
+                setDialogState(() => validationError = 'Please choose a future date and time.'); return;
+              }
+              if (mode == 'online' && !meetingUrl.text.trim().startsWith('https://')) {
+                setDialogState(() => validationError = 'Enter a secure HTTPS meeting link.'); return;
+              }
+              if (mode == 'offline' && location.text.trim().isEmpty) {
+                setDialogState(() => validationError = 'Enter the audition location.'); return;
+              }
+              Navigator.pop(dialogContext, {'scheduledAt': scheduledAt, 'mode': mode,
+                'location': location.text, 'meetingUrl': meetingUrl.text, 'instructions': instructions.text});
+            }, child: Text(existing == null ? 'SCHEDULE' : 'SAVE CHANGES')),
+          ],
+        ),
+      ),
+    );
+    location.dispose(); meetingUrl.dispose(); instructions.dispose();
+    if (!mounted || result == null) return;
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      if (result['cancel'] == true) {
+        await _api.cancelAudition(token: token, projectId: widget.projectId, applicationId: application['id'] as int);
+      } else {
+        await _api.scheduleAudition(token: token, projectId: widget.projectId,
+          applicationId: application['id'] as int, scheduledAt: result['scheduledAt'] as DateTime,
+          mode: result['mode'] as String, location: result['location'] as String,
+          meetingUrl: result['meetingUrl'] as String, instructions: result['instructions'] as String);
+      }
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['cancel'] == true ? 'Audition cancelled.' : 'Audition invitation saved.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _setStatus(Map<String, dynamic> application, String status) async {
     try {
       final token = await _storage.readToken();
@@ -1508,6 +1600,13 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                         Text('STATUS: ' + current.toUpperCase(),
                           style: Theme.of(context).textTheme.labelLarge),
                         const SizedBox(height: 8),
+                        if (current == 'submitted' || current == 'shortlisted')
+                          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                            icon: const Icon(Icons.event_available),
+                            label: Text(a['audition'] is Map && (a['audition'] as Map)['status'] == 'scheduled'
+                                ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
+                            onPressed: () => _manageAudition(a),
+                          )),
                         if (current == 'submitted' || current == 'shortlisted')
                           Wrap(
                             spacing: 8,
@@ -1591,6 +1690,18 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     }
   }
 
+  String _auditionSummary(dynamic value) {
+    if (value is! Map) return '';
+    final audition = Map<String, dynamic>.from(value);
+    if (audition['status'] == 'cancelled') return '\nAudition: CANCELLED';
+    final date = DateTime.tryParse(audition['scheduled_at'] as String? ?? '');
+    final dateText = date == null ? '' : MaterialLocalizations.of(context).formatFullDate(date.toLocal());
+    final mode = (audition['mode'] ?? '').toString().toUpperCase();
+    final place = audition['mode'] == 'online' ? (audition['meeting_url'] ?? '').toString() : (audition['location'] ?? '').toString();
+    final instructions = (audition['instructions'] ?? '').toString();
+    return '\nAUDITION INVITATION\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+  }
+
   Future<void> _withdraw(Map<String, dynamic> item) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1660,7 +1771,8 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                       (item['project_category'] ?? 'Talent').toString() + ' • ' +
                       (item['project_city'] ?? '').toString() +
                       '\nStatus: ' + status.toUpperCase() +
-                      '\n' + (item['message'] ?? '').toString(),
+                      '\n' + (item['message'] ?? '').toString() +
+                      _auditionSummary(item['audition']),
                     ),
                     isThreeLine: true,
                     trailing: Wrap(
