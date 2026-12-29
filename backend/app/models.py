@@ -45,7 +45,6 @@ class HirerProfile(Base):
     user: Mapped[User] = relationship(back_populates="hirer_profile")
 
 
-
 class PortfolioItem(Base):
     __tablename__ = "portfolio_items"
 
@@ -60,18 +59,12 @@ class PortfolioItem(Base):
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
-
-class PhotoVerification(Base):
-    __tablename__ = "photo_verifications"
+class UploadedMedia(Base):
+    __tablename__ = "uploaded_media"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    owner_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    profile_photo_url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    selfie_url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
-    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    reviewed_by: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
+    storage_name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
