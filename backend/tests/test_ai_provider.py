@@ -232,13 +232,9 @@ def test_audition_preparation_provider_bounds_malformed_or_oversized_output(monk
         audition_format="Self-tape",
     )
 
-    assert result is not None
-    assert len(result["role_understanding"]) == 500
-    assert len(result["preparation_plan"]) == 5
-    assert all(len(item) == 220 for item in result["preparation_plan"])
-    assert result["practice_prompts"] == []
-    assert result["performance_tips"] == ["Keep the intention clear."]
-    assert result["self_review_checklist"] == []
+    # Missing or malformed required sections invalidate the whole provider
+    # response so the route can return its complete deterministic local guidance.
+    assert result is None
 
 
 def test_audition_preparation_provider_failure_uses_local_fallback(monkeypatch):
@@ -303,4 +299,21 @@ def test_casting_brief_provider_failure_returns_none(monkeypatch):
         title="Actor for short film",
         category="Acting",
         description="Seeking an actor for an independent short film project.",
+    ) is None
+
+
+
+def test_audition_preparation_provider_rejects_malformed_response_envelope(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+
+    def fake_post(url, **kwargs):
+        return FakeResponse({"unexpected": []})
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    assert ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="A short scene about a difficult choice.",
+        audition_format="Self-tape",
     ) is None
