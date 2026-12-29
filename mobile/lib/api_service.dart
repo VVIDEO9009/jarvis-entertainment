@@ -177,6 +177,36 @@ class ApiService {
     return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
+  Future<Map<String, dynamic>> getAiBrainStatus(String token) =>
+      _send('GET', '/api/v1/ai/status', token: token);
+
+  Future<List<Map<String, dynamic>>> discoverPublicArtistMatches(
+    String token, int projectId, {int limit = 30}
+  ) async {
+    final result = await _send(
+      'GET',
+      '/api/v1/ai/projects/$projectId/discover-matches?limit=$limit',
+      token: token,
+    );
+    final rows = result['matches'] as List? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> getWallet(String token) =>
+      _send('GET', '/api/v1/wallet', token: token);
+
+  Future<List<Map<String, dynamic>>> getWalletTransactions(
+    String token, {int limit = 20, int offset = 0}
+  ) async {
+    final result = await _send(
+      'GET',
+      '/api/v1/wallet/transactions?limit=$limit&offset=$offset',
+      token: token,
+    );
+    final rows = result['items'] as List? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
   Future<Map<String, dynamic>> getAdminOverview(String token) =>
       _send('GET', '/api/v1/admin/overview', token: token);
 
