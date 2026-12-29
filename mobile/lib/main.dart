@@ -5498,6 +5498,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ],
+                  if (widget.isArtist) ...[
+                    const SizedBox(height: 14),
+                    JarvisGlassCard(
+                      padding: const EdgeInsets.all(17),
+                      borderRadius: 22,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            const Icon(Icons.auto_awesome_rounded,
+                              color: Color(0xFFD8C5FF), size: 18),
+                            const SizedBox(width: 8),
+                            const Text('ABOUT YOUR TALENT',
+                              style: TextStyle(fontSize: 10, letterSpacing: 1.5,
+                                fontWeight: FontWeight.w900, color: Color(0xFFD8C5FF))),
+                          ]),
+                          const SizedBox(height: 10),
+                          Text(
+                            _bio.text.trim().isEmpty
+                              ? 'Your introduction will appear here. Add a short bio to help hirers understand your talent and experience.'
+                              : _bio.text.trim(),
+                            style: const TextStyle(color: Colors.white70, height: 1.5),
+                          ),
+                          if (_skills.text.trim().isNotEmpty) ...[
+                            const SizedBox(height: 13),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: _skills.text.split(',')
+                                .map((skill) => skill.trim())
+                                .where((skill) => skill.isNotEmpty)
+                                .take(8)
+                                .map((skill) => Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFB99AFF).withOpacity(.13),
+                                    borderRadius: BorderRadius.circular(30),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: Text(skill, style: const TextStyle(
+                                    fontSize: 10, fontWeight: FontWeight.w700)),
+                                )).toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Text('Profile information', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 12),
