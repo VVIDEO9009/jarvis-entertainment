@@ -174,3 +174,35 @@ def test_audition_preparation_provider_is_disabled_without_credentials(monkeypat
         script_excerpt="A short audition scene.",
         audition_format="Self-tape",
     ) is None
+
+
+def test_audition_preparation_provider_redacts_contact_details(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    captured = {}
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "role_understanding": "A character seeking the truth.",
+                "preparation_plan": ["Mark scene beats."],
+                "practice_prompts": ["What does the character want?"],
+                "performance_tips": ["Speak clearly."],
+                "self_review_checklist": ["Check sound."],
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    result = ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="Call me at 9876543210 or email actor@example.com. I need the truth.",
+        audition_format="Self-tape",
+    )
+    sent = captured["json"]["messages"][1]["content"]
+    assert result is not None
+    assert "9876543210" not in sent
+    assert "actor@example.com" not in sent
+    assert "[phone removed]" in sent
+    assert "[contact removed]" in sent
