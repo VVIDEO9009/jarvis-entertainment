@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
@@ -3135,16 +3137,23 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
   bool _sending = false;
+  bool _refreshing = false;
+  Timer? _refreshTimer;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _load(silent: true),
+    );
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _message.dispose();
     _scroll.dispose();
     super.dispose();
@@ -3156,26 +3165,39 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     return token;
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final rows = await _api.getCastingMessages(
         token: await _token(), applicationId: widget.applicationId,
       );
       if (!mounted) return;
+      final hasNewMessages = rows.length > _messages.length;
       setState(() {
         _messages = rows;
-                _error = null;
+        if (!silent) _error = null;
         _loading = false;
       });
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (hasNewMessages && _scroll.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scroll.hasClients) {
+            _scroll.animateTo(
+              _scroll.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+            );
+          }
+        });
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _error = e is ApiException ? e.message : 'Chat load nahi ho paayi.';
         _loading = false;
       });
+    } finally {
+      _refreshing = false;
     }
   }
 
