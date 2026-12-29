@@ -186,3 +186,20 @@ Profile coaching sends only limited profile-completeness facts (role, category, 
 Provider output is validated, bounded, and treated as untrusted. Provider failures or malformed output fall back locally. AI must not score, rank, pass/fail artists, predict selection, or make consequential hiring decisions.
 
 Keep the API key in the hosting provider's secret/environment manager. Never commit it to Git or put it in the Flutter app.
+
+
+## AI brain and matching
+
+- `GET /api/v1/ai/status` — authenticated readiness check. It reports whether an external provider is configured without exposing credentials or model IDs.
+- `GET /api/v1/ai/recommendations` — artist-side casting recommendations.
+- `GET /api/v1/ai/projects/{project_id}/matches` — hirer-side matching for applicants on the hirer's own project.
+- Match explanations use category, city, public portfolio completeness, explicitly listed artist skills, and language keywords from the casting brief. These are transparent suggestions, not hiring decisions.
+- Optional external AI features remain opt-in per request. Configure `AI_API_KEY`, `AI_MODEL`, and optionally `AI_API_BASE_URL` in the hosting secret manager. Never commit or paste secrets into chat.
+
+## Wallet foundation (payments disabled)
+
+- `GET /api/v1/wallet` — current INR balance in integer paise.
+- `GET /api/v1/wallet/transactions` — paginated ledger history.
+- Wallet balances are derived from append-only ledger entries. The internal posting service enforces idempotency and rejects insufficient debits.
+- Client-facing APIs cannot create credits or debits. Payment gateway collection, signed webhooks, refunds, and payouts are not active until provider credentials and business policies are approved.
+- See `docs/WALLET_PAYMENT_REQUIREMENTS.md` for activation blockers and financial safety invariants.
