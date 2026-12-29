@@ -197,6 +197,12 @@ def test_casting_events_create_notifications_for_other_participant():
         )
         assert audition.status_code == 200
 
+        withdrawn = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/withdraw",
+            headers=artist_headers,
+        )
+        assert withdrawn.status_code == 200
+
         db = testing_session()
         try:
             artist_kinds = {
@@ -206,7 +212,7 @@ def test_casting_events_create_notifications_for_other_participant():
                 row.kind for row in db.query(Notification).filter_by(user_id=ids["hirer"]).all()
             }
             assert {"application_status", "audition"}.issubset(artist_kinds)
-            assert {"message", "application"}.issubset(hirer_kinds)
+            assert {"message", "application", "application_status"}.issubset(hirer_kinds)
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
         finally:
             db.close()
