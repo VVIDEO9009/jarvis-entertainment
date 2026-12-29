@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
+from .admin_security import get_admin_user
 from .models import PhotoVerification, User
 
 router = APIRouter(prefix="/api/v1/photo-verification", tags=["photo verification"])
@@ -26,11 +27,6 @@ class PhotoVerificationResponse(BaseModel):
 class PhotoVerificationReview(BaseModel):
     decision: str = Field(pattern="^(approved|rejected)$")
     review_note: str | None = Field(default=None, max_length=500)
-
-
-def require_admin(user: User) -> None:
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required.")
 
 
 @router.get("/me", response_model=PhotoVerificationResponse)
@@ -77,9 +73,8 @@ def submit_photo_verification(
 
 @router.get("/admin/pending", response_model=list[PhotoVerificationResponse])
 def list_pending_photo_verifications(
-    admin: User = Depends(get_current_user), db: Session = Depends(get_db)
+    admin: User = Depends(get_admin_user), db: Session = Depends(get_db)
 ):
-    require_admin(admin)
     return (
         db.query(PhotoVerification)
         .filter_by(status="pending")
