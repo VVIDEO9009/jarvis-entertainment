@@ -506,6 +506,17 @@ class ApiService {
       token: token, body: {'status': status});
   }
 
+  Future<void> withdrawMyApplication({
+    required String token,
+    required int projectId,
+  }) async {
+    await _send(
+      'PATCH',
+      '/api/v1/casting-projects/$projectId/applications/withdraw',
+      token: token,
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getMyApplications(String token) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/v1/casting-projects/my-applications'),
