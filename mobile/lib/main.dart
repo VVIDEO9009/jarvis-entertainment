@@ -978,23 +978,51 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             final item = _notifications[index];
                             final isRead = item['is_read'] == true;
                             return JarvisGlassCard(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                              borderRadius: 19,
                               child: ListTile(
                                 contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  backgroundColor: isRead
-                                      ? Colors.white12
-                                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.22),
+                                minVerticalPadding: 5,
+                                leading: Container(
+                                  width: 43,
+                                  height: 43,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: isRead
+                                          ? [Colors.white12, Colors.white10]
+                                          : [const Color(0x665F48A8), const Color(0x3327D7C4)],
+                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: Colors.white.withOpacity(.13)),
+                                  ),
                                   child: Icon(
                                     isRead ? Icons.notifications_none : Icons.notifications_active,
                                     color: isRead ? Colors.white70 : const Color(0xFFD8C5FF),
                                   ),
                                 ),
-                                title: Text(
-                                  item['title']?.toString() ?? 'Notification',
-                                  style: TextStyle(
-                                    fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
-                                  ),
+                                title: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item['title']?.toString() ?? 'Notification',
+                                        style: TextStyle(
+                                          fontWeight: isRead ? FontWeight.w500 : FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    if (!isRead)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0x3327D7C4),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: const Color(0x5527D7C4)),
+                                        ),
+                                        child: const Text('NEW',
+                                          style: TextStyle(fontSize: 9, letterSpacing: .7,
+                                            fontWeight: FontWeight.w800, color: Color(0xFF9BE7D9))),
+                                      ),
+                                  ],
                                 ),
                                 subtitle: Padding(
                                   padding: const EdgeInsets.only(top: 4),
