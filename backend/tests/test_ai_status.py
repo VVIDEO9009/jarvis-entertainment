@@ -29,3 +29,55 @@ def test_ai_status_reports_local_brain_and_provider_without_secrets(monkeypatch)
         assert "api_key" not in payload
     finally:
         app.dependency_overrides.clear()
+
+
+
+def test_ai_status_enforces_persistent_per_user_request_limit(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app import routes_ai
+    from app.database import Base, get_db
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    user = User(
+        full_name="Rate Limit Artist",
+        email="ai-rate-limit@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    db = testing_session()
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    db.close()
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr(routes_ai, "AI_RATE_LIMIT_REQUESTS", 1)
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            first = client.get("/api/v1/ai/status")
+            second = client.get("/api/v1/ai/status")
+        assert first.status_code == 200
+        assert second.status_code == 429
+        assert int(second.headers["retry-after"]) > 0
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
