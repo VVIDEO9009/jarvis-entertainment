@@ -129,6 +129,7 @@ def hirer_artist_matches(
 def get_profile_coaching(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    allow_external_ai: bool = Query(default=False),
 ):
     if user.role == "artist":
         profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
@@ -155,7 +156,8 @@ def get_profile_coaching(
         raise HTTPException(status_code=403, detail="Artist or hirer account required.")
 
     local_tips = profile_coaching(**facts)
-    provider_tips = enhance_profile_coaching(**facts)
+    # External AI is opt-in per request; local coaching is the privacy-safe default.
+    provider_tips = enhance_profile_coaching(**facts) if allow_external_ai else None
     if provider_tips:
         return {
             "engine": "jarvis-provider-assisted-coach-v1",
@@ -179,6 +181,7 @@ class CastingBriefCoachInput(BaseModel):
     city: str | None = Field(default=None, max_length=100)
     compensation: str | None = Field(default=None, max_length=160)
     audition_details: str | None = Field(default=None, max_length=500)
+    allow_external_ai: bool = Field(default=False)
 
 
 @router.post("/casting-brief-coach")
@@ -191,7 +194,8 @@ def coach_casting_brief(
         raise HTTPException(status_code=403, detail="Hirer account required.")
 
     facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
-    enhanced = enhance_casting_brief(**facts)
+    allow_external_ai = facts.pop("allow_external_ai", False)
+    enhanced = enhance_casting_brief(**facts) if allow_external_ai else None
     if enhanced:
         return {
             "engine": "jarvis-provider-casting-coach-v1",
@@ -226,6 +230,7 @@ class AuditionPreparationInput(BaseModel):
     script_excerpt: str = Field(min_length=10, max_length=2000)
     audition_format: str = Field(min_length=2, max_length=80)
     experience_level: str | None = Field(default=None, max_length=60)
+    allow_external_ai: bool = Field(default=False)
 
 
 @router.post("/audition-preparation")
@@ -238,7 +243,8 @@ def prepare_audition(
         raise HTTPException(status_code=403, detail="Artist account required.")
 
     facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
-    enhanced = enhance_audition_preparation(**facts)
+    allow_external_ai = facts.pop("allow_external_ai", False)
+    enhanced = enhance_audition_preparation(**facts) if allow_external_ai else None
     if enhanced:
         return {
             "engine": "jarvis-provider-audition-coach-v1",
