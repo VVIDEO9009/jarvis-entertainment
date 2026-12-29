@@ -28,7 +28,7 @@ JARVIS ENTERTAINMENT connects artists and creative professionals with people and
 - **Backend/API:** Python + FastAPI
 - **Database:** PostgreSQL
 - **API style:** REST initially; real-time features can use WebSockets when needed.
-- **Media storage:** To be selected after comparing cost, security, and scale.
+- **Media storage:** Private filesystem storage for development; production should mount a persistent disk and set `UPLOAD_STORAGE_DIR` to its mount path. Object storage remains a future scale option after cost/security review.
 
 ## Planned repository structure
 
@@ -49,7 +49,7 @@ jarvis-entertainment/
 
 ## Project status
 
-Planning and repository setup. The MVP scope and architecture will be refined before implementation.
+Active implementation. The repository contains Flutter Android/iOS clients, a FastAPI backend, artist/hirer profiles, portfolio uploads, casting projects and applications, messaging, moderation, ratings/reviews, in-app notifications, and optional AI recommendations/profile coaching. Push notification delivery and client integration are in progress. Open draft pull requests are not considered merged or production-ready.
 
 
 ## AI features (initial release)
@@ -66,3 +66,8 @@ Authenticated endpoints:
 - `GET /api/v1/ai/profile-coach`
 - `GET /api/v1/ai/recommendations` (artist)
 - `GET /api/v1/ai/projects/{project_id}/matches` (hirer; own project only)
+
+
+## Persistent media storage
+
+The backend reads `UPLOAD_STORAGE_DIR` to choose the private upload directory. For local development it defaults to `backend/private_uploads`. On a production host, mount a persistent disk and set `UPLOAD_STORAGE_DIR` to that mount path (for example, `/var/data/jarvis-uploads`). Keep this directory private; uploaded media is served only through authenticated API authorization. Do not point this variable at a public web root. No persistent disk has been provisioned and no production service has been changed by this code update.
