@@ -73,7 +73,7 @@ Authenticated endpoints:
 - Local development and tests may use SQLAlchemy `create_all()` at startup.
 - Set `APP_ENV=production` (or `prod`) on production hosts. In this mode the API will **not** create or alter tables during startup.
 - Production schema changes must be reviewed and applied as explicit Alembic migrations during a controlled release.
-- The current Alembic history is additive and does not yet contain a verified baseline for every possible existing database. Do not run `alembic upgrade head` against an existing or empty production database until its schema has been inspected, backed up, and matched to a reviewed baseline. No production database migration is run by this repository change.
+- A current-schema Alembic baseline is available for brand-new, empty databases. It refuses to run if it detects existing application tables. Existing databases require a restorable backup and a separately reviewed schema/data adoption plan; the read-only schema audit is only a preliminary table/column check and does not authorize `stamp` or migration. No production database migration is run by this repository change.
 
 ## Persistent media storage
 
