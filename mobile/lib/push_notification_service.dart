@@ -104,6 +104,7 @@ class PushNotificationService {
           await _api.unregisterPushDevice(
             authToken: authToken,
             deviceToken: deviceToken,
+            platform: Platform.isIOS ? 'ios' : 'android',
           );
         }
       } catch (_) {
