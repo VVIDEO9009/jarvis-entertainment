@@ -408,8 +408,13 @@ class RoleDashboard extends StatelessWidget {
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
             title: isArtist ? 'My Portfolio' : 'Post a Casting Project',
             subtitle: isArtist
-              ? 'Photos, videos aur showreel add karein'
+              ? 'Photos, videos aur showreel ke links manage karein'
               : 'Naye artists ke liye project publish karein',
+            onTap: isArtist
+              ? () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const PortfolioScreen(),
+                ))
+              : null,
           ),
           _DashboardTile(
             icon: isArtist ? Icons.work_outline : Icons.search,
@@ -628,4 +633,275 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
     );
   }
+}
+
+
+class PortfolioScreen extends StatefulWidget {
+  const PortfolioScreen({super.key});
+
+  @override
+  State<PortfolioScreen> createState() => _PortfolioScreenState();
+}
+
+class _PortfolioScreenState extends State<PortfolioScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      _items = await _api.getMyPortfolio(await _token());
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Portfolio load nahi ho paaya.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _add() async {
+    final added = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AddPortfolioItemScreen()),
+    );
+    if (added == true) _load();
+  }
+
+  Future<void> _delete(Map<String, dynamic> item) async {
+    final id = item['id'] as int?;
+    if (id == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete portfolio item?'),
+        content: const Text('Yeh item aapke portfolio se hata diya jayega.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('DELETE'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await _api.deletePortfolioItem(token: await _token(), itemId: id);
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Portfolio'),
+      actions: [
+        IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+      ],
+    ),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: _add,
+      icon: const Icon(Icons.add),
+      label: const Text('Add work'),
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _load, child: const Text('RETRY')),
+              ],
+            ),
+          ))
+        : _items.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(28),
+                child: Text(
+                  'Abhi portfolio khaali hai. Add work dabakar apne photo, video ya showreel ka link jodein.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                final type = item['media_type'] as String? ?? 'photo';
+                final title = item['title'] as String? ?? 'Untitled';
+                return Card(
+                  child: ListTile(
+                    leading: Icon(
+                      type == 'video' || type == 'showreel'
+                        ? Icons.play_circle_outline
+                        : Icons.image_outlined,
+                    ),
+                    title: Text(title),
+                    subtitle: Text(
+                      type.toUpperCase() +
+                      (item['is_public'] == true ? ' • Public' : ' • Private') +
+                      '\n' + (item['media_url'] as String? ?? ''),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    isThreeLine: true,
+                    trailing: IconButton(
+                      tooltip: 'Delete',
+                      onPressed: () => _delete(item),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
+                );
+              },
+            ),
+  );
+}
+
+class AddPortfolioItemScreen extends StatefulWidget {
+  const AddPortfolioItemScreen({super.key});
+
+  @override
+  State<AddPortfolioItemScreen> createState() => _AddPortfolioItemScreenState();
+}
+
+class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _url = TextEditingController();
+  final _description = TextEditingController();
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  String _type = 'photo';
+  bool _public = true;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _url.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.addPortfolioItem(
+        token: token,
+        title: _title.text,
+        mediaType: _type,
+        mediaUrl: _url.text,
+        description: _description.text,
+        isPublic: _public,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Add Portfolio Work')),
+    body: Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'Filhaal publicly accessible media link add kar sakte hain. Direct photo/video upload aur camera capture agle step mein banega.',
+          ),
+          const SizedBox(height: 20),
+          TextFormField(
+            controller: _title,
+            decoration: const InputDecoration(labelText: 'Title *'),
+            validator: (v) => v == null || v.trim().length < 2
+              ? 'Title kam se kam 2 characters ka ho' : null,
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            value: _type,
+            decoration: const InputDecoration(labelText: 'Media type'),
+            items: const [
+              DropdownMenuItem(value: 'photo', child: Text('Photo')),
+              DropdownMenuItem(value: 'video', child: Text('Video')),
+              DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _type = value);
+            },
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Media URL *'),
+            validator: (v) {
+              final uri = Uri.tryParse((v ?? '').trim());
+              if (uri == null || !uri.hasScheme ||
+                  (uri.scheme != 'https' && uri.scheme != 'http') ||
+                  uri.host.isEmpty) {
+                return 'Valid http/https link likhein';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _description,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Public portfolio item'),
+            subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.'),
+            value: _public,
+            onChanged: (value) => setState(() => _public = value),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
