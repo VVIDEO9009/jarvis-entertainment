@@ -1508,24 +1508,33 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                         Text('STATUS: ' + current.toUpperCase(),
                           style: Theme.of(context).textTheme.labelLarge),
                         const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            OutlinedButton(
-                              onPressed: current == 'shortlisted' ? null : () => _setStatus(a, 'shortlisted'),
-                              child: const Text('SHORTLIST'),
-                            ),
-                            OutlinedButton(
-                              onPressed: current == 'rejected' ? null : () => _setStatus(a, 'rejected'),
-                              child: const Text('REJECT'),
-                            ),
-                            FilledButton(
-                              onPressed: current == 'selected' ? null : () => _setStatus(a, 'selected'),
-                              child: const Text('SELECT'),
-                            ),
-                          ],
-                        ),
+                        if (current == 'submitted' || current == 'shortlisted')
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              if (current == 'submitted')
+                                OutlinedButton(
+                                  onPressed: () => _setStatus(a, 'shortlisted'),
+                                  child: const Text('SHORTLIST'),
+                                ),
+                              OutlinedButton(
+                                onPressed: () => _setStatus(a, 'rejected'),
+                                child: const Text('REJECT'),
+                              ),
+                              FilledButton(
+                                onPressed: () => _setStatus(a, 'selected'),
+                                child: const Text('SELECT'),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(
+                            current == 'withdrawn'
+                                ? 'This application was withdrawn by the artist.'
+                                : 'This application has a final decision.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         const SizedBox(height: 8),
                         Align(
                           alignment: Alignment.centerRight,
