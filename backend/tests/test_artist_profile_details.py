@@ -46,16 +46,20 @@ def test_artist_can_save_and_read_experience_and_skills():
         with TestClient(app) as client:
             initial = client.get("/api/v1/profile/artist/details")
             assert initial.status_code == 200
-            assert initial.json() == {"experience_years": 0, "skills": None}
+            assert initial.json() == {"experience_years": 0, "skills": None, "bio": None, "languages": None}
 
             saved = client.put("/api/v1/profile/artist/details", json={
                 "experience_years": 7,
                 "skills": "Acting, Voice-over, Dance",
+                "bio": "Professional actor with theatre experience.",
+                "languages": "Hindi, English, Awadhi",
             })
             assert saved.status_code == 200
             assert saved.json() == {
                 "experience_years": 7,
                 "skills": "Acting, Voice-over, Dance",
+                "bio": "Professional actor with theatre experience.",
+                "languages": "Hindi, English, Awadhi",
             }
 
             reread = client.get("/api/v1/profile/artist/details")
@@ -65,6 +69,8 @@ def test_artist_can_save_and_read_experience_and_skills():
             invalid = client.put("/api/v1/profile/artist/details", json={
                 "experience_years": 61,
                 "skills": "Acting",
+                "bio": "x" * 1501,
+                "languages": "Hindi",
             })
             assert invalid.status_code == 422
 
