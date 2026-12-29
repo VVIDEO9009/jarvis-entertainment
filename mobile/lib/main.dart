@@ -662,6 +662,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     if (token == null) return;
     try {
       await _api.markNotificationRead(token, notification['id'] as int);
+      if (!mounted) return;
       await _load();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -674,6 +675,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     if (token == null) return;
     try {
       await _api.markAllNotificationsRead(token);
+      if (!mounted) return;
       await _load();
     } on ApiException catch (error) {
       if (!mounted) return;
