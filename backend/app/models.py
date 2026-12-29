@@ -1,4 +1,6 @@
-from sqlalchemy import Boolean, ForeignKey, String
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -68,3 +70,23 @@ class UploadedMedia(Base):
     )
     storage_name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class CastingProject(Base):
+    __tablename__ = "casting_projects"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    hirer_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    city: Mapped[str] = mapped_column(String(100), nullable=False)
+    compensation: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    audition_details: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
