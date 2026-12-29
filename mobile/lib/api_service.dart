@@ -125,6 +125,25 @@ class ApiService {
     token: token,
   );
 
+  Future<Map<String, dynamic>> coachCastingBrief({
+    required String token,
+    required String title,
+    required String category,
+    required String description,
+    String? city,
+    String? compensation,
+    String? auditionDetails,
+    bool allowExternalAi = false,
+  }) => _send('POST', '/api/v1/ai/casting-brief-coach', token: token, body: {
+    'title': title,
+    'category': category,
+    'description': description,
+    'city': _emptyToNull(city),
+    'compensation': _emptyToNull(compensation),
+    'audition_details': _emptyToNull(auditionDetails),
+    'allow_external_ai': allowExternalAi,
+  });
+
 
   Future<Map<String, dynamic>> prepareAiAudition({
     required String token,
