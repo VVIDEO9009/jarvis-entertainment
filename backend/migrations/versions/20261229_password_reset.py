@@ -1,13 +1,12 @@
-"""Add password reset codes and token versioning.
+"""Compatibility checkpoint for password reset and token versioning.
 
 Revision ID: 20261229_password_reset
 Revises: 20261229_email_otp_verification
-Create Date: 2026-12-29
 """
 from typing import Sequence, Union
 
 from alembic import op
-import sqlalchemy as sa
+from sqlalchemy import inspect
 
 revision: str = "20261229_password_reset"
 down_revision: Union[str, None] = "20261229_email_otp_verification"
@@ -16,23 +15,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "users",
-        sa.Column("token_version", sa.Integer(), nullable=False, server_default="0"),
-    )
-    op.create_table(
-        "password_reset_codes",
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("code_hash", sa.String(length=64), nullable=False),
-        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("last_sent_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("user_id"),
-    )
+    inspector = inspect(op.get_bind())
+    if not inspector.has_table("password_reset_codes"):
+        raise RuntimeError("Baseline is incomplete: password_reset_codes is missing.")
+    user_columns = {column["name"] for column in inspector.get_columns("users")}
+    if "token_version" not in user_columns:
+        raise RuntimeError("Baseline is incomplete: users.token_version is missing.")
 
 
 def downgrade() -> None:
-    op.drop_table("password_reset_codes")
-    op.drop_column("users", "token_version")
+    # Preserve the baseline schema and application data.
+    pass
