@@ -270,6 +270,31 @@ class ApiService {
   }
 
 
+  Future<Map<String, dynamic>> getPublicArtistProfile(
+    String token,
+    int artistUserId,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        baseUrl + '/api/v1/portfolio/public/artists/' + artistUserId.toString(),
+      );
+      final response = await http.get(
+        uri,
+        headers: {'Authorization': 'Bearer ' + token},
+      ).timeout(const Duration(seconds: 20));
+      final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Artist profile load nahi ho paayi.');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Artist profile server se load nahi ho paayi.');
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getPublicPortfolio(
     String token, {
     String? name,
