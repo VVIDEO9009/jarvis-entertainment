@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, HirerProfile, UploadedMedia, User, UserProfilePhoto
+from .models import ArtistProfile, HirerProfile, PhotoVerification, UploadedMedia, User, UserProfilePhoto
 
 router = APIRouter(prefix="/api/v1", tags=["profiles"])
 
@@ -17,6 +17,7 @@ class ProfileUserResponse(BaseModel):
     phone: str | None
     role: str
     profile_photo_url: str | None = None
+    is_verified: bool = False
 
 
 class ArtistProfileUpdate(BaseModel):
@@ -49,8 +50,12 @@ class HirerProfileResponse(BaseModel):
 def read_my_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     photo = db.query(UserProfilePhoto).filter_by(user_id=user.id).first()
     photo_url = f"/api/v1/portfolio/uploads/{photo.uploaded_media_id}" if photo else None
+    verification = db.query(PhotoVerification).filter_by(user_id=user.id).first()
     user_response = ProfileUserResponse.model_validate(user).model_copy(
-        update={"profile_photo_url": photo_url}
+        update={
+            "profile_photo_url": photo_url,
+            "is_verified": bool(verification and verification.status == "approved"),
+        }
     )
     if user.role == "artist":
         profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
@@ -93,7 +98,12 @@ def update_profile_photo(
         photo = UserProfilePhoto(user_id=user.id, uploaded_media_id=media.id)
         db.add(photo)
     else:
-        photo.uploaded_media_id = media.id
+        if photo.uploaded_media_id != media.id:
+            photo.uploaded_media_id = media.id
+            # A previously approved identity photo no longer matches the current profile photo.
+            verification = db.query(PhotoVerification).filter_by(user_id=user.id).first()
+            if verification is not None:
+                db.delete(verification)
     db.commit()
     return {"profile_photo_url": f"/api/v1/portfolio/uploads/{media.id}"}
 
