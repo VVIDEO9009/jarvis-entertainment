@@ -46,10 +46,20 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 - `GET /api/v1/portfolio/public` — list public portfolio entries for authenticated hirers; supports optional `q` (artist name), `category`, `city`, `offset`, and `limit` query parameters (maximum 100 entries per page).
 - `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
 
+## Casting projects
+
+- `POST /api/v1/casting-projects` — hirer creates a project.
+- `GET /api/v1/casting-projects/mine` — hirer lists only their own projects.
+- `GET /api/v1/casting-projects/open` — authenticated artists browse open projects; optional `q`, `category`, `city`, `offset`, and `limit` filters.
+- `PUT /api/v1/casting-projects/{project_id}` — owning hirer edits a project.
+- `PATCH /api/v1/casting-projects/{project_id}/close` — owning hirer closes a project.
+
+Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Applications and messaging will be implemented as separate features.
+
 Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link.
 
 This is a development-only local storage implementation. Before production, move storage behind a private object-storage adapter, add authenticated access or short-lived signed URLs, upload rate limits, quotas, malware/content scanning as appropriate, retention/deletion policies, database migrations, and security tests. Back up uploaded files securely. Do not put private uploads in Git or serve the folder as static content.
 
 ## Important before production
 
-This is an initial development implementation, not a production-ready system. Add Alembic migrations, email/phone verification, password reset, login throttling, stricter CORS origins, refresh-token/session revocation, monitoring, secure admin provisioning, and security tests before public launch. Do not commit secrets or real user data.
+This is an initial development implementation, not a production-ready system. Add Alembic migrations, email/phone verification, password reset, login throttling, stricter CORS origins, refresh-token/session revocation, monitoring, secure admin provisioning, and security tests before public launch. `create_all` creates new tables for local development but does not migrate existing production tables; use Alembic migrations before deployment. Do not commit secrets or real user data.
