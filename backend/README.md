@@ -82,3 +82,11 @@ Admin access is fail-closed and is configured only by the server operator using 
 - `GET /api/v1/photo-verification/admin/pending` and `PATCH /api/v1/photo-verification/admin/{verification_id}` — review photo verification requests.
 
 Report review records a moderation decision; it does not automatically suspend a user or delete a message. Those consequential actions require a separate audited moderation workflow. Configure `ADMIN_USER_IDS` before using these endpoints; if unset, admin access is denied.
+
+
+## Admin account moderation
+
+- `GET /api/v1/admin/users?role=all&search=&limit=50&offset=0` — list artist and hirer accounts without exposing email or phone.
+- `PATCH /api/v1/admin/users/{user_id}/status` — set `is_active` and provide a required reason (minimum 3 characters); every status change is recorded.
+- `GET /api/v1/admin/account-actions` — view the account suspension/reactivation audit log.
+- Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
