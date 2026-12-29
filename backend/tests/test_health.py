@@ -35,3 +35,16 @@ def test_artist_image_review_status_requires_authentication():
 def test_admin_quarantined_image_queue_requires_authentication():
     response = client.get("/api/v1/admin/image-reviews")
     assert response.status_code == 401
+
+
+def test_ai_audition_preparation_requires_artist_authentication():
+    response = client.post(
+        "/api/v1/ai/audition-preparation",
+        json={
+            "role_name": "Lead",
+            "category": "Acting",
+            "script_excerpt": "I came here because I need the truth.",
+            "audition_format": "Self-tape",
+        },
+    )
+    assert response.status_code == 401
