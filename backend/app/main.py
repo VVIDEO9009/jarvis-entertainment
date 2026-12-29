@@ -9,6 +9,7 @@ from .routes_photo_verification import router as photo_verification_router
 from .routes_portfolio import router as portfolio_router
 from .routes_casting_projects import router as casting_projects_router
 from .routes_messages import router as messages_router
+from .routes_admin import router as admin_router
 
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
@@ -31,6 +32,7 @@ app.include_router(photo_verification_router)
 app.include_router(portfolio_router)
 app.include_router(casting_projects_router)
 app.include_router(messages_router)
+app.include_router(admin_router)
 
 
 @app.on_event("startup")
