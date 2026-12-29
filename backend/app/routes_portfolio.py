@@ -235,6 +235,8 @@ def list_public_portfolio(
             "city": profile.city if profile else None,
             "experience_years": details.experience_years if details else 0,
             "skills": details.skills if details else None,
+            "bio": details.bio if details else None,
+            "languages": details.languages if details else None,
         }
         for item, artist, profile, details in rows
     ]
