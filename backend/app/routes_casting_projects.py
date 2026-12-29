@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .dependencies import get_current_user
 from .models import CastingApplication, CastingProject, User
+from .routes_messages import contains_contact_details
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
 
@@ -61,6 +62,8 @@ def create_casting_project(
 ):
     require_hirer(user)
     validate_deadline(payload.deadline)
+    if contains_contact_details(payload.description) or contains_contact_details(payload.audition_details or ""):
+        raise HTTPException(status_code=422, detail="Contact details and external links cannot be placed in casting details. Keep communication inside JARVIS ENTERTAINMENT.")
     project = CastingProject(
         hirer_user_id=user.id,
         title=payload.title.strip(),
@@ -124,6 +127,8 @@ def update_casting_project(
 ):
     require_hirer(user)
     validate_deadline(payload.deadline)
+    if contains_contact_details(payload.description) or contains_contact_details(payload.audition_details or ""):
+        raise HTTPException(status_code=422, detail="Contact details and external links cannot be placed in casting details. Keep communication inside JARVIS ENTERTAINMENT.")
     project = db.query(CastingProject).filter_by(id=project_id, hirer_user_id=user.id).first()
     if project is None:
         raise HTTPException(status_code=404, detail="Casting project not found.")
@@ -195,6 +200,8 @@ def apply_to_casting_project(
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
+    if contains_contact_details(payload.message):
+        raise HTTPException(status_code=422, detail="Contact details and external links cannot be shared in applications. Keep communication inside JARVIS ENTERTAINMENT.")
     project = db.query(CastingProject).filter(
         CastingProject.id == project_id,
         CastingProject.status == "open",
