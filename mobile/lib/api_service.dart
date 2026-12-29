@@ -59,6 +59,51 @@ class ApiService {
     'organization_type': _emptyToNull(organizationType),
   });
 
+
+  Future<List<Map<String, dynamic>>> getMyPortfolio(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse(baseUrl + '/api/v1/portfolio'),
+        headers: {'Authorization': 'Bearer ' + token},
+      ).timeout(const Duration(seconds: 20));
+      final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (decoded is List) {
+          return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        }
+        throw ApiException('Portfolio response invalid hai.');
+      }
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Portfolio load nahi ho paaya (' + response.statusCode.toString() + ').');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Portfolio server se load nahi ho paaya.');
+    }
+  }
+
+  Future<Map<String, dynamic>> addPortfolioItem({
+    required String token,
+    required String title,
+    required String mediaType,
+    required String mediaUrl,
+    String? description,
+    bool isPublic = true,
+  }) => _send('POST', '/api/v1/portfolio', token: token, body: {
+    'title': title.trim(),
+    'media_type': mediaType,
+    'media_url': mediaUrl.trim(),
+    'description': _emptyToNull(description),
+    'is_public': isPublic,
+  });
+
+  Future<void> deletePortfolioItem({
+    required String token,
+    required int itemId,
+  }) async {
+    await _send('DELETE', '/api/v1/portfolio/' + itemId.toString(), token: token);
+  }
+
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
       _send('POST', path, body: body);
 
