@@ -34,6 +34,11 @@ def artist_recommendations(
             CastingProject.status == "open",
             User.is_active.is_(True),
             or_(CastingProject.deadline.is_(None), CastingProject.deadline > now),
+            # Do not recommend castings this artist has already applied to.
+            ~db.query(CastingApplication.id).filter(
+                CastingApplication.project_id == CastingProject.id,
+                CastingApplication.artist_user_id == user.id,
+            ).exists(),
         )
         .order_by(CastingProject.created_at.desc())
         .limit(200)
