@@ -1,5 +1,7 @@
 import os
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -23,10 +25,25 @@ from .routes_ai import router as ai_router
 from .routes_image_reviews import admin_router as admin_image_reviews_router
 from .routes_image_reviews import portfolio_router as portfolio_image_reviews_router
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Never mutate a production schema implicitly during application startup.
+    # Production schema changes must be reviewed and applied through Alembic.
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    if app_env in {"development", "dev", "test"}:
+        Base.metadata.create_all(bind=engine)
+    elif app_env not in {"production", "prod"}:
+        raise RuntimeError(
+            "APP_ENV must be one of: development, dev, test, production, prod."
+        )
+    yield
+
+
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
     description="API for the JARVIS ENTERTAINMENT artist and casting marketplace.",
     version="0.3.0",
+    lifespan=lifespan,
 )
 
 # Configure exact browser origins through CORS_ALLOW_ORIGINS (comma-separated).
@@ -65,21 +82,6 @@ app.include_router(admin_router)
 app.include_router(ai_router)
 app.include_router(portfolio_image_reviews_router)
 app.include_router(admin_image_reviews_router)
-
-
-@app.on_event("startup")
-def create_development_tables():
-    # Never mutate a production schema implicitly during application startup.
-    # Production schema changes must be reviewed and applied through Alembic.
-    app_env = os.getenv("APP_ENV", "development").strip().lower()
-    if app_env in {"development", "dev", "test"}:
-        Base.metadata.create_all(bind=engine)
-    elif app_env in {"production", "prod"}:
-        return
-    else:
-        raise RuntimeError(
-            "APP_ENV must be one of: development, dev, test, production, prod."
-        )
 
 
 @app.get("/")
