@@ -3635,14 +3635,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _error != null
-          ? Center(child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(_error!, textAlign: TextAlign.center),
-            ))
-          : Form(
+      body: JarvisGlassBackdrop(
+        child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: JarvisGlassCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.cloud_off_outlined, size: 38),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('RETRY'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : Form(
               key: _formKey,
               child: ListView(
                 padding: const EdgeInsets.all(20),
@@ -3960,6 +3979,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 }
