@@ -3947,22 +3947,45 @@ class _ApplicantStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2)),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          const Color(0xFF9B78FF).withOpacity(.13),
+          const Color(0xFF27D7C4).withOpacity(.055),
+        ],
+      ),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: Colors.white.withOpacity(.16)),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF9B78FF).withOpacity(.06),
+          blurRadius: 12,
+        ),
+      ],
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 17),
-        const SizedBox(width: 7),
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(.08),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 17, color: const Color(0xFFD8C5FF)),
+        ),
+        const SizedBox(width: 9),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: Theme.of(context).textTheme.titleSmall),
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800)),
+            Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Colors.white60, letterSpacing: .45)),
           ],
         ),
       ],
