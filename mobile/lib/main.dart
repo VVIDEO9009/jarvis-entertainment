@@ -416,9 +416,7 @@ class RoleDashboard extends StatelessWidget {
                   builder: (_) => const PortfolioScreen(),
                 ))
               : () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => isArtist
-                    ? const CastingProjectsScreen(isArtist: false)
-                    : const CastingProjectsScreen(isArtist: false),
+                  builder: (_) => const CastingProjectsScreen(isArtist: false),
                 )),
           ),
           _DashboardTile(
