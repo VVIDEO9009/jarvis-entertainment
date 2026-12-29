@@ -67,6 +67,9 @@ jobs:
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
+      - name: Run Flutter widget tests
+        working-directory: mobile
+        run: flutter test
       - name: Generate Android platform scaffold
         working-directory: mobile
         run: flutter create --platforms=android .
