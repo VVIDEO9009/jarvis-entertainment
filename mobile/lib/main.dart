@@ -2264,13 +2264,6 @@ class _PublicArtistPortfolioScreenState
     appBar: AppBar(
       title: const Text('Discover Artists'),
       actions: [
-        IconButton(
-          tooltip: _blockedByMe == true ? 'Unblock participant' : 'Block participant',
-          onPressed: _blockBusy || _blockedByOther == true ? null : _toggleBlock,
-          icon: _blockBusy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(_blockedByMe == true ? Icons.lock_open : Icons.block),
-        ),
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ],
     ),
@@ -3232,7 +3225,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
 
   Future<void> _send() async {
     final text = _message.text.trim();
-    if (text.isEmpty || _sending || _blockedByMe == true || _blockedByOther == true) return;
+    if (text.isEmpty || _sending || _blockedByMe != false || _blockedByOther != false) return;
     setState(() => _sending = true);
     try {
       await _api.sendCastingMessage(
@@ -3365,6 +3358,14 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     appBar: AppBar(
       title: Text(widget.title),
       actions: [
+        IconButton(
+          tooltip: _blockedByMe == true ? 'Unblock participant' : 'Block participant',
+          onPressed: _blockBusy || _blockedByOther == true || _blockedByMe == null
+              ? null : _toggleBlock,
+          icon: _blockBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(_blockedByMe == true ? Icons.lock_open : Icons.block),
+        ),
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
       ],
     ),
@@ -3440,7 +3441,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    enabled: _blockedByMe != true && _blockedByOther != true && !_sending,
+                    enabled: _blockedByMe == false && _blockedByOther == false && !_sending,
                     controller: _message,
                     minLines: 1,
                     maxLines: 4,
@@ -3452,7 +3453,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _sending || _blockedByMe == true || _blockedByOther == true ? null : _send,
+                  onPressed: _sending || _blockedByMe != false || _blockedByOther != false ? null : _send,
                   icon: _sending
                     ? const SizedBox(
                         width: 18, height: 18,
