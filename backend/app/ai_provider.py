@@ -103,3 +103,98 @@ def enhance_profile_coaching(
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         # Never expose provider errors, response bodies, or credentials to clients.
         return None
+
+
+def _clean_brief_text(value: str | None, limit: int) -> str:
+    """Remove obvious contact details before a hirer's draft is sent to an AI provider."""
+    import re
+
+    text = " ".join((value or "").split())[:limit]
+    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[contact removed]", text, flags=re.I)
+    text = re.sub(r"(?<!\\w)(?:\\+?\\d[\\d .()-]{8,}\\d)(?!\\w)", "[phone removed]", text)
+    return text
+
+
+def enhance_casting_brief(
+    *, title: str, category: str, city: str | None, description: str,
+    compensation: str | None = None, audition_details: str | None = None,
+) -> dict | None:
+    """Improve a hirer's own casting draft; None means local fallback should be used."""
+    settings = _provider_settings()
+    if settings is None:
+        return None
+    api_key, model, base_url = settings
+    brief = {
+        "title": _clean_brief_text(title, 120),
+        "category": _clean_brief_text(category, 80),
+        "city": _clean_brief_text(city, 100),
+        "description": _clean_brief_text(description, 1800),
+        "compensation": _clean_brief_text(compensation, 160),
+        "audition_details": _clean_brief_text(audition_details, 500),
+    }
+    payload = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 700,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are JARVIS ENTERTAINMENT's casting brief assistant. Improve "
+                    "clarity, completeness and professionalism. Preserve all supplied "
+                    "facts; never invent compensation, dates, location, role requirements "
+                    "or promises. Do not add discriminatory or protected-trait criteria. "
+                    "Do not make hiring decisions. Return strict JSON with keys "
+                    "suggested_title, improved_description, checklist, fairness_notes. "
+                    "Use 3-5 concise checklist items and at most 3 fairness notes."
+                ),
+            },
+            {"role": "user", "content": json.dumps(brief, ensure_ascii=True)},
+        ],
+    }
+    try:
+        response = httpx.post(
+            f"{base_url}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=httpx.Timeout(10.0, connect=3.0),
+            follow_redirects=False,
+        )
+        response.raise_for_status()
+        body = response.json()
+        raw = body["choices"][0]["message"]["content"]
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+        if not isinstance(parsed, dict):
+            return None
+
+        def clean_text(value, maximum):
+            if not isinstance(value, str):
+                return None
+            value = " ".join(value.split()).strip()
+            return value[:maximum] if value else None
+
+        def clean_list(value, maximum_items, maximum_length):
+            if not isinstance(value, list):
+                return []
+            cleaned = []
+            for item in value:
+                text = clean_text(item, maximum_length)
+                if text:
+                    cleaned.append(text)
+                if len(cleaned) >= maximum_items:
+                    break
+            return cleaned
+
+        suggested_title = clean_text(parsed.get("suggested_title"), 120)
+        improved_description = clean_text(parsed.get("improved_description"), 2000)
+        if not suggested_title or not improved_description:
+            return None
+        return {
+            "suggested_title": suggested_title,
+            "improved_description": improved_description,
+            "checklist": clean_list(parsed.get("checklist"), 5, 180),
+            "fairness_notes": clean_list(parsed.get("fairness_notes"), 3, 180),
+        }
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+        return None
