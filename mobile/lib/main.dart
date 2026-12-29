@@ -4084,9 +4084,13 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                                 dense: true,
                                 leading: Icon(auditionScheduled ? Icons.event_available : Icons.event_busy),
                                 title: Text(auditionScheduled ? 'Audition scheduled' : 'Audition ${audition['status'] ?? 'update'}'),
-                                subtitle: Text(audition['scheduled_at'] is String
-                                  ? (DateTime.tryParse(audition['scheduled_at'] as String)?.toLocal().toString() ?? '')
-                                  : 'Audition details available'),
+                                subtitle: Text([
+                                  audition['scheduled_at'] is String
+                                    ? (DateTime.tryParse(audition['scheduled_at'] as String)?.toLocal().toString() ?? '')
+                                    : 'Audition details available',
+                                  if (audition['status'] == 'accepted') 'Artist accepted',
+                                  if (audition['status'] == 'declined') 'Artist declined',
+                                ].where((part) => part.trim().isNotEmpty).join(' • ')),
                               ),
                             ],
                             const SizedBox(height: 12),
@@ -4272,12 +4276,15 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     if (value is! Map) return '';
     final audition = Map<String, dynamic>.from(value);
     if (audition['status'] == 'cancelled') return '\nAudition: CANCELLED';
+    final response = audition['status'] == 'accepted'
+        ? 'ACCEPTED'
+        : audition['status'] == 'declined' ? 'DECLINED' : 'AWAITING RESPONSE';
     final date = DateTime.tryParse(audition['scheduled_at'] as String? ?? '');
     final dateText = date == null ? '' : MaterialLocalizations.of(context).formatFullDate(date.toLocal());
     final mode = (audition['mode'] ?? '').toString().toUpperCase();
     final place = audition['mode'] == 'online' ? (audition['meeting_url'] ?? '').toString() : (audition['location'] ?? '').toString();
     final instructions = (audition['instructions'] ?? '').toString();
-    return '\nAUDITION INVITATION\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+    return '\nAUDITION INVITATION • $response\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
   }
 
   Future<void> _withdraw(Map<String, dynamic> item) async {
