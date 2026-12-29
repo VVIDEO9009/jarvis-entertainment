@@ -2385,6 +2385,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isVerified = false;
   int _followersCount = 0;
   int _fansCount = 0;
+  double? _averageRating;
+  int _reviewCount = 0;
   String? _email;
   String? _error;
 
@@ -2437,6 +2439,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       } else {
         _organization.text = data['organization_name'] as String? ?? '';
         _organizationType.text = data['organization_type'] as String? ?? '';
+      }
+      try {
+        final ratings = await _api.getUserRatingSummary(user['id'] as int);
+        _averageRating = (ratings['average_rating'] as num?)?.toDouble();
+        _reviewCount = ratings['review_count'] as int? ?? 0;
+      } on ApiException {
+        // Keep profile editing available if the optional rating summary fails.
       }
     } catch (e) {
       _error = e is ApiException ? e.message : 'Profile load nahi ho paaya.';
@@ -2667,6 +2676,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? 'Add profile photo'
                             : 'Change profile photo'),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  JarvisGlassCard(
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _averageRating == null
+                                    ? 'No ratings yet'
+                                    : _averageRating!.toStringAsFixed(1),
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$_reviewCount verified engagement review${_reviewCount == 1 ? '' : 's'}',
+                                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_averageRating != null)
+                          Text(
+                            '★ ${_averageRating!.toStringAsFixed(1)}',
+                            style: const TextStyle(
+                              color: Color(0xFFFFD166),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   if (widget.isArtist) ...[
