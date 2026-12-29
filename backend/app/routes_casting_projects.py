@@ -211,7 +211,7 @@ def apply_to_casting_project(
     return application
 
 
-@router.get("/applications/mine", response_model=list[CastingApplicationResponse])
+@router.get("/my-applications", response_model=list[CastingApplicationResponse])
 def list_my_applications(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
