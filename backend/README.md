@@ -15,6 +15,8 @@ pip install -r requirements.txt
 
 ```bash
 export JWT_SECRET="replace-with-a-long-random-secret"
+# After creating an ordinary account, allowlist its numeric user ID for admin access:
+export ADMIN_USER_IDS="1"
 ```
 
 4. Optional: set `DATABASE_URL` to a PostgreSQL connection string. If omitted, local development uses SQLite:
@@ -68,3 +70,15 @@ This is a development-only local storage implementation. Before production, move
 ## Important before production
 
 This is an initial development implementation, not a production-ready system. Add Alembic migrations, email/phone verification, password reset, login throttling, stricter CORS origins, refresh-token/session revocation, monitoring, secure admin provisioning, and security tests before public launch. `create_all` creates new tables for local development but does not migrate existing production tables; use Alembic migrations before deployment. Do not commit secrets or real user data.
+
+## Admin control panel APIs
+
+Admin access is fail-closed and is configured only by the server operator using the comma-separated `ADMIN_USER_IDS` environment variable. Add the numeric ID of an already-created trusted account; there is no public admin registration or role-promotion endpoint. Keep this variable private and configure it only in the backend hosting environment.
+
+- `GET /api/v1/admin/me` — confirms whether the authenticated account is allowlisted.
+- `GET /api/v1/admin/overview` — summary counts for users, pending message reports, and pending photo verifications.
+- `GET /api/v1/admin/message-reports?status=pending` — list reports (statuses: pending, reviewed, dismissed, all).
+- `PATCH /api/v1/admin/message-reports/{report_id}` — review a pending report with JSON `{"decision":"reviewed"}` or `{"decision":"dismissed"}`.
+- `GET /api/v1/photo-verification/admin/pending` and `PATCH /api/v1/photo-verification/admin/{verification_id}` — review photo verification requests.
+
+Report review records a moderation decision; it does not automatically suspend a user or delete a message. Those consequential actions require a separate audited moderation workflow. Configure `ADMIN_USER_IDS` before using these endpoints; if unset, admin access is denied.
