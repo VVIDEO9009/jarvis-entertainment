@@ -229,6 +229,15 @@ class ArtistProfileDetails(Base):
     )
     experience_years: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     skills: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+
+class ArtistProfileBio(Base):
+    __tablename__ = "artist_profile_bios"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    artist_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     languages: Mapped[str | None] = mapped_column(String(500), nullable=True)
-
