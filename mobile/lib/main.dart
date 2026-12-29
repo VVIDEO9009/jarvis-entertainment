@@ -470,6 +470,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _photoVerifications = [];
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -492,8 +493,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final token = await _token();
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
+      final photoVerifications = await _api.getPendingPhotoVerifications(token);
       if (!mounted) return;
-      setState(() { _overview = overview; _reports = reports; _loading = false; });
+      setState(() {
+        _overview = overview;
+        _reports = reports;
+        _photoVerifications = photoVerifications;
+        _loading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -517,6 +524,95 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
+  }
+
+  Future<void> _reviewPhoto(
+    Map<String, dynamic> verification,
+    String decision,
+  ) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'approved' ? 'Approve photo verification' : 'Reject photo verification'),
+        content: TextField(
+          controller: noteController,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Review note (optional)',
+            hintText: 'Reason ya short note',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()),
+            child: const Text('CONFIRM'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+
+    setState(() => _actionBusy = true);
+    try {
+      await _api.reviewPhotoVerification(
+        token: await _token(),
+        verificationId: verification['id'] as int,
+        decision: decision,
+        reviewNote: note,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(decision == 'approved'
+            ? 'Photo verification approve ho gayi.'
+            : 'Photo verification reject ho gayi.'),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Widget _verificationImage(String label, String? url) {
+    if (url == null || url.isEmpty) {
+      return Expanded(child: Text('$label URL unavailable'));
+    }
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.network(
+              url,
+              height: 150,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: 150,
+                alignment: Alignment.center,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Text('Image load nahi hui'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -611,6 +707,55 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           child: const Text('MARK REVIEWED')),
                       ]),
                     ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Pending Photo Verifications',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_photoVerifications.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.verified_outlined),
+                    title: Text('No pending photo verifications'),
+                    subtitle: Text('Abhi koi photo verification review ke liye pending nahi hai.'),
+                  )),
+                ..._photoVerifications.map((verification) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Verification #${verification['id']}',
+                          style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _verificationImage('Profile photo',
+                              verification['profile_photo_url'] as String?),
+                            const SizedBox(width: 10),
+                            _verificationImage('Selfie',
+                              verification['selfie_url'] as String?),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _actionBusy ? null
+                                : () => _reviewPhoto(verification, 'rejected'),
+                              child: const Text('REJECT'),
+                            ),
+                            FilledButton(
+                              onPressed: _actionBusy ? null
+                                : () => _reviewPhoto(verification, 'approved'),
+                              child: const Text('APPROVE'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 )),
                 const SizedBox(height: 16),
