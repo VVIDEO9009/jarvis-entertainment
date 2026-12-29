@@ -1115,7 +1115,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
     final role = widget.user['role'] as String? ?? 'user';
     final isArtist = role == 'artist';
     final name = widget.user['full_name'] as String? ?? 'Member';
-    final firstName = name.trim().split(RegExp(r'\\s+')).firstOrNull ?? 'Member';
+    final firstName = name.trim().isEmpty ? 'Member' : name.trim().split(RegExp(r'\\s+')).first;
     final actions = <_WorkspaceAction>[
       _WorkspaceAction(
         icon: Icons.person_rounded,
