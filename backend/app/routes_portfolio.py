@@ -17,7 +17,8 @@ router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {"JPEG": ("image/jpeg", ".jpg"), "PNG": ("image/png", ".png"), "WEBP": ("image/webp", ".webp")}
-PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"\nQUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
+PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"
+QUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 
 class PortfolioCreate(BaseModel):
