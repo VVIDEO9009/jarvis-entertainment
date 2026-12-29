@@ -39,6 +39,8 @@ class CastingReviewResponse(BaseModel):
 
 
 class PublicCastingReviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     rating: int
     comment: str | None
