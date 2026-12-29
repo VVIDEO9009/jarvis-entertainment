@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .admin_security import get_admin_user
 from .database import get_db
 from .models import (
+    AdminAccountAction,
     CastingApplication,
     CastingMessage,
     CastingMessageReport,
@@ -150,6 +151,8 @@ def review_message_report(
 
 
 class AdminUserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     full_name: str
     role: str
