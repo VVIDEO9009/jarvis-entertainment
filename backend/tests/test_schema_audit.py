@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine
+from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, inspect
 
 from app.schema_audit import audit_schema
 
@@ -31,7 +31,7 @@ def test_schema_audit_reports_missing_tables_and_columns_without_mutating_databa
     assert report["missing_tables"] == ["artist_profiles"]
     assert report["missing_columns"] == {"users": ["email"]}
 
-    inspector = ___engine_inspector(engine)
+    inspector = inspect(engine)
     assert inspector.get_table_names() == ["users"]
     assert [column["name"] for column in inspector.get_columns("users")] == ["id"]
 
@@ -54,8 +54,3 @@ def test_schema_audit_accepts_present_tables_and_columns():
     assert report["missing_columns"] == {}
     assert report["extra_tables"] == []
 
-
-def __engine_inspector(engine):
-    from sqlalchemy import inspect
-
-    return inspect(engine)
