@@ -120,6 +120,10 @@ def test_mutual_completion_unlocks_one_review_per_participant():
             assert hirer_review.status_code == 201
             assert hirer_review.json()["reviewee_user_id"] == artist.id
 
+            completion_state = client.get(f"{base}/completion")
+            assert completion_state.status_code == 200
+            assert completion_state.json()["reviewed_by_current_user"] is True
+
             summary = client.get(f"/api/v1/users/{artist.id}/ratings")
             assert summary.status_code == 200
             assert summary.json()["average_rating"] == 5.0
