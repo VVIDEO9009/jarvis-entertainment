@@ -5082,6 +5082,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   final _storage = AuthStorage();
   bool _loading = true;
   String? _error;
+  String? _authToken;
   String _filter = 'all';
   List<Map<String, dynamic>> _items = [];
 
@@ -5100,8 +5101,12 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Future<void> _load() async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final items = await _api.getMyPortfolio(await _token());
-      if (mounted) setState(() => _items = items);
+      final token = await _token();
+      final items = await _api.getMyPortfolio(token);
+      if (mounted) setState(() {
+        _authToken = token;
+        _items = items;
+      });
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiException
           ? e.message : 'Portfolio load nahi ho paaya.');
@@ -5118,14 +5123,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     if (added == true) _load();
   }
 
-  Future<Map<String, String>?> _headersFor(String url) async {
+  Map<String, String>? _imageHeaders(String url) {
     final uri = Uri.tryParse(url);
     final base = Uri.tryParse(ApiService.baseUrl);
-    if (uri == null || base == null ||
+    final token = _authToken;
+    if (token == null || uri == null || base == null ||
         uri.scheme != base.scheme || uri.host != base.host ||
         uri.port != base.port) return null;
-    final token = await _storage.readToken();
-    return token == null ? null : {'Authorization': 'Bearer $token'};
+    return {'Authorization': 'Bearer $token'};
   }
 
   Future<void> _delete(Map<String, dynamic> item) async {
@@ -5178,8 +5183,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       );
       return;
     }
-    final headers = await _headersFor(url);
-    if (!mounted) return;
+    final headers = _imageHeaders(url);
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -5247,16 +5251,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       child: SizedBox(
         height: 118,
         width: double.infinity,
-        child: FutureBuilder<Map<String, String>?>(
-          future: _headersFor(url),
-          builder: (context, snapshot) => Image.network(
-            url,
-            headers: snapshot.data,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              color: Colors.white.withOpacity(.07),
-              child: const Center(child: Icon(Icons.broken_image_outlined, size: 34)),
-            ),
+        child: Image.network(
+          url,
+          headers: _imageHeaders(url),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+            color: Colors.white.withOpacity(.07),
+            child: const Center(child: Icon(Icons.broken_image_outlined, size: 34)),
           ),
         ),
       ),
