@@ -279,6 +279,17 @@ def withdraw_my_application(
             detail="Only submitted or shortlisted applications can be withdrawn.",
         )
     application.status = "withdrawn"
+    project = db.get(CastingProject, application.project_id)
+    if project is not None:
+        create_notification(
+            db,
+            user_id=project.hirer_user_id,
+            title="Casting application withdrawn",
+            body=f"{user.full_name} withdrew their application for {project.title}.",
+            kind="application_status",
+            related_type="casting_application",
+            related_id=application.id,
+        )
     db.commit()
     db.refresh(application)
     return application
