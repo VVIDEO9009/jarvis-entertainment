@@ -70,6 +70,7 @@ def test_only_application_artist_can_accept_or_decline_scheduled_audition():
                 f"/api/v1/casting-projects/{project.id}/applications/"
                 f"{application.id}/audition/response"
             )
+            current["user"] = hirer
             forbidden = client.patch(url, json={"status": "accepted"})
             assert forbidden.status_code == 403
 
