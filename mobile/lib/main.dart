@@ -2188,6 +2188,19 @@ class _PublicArtistPortfolioScreenState
                             overflow: TextOverflow.ellipsis,
                           ),
                           isThreeLine: description.isNotEmpty,
+                          onTap: () {
+                            final artistId =
+                                (item['artist_user_id'] as num?)?.toInt() ?? 0;
+                            if (artistId > 0) {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => PublicArtistProfileScreen(
+                                    artistUserId: artistId,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                         ),
                       );
                     },
@@ -2196,6 +2209,206 @@ class _PublicArtistPortfolioScreenState
       ],
     ),
   );
+}
+
+
+class PublicArtistProfileScreen extends StatefulWidget {
+  const PublicArtistProfileScreen({super.key, required this.artistUserId});
+  final int artistUserId;
+
+  @override
+  State<PublicArtistProfileScreen> createState() =>
+      _PublicArtistProfileScreenState();
+}
+
+class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  Map<String, dynamic>? _profile;
+  String? _token;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      _token ??= await _storage.readToken();
+      if (_token == null) {
+        throw ApiException('Session nahi mila. Dobara login karein.');
+      }
+      final profile = await _api.getPublicArtistProfile(
+        _token!,
+        widget.artistUserId,
+      );
+      if (mounted) setState(() => _profile = profile);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is ApiException
+            ? e.message
+            : 'Artist profile load nahi ho paayi.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Map<String, String>? _imageHeaders(String url) {
+    final token = _token;
+    final imageUri = Uri.tryParse(url);
+    final apiUri = Uri.tryParse(ApiService.baseUrl);
+    if (token == null || imageUri == null || apiUri == null ||
+        imageUri.scheme != apiUri.scheme ||
+        imageUri.host != apiUri.host ||
+        imageUri.port != apiUri.port) {
+      return null;
+    }
+    return {'Authorization': 'Bearer ' + token};
+  }
+
+  Widget _section(String title, String value, IconData icon) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Card(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(value),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = _profile;
+    final portfolio = profile?['portfolio'] is List
+        ? List<Map<String, dynamic>>.from(
+            (profile!['portfolio'] as List).map(
+              (item) => Map<String, dynamic>.from(item as Map),
+            ),
+          )
+        : <Map<String, dynamic>>[];
+    final name = profile?['artist_name'] as String? ?? 'Artist Profile';
+    final category = profile?['category'] as String? ?? 'Talent';
+    final city = profile?['city'] as String? ?? '';
+    final experience = profile?['experience_years'] as int? ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(name)),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _load,
+                          child: const Text('RETRY'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : profile == null
+                  ? const Center(child: Text('Public profile available nahi hai.'))
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const CircleAvatar(
+                                  radius: 30,
+                                  child: Icon(Icons.person, size: 34),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  name,
+                                  style: Theme.of(context).textTheme.headlineSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(category + (city.isEmpty ? '' : ' • ' + city)),
+                                if (experience > 0) ...[
+                                  const SizedBox(height: 8),
+                                  Text('Experience: $experience years'),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        _section(
+                          'Professional Bio',
+                          profile['bio'] as String? ?? '',
+                          Icons.badge_outlined,
+                        ),
+                        _section(
+                          'Skills',
+                          profile['skills'] as String? ?? '',
+                          Icons.stars_outlined,
+                        ),
+                        _section(
+                          'Languages',
+                          profile['languages'] as String? ?? '',
+                          Icons.language,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'PUBLIC PORTFOLIO',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        ...portfolio.map((item) {
+                          final type = item['media_type'] as String? ?? '';
+                          final url = item['media_url'] as String? ?? '';
+                          final description =
+                              item['description'] as String? ?? '';
+                          return Card(
+                            child: ListTile(
+                              leading: type == 'photo' && url.isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        url,
+                                        width: 64,
+                                        height: 64,
+                                        fit: BoxFit.cover,
+                                        headers: _imageHeaders(url),
+                                        errorBuilder: (_, __, ___) =>
+                                            const SizedBox(
+                                          width: 64,
+                                          height: 64,
+                                          child: Icon(Icons.broken_image_outlined),
+                                        ),
+                                      ),
+                                    )
+                                  : const CircleAvatar(
+                                      child: Icon(Icons.play_circle_outline),
+                                    ),
+                              title: Text(
+                                item['title'] as String? ?? 'Portfolio work',
+                              ),
+                              subtitle: description.isEmpty
+                                  ? Text(type.toUpperCase())
+                                  : Text(type.toUpperCase() + ' • ' + description),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+    );
+  }
 }
 
 
