@@ -81,6 +81,7 @@ def test_artist_follow_unfollow_and_counts_are_idempotent():
             assert unfollowed.json()["fans_count"] == 1
             assert unfollowed.json()["is_following"] is False
 
+            current["user"] = artist
             self_follow = client.post(f"/api/v1/profile/artists/{artist.id}/follow")
             assert self_follow.status_code == 400
 
