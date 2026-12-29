@@ -68,3 +68,36 @@ def test_hirer_coach_suggests_organization_completion():
     assert any("organization name" in tip.lower() for tip in tips)
     assert any("role responsibilities" in tip.lower() for tip in tips)
     assert all("age range" not in tip.lower() for tip in tips)
+
+
+
+def test_artist_match_rewards_relevant_listed_skills_and_languages():
+    score, reasons = score_artist_for_project(
+        artist_category="Performer",
+        artist_city="Lucknow",
+        portfolio_count=0,
+        project_category="Performer",
+        project_city="Delhi",
+        project_text="Seeking a dancer fluent in Hindi and classical dance for a stage show.",
+        artist_skills="Classical dance, choreography",
+        artist_languages="Hindi, English",
+    )
+    assert score == 75
+    assert any("Relevant listed skills" in reason for reason in reasons)
+    assert any("listed language" in reason for reason in reasons)
+
+
+def test_artist_match_does_not_reward_unmentioned_skills_or_languages():
+    score, reasons = score_artist_for_project(
+        artist_category=None,
+        artist_city=None,
+        portfolio_count=0,
+        project_category="Actor",
+        project_city="Mumbai",
+        project_text="Seeking an actor for a short film.",
+        artist_skills="Cooking, accounting",
+        artist_languages="French",
+    )
+    assert score == 0
+    assert not any("Relevant listed skills" in reason for reason in reasons)
+    assert not any("listed language" in reason for reason in reasons)
