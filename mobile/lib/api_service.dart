@@ -203,6 +203,19 @@ class ApiService {
     token: token, body: {'decision': decision},
   );
 
+  Future<List<Map<String, dynamic>>> getAdminRiskSignals(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/admin/risk-signals'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Risk signals load nahi ho paaye.');
+  }
+
   Future<List<Map<String, dynamic>>> getPendingPhotoVerifications(
     String token,
   ) async {
