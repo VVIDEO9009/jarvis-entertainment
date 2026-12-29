@@ -2376,6 +2376,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
+  int _followersCount = 0;
+  int _fansCount = 0;
   String? _email;
   String? _error;
 
@@ -2414,7 +2416,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _city.text = data['city'] as String? ?? '';
         final details = await _api.getArtistProfileDetails(token);
         final visibility = await _api.getArtistProfileVisibility(token);
+        final social = await _api.getArtistSocialStats(token, user['id'] as int);
         _profilePublic = visibility['is_public'] as bool? ?? true;
+        _followersCount = social['followers_count'] as int? ?? 0;
+        _fansCount = social['fans_count'] as int? ?? 0;
         _experienceYears.text = (details['experience_years'] ?? 0).toString();
         _skills.text = details['skills'] as String? ?? '';
         _bio.text = details['bio'] as String? ?? '';
@@ -2568,6 +2573,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
+                  if (widget.isArtist) ...[
+                    const SizedBox(height: 12),
+                    JarvisGlassCard(
+                      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  '$_followersCount',
+                                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                const Text('Followers', style: TextStyle(color: Colors.white70)),
+                              ],
+                            ),
+                          ),
+                          Container(width: 1, height: 42, color: Colors.white24),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  '$_fansCount',
+                                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                const Text('Artist Fans', style: TextStyle(color: Colors.white70)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Text('Profile information', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 12),
