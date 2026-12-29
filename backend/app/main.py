@@ -1,13 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import models  # noqa: F401 - registers SQLAlchemy models
+from .database import Base, engine
+from .routes_auth import router as auth_router
+
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
     description="API for the JARVIS ENTERTAINMENT artist and casting marketplace.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
-# Development-friendly CORS. Restrict allowed origins before production deployment.
+# Development-only CORS. Set explicit trusted origins before production deployment.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -16,13 +20,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
+
+
+@app.on_event("startup")
+def create_development_tables():
+    # Convenience for local development. Use Alembic migrations in production.
+    Base.metadata.create_all(bind=engine)
+
 
 @app.get("/")
 async def root():
     return {
         "app": "JARVIS ENTERTAINMENT",
         "status": "running",
-        "version": "0.1.0",
+        "version": "0.2.0",
     }
 
 
