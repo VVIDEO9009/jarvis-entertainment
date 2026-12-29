@@ -1375,6 +1375,7 @@ class _AiAuditionPreparationScreenState
   String? _level;
   Map<String, dynamic>? _result;
   bool _loading = false;
+  bool _allowExternalAi = false;
   String? _error;
 
   @override
@@ -1444,6 +1445,7 @@ class _AiAuditionPreparationScreenState
         scriptExcerpt: _script.text.trim(),
         auditionFormat: _format,
         experienceLevel: _level,
+        allowExternalAi: _allowExternalAi,
       );
       if (mounted) setState(() => _result = result);
     } catch (e) {
@@ -1587,6 +1589,7 @@ class _AiAuditionPreparationScreenState
                 _category = 'Acting';
                 _format = 'Self-tape';
                 _level = null;
+                _allowExternalAi = false;
                 _result = null;
                 _error = null;
               });
@@ -1758,6 +1761,23 @@ class _AiAuditionPreparationScreenState
                                   ? 'Kam se kam 10 characters ka scene likhein' : null,
                               ),
                             ],
+                          ),
+                        ),
+                        const SizedBox(height: 11),
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _allowExternalAi,
+                            onChanged: _loading ? null : (value) => setState(
+                              () => _allowExternalAi = value ?? false),
+                            title: const Text('Allow external AI for this request',
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                            subtitle: const Text(
+                              'Optional. If enabled, this script excerpt and audition details may be sent to the configured AI provider. Off by default; local guidance remains available.',
+                              style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.35)),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            activeColor: const Color(0xFFB69AFF),
                           ),
                         ),
                         const SizedBox(height: 11),
@@ -1990,6 +2010,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = true;
+  bool _allowExternalAi = false;
   String? _error;
   List<String> _tips = [];
   List<Map<String, dynamic>> _recommendations = [];
@@ -2005,7 +2026,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     try {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
-      final coach = await _api.getAiProfileCoaching(token);
+      final coach = await _api.getAiProfileCoaching(
+        token, allowExternalAi: _allowExternalAi);
       final rawTips = coach['tips'];
       final tips = rawTips is List
           ? rawTips.whereType<String>().map((e) => e.trim()).where((e) => e.isNotEmpty).toList()
@@ -2122,6 +2144,24 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      JarvisGlassCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _allowExternalAi,
+                          onChanged: (value) => setState(() {
+                            _allowExternalAi = value ?? false;
+                          }),
+                          title: const Text('Allow external AI enhancement',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          subtitle: const Text(
+                            'Optional. Only minimized profile details are sent to the configured provider. Off by default.',
+                            style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.35)),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: const Color(0xFFB69AFF),
                         ),
                       ),
                       const SizedBox(height: 16),
