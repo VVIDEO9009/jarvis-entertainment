@@ -896,16 +896,104 @@ class _RoleDashboardState extends State<RoleDashboard> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Namaste, $name', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(isArtist
-            ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
-            : 'Artists discover karein aur apne casting projects manage karein.'),
-          const SizedBox(height: 24),
-          _DashboardTile(
+      body: JarvisGlassBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: [
+            JarvisGlassCard(
+              margin: const EdgeInsets.only(bottom: 22),
+              padding: const EdgeInsets.all(20),
+              borderRadius: 26,
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFB28AFF), Color(0xFF6C4DCA)],
+                      ),
+                      border: Border.all(color: Colors.white.withOpacity(.45)),
+                    ),
+                    child: Center(
+                      child: Text(
+                        name.trim().isEmpty ? 'J' : name.trim()[0].toUpperCase(),
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'NAMASTE,',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.white70,
+                            letterSpacing: 1.8,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          isArtist ? 'Your creative journey starts here.' : 'Discover talent. Create opportunities.',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    isArtist ? Icons.auto_awesome : Icons.movie_filter_outlined,
+                    size: 30,
+                    color: const Color(0xFFD8C5FF),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 10),
+              child: Row(
+                children: [
+                  Text(
+                    'YOUR WORKSPACE',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_unreadNotifications > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFB28AFF).withOpacity(.18),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: Text(
+                        '$_unreadNotifications new',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _DashboardTile(
             icon: Icons.person_outline,
             title: isArtist ? 'My Artist Profile' : 'Organization Profile',
             subtitle: 'Profile details aur information',
@@ -952,12 +1040,32 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => AiAssistantScreen(isArtist: isArtist))),
           ),
-          const JarvisGlassCard(child: ListTile(
-            leading: Icon(Icons.shield_outlined),
-            title: Text('Secure Casting Communication'),
-            subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
-          )),
-        ],
+            JarvisGlassCard(
+              margin: const EdgeInsets.only(top: 8, bottom: 4),
+              padding: const EdgeInsets.all(15),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.shield_moon_outlined, color: Color(0xFF8DE8CC), size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Safe connections, better opportunities', style: TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Chat sirf project application ke andar karein. OTP, password ya private contact details share na karein.',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70, height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2605,13 +2713,55 @@ class _DashboardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => JarvisGlassCard(
-    margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(icon, size: 28),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+    margin: const EdgeInsets.only(bottom: 11),
+    borderRadius: 19,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(19),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  color: const Color(0xFFB28AFF).withOpacity(.16),
+                  border: Border.all(color: Colors.white.withOpacity(.18)),
+                ),
+                child: Icon(icon, size: 23, color: const Color(0xFFE0D2FF)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white70,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Colors.white60),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
