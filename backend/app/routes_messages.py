@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import CastingApplication, CastingMessage, CastingProject, User
+from .models import CastingApplication, CastingMessage, CastingMessageReport, CastingProject, User
 
 router = APIRouter(prefix="/api/v1/casting-applications", tags=["controlled casting communication"])
 
@@ -107,3 +107,69 @@ def send_casting_message(
     db.commit()
     db.refresh(message)
     return message
+
+
+class CastingMessageReportCreate(BaseModel):
+    reason: str = Field(min_length=3, max_length=40)
+    details: str | None = Field(default=None, max_length=1000)
+
+
+class CastingMessageReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    message_id: int
+    reason: str
+    details: str | None
+    status: str
+    created_at: datetime
+
+
+@router.post("/{application_id}/messages/{message_id}/report",
+             response_model=CastingMessageReportResponse,
+             status_code=status.HTTP_201_CREATED)
+def report_casting_message(
+    application_id: int,
+    message_id: int,
+    payload: CastingMessageReportCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    application = get_participating_application(application_id, user, db)
+    message = (
+        db.query(CastingMessage)
+        .filter(
+            CastingMessage.id == message_id,
+            CastingMessage.application_id == application.id,
+        )
+        .first()
+    )
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found in this conversation.")
+    if message.sender_user_id == user.id:
+        raise HTTPException(status_code=422, detail="You cannot report your own message.")
+    existing = (
+        db.query(CastingMessageReport)
+        .filter(
+            CastingMessageReport.message_id == message.id,
+            CastingMessageReport.reporter_user_id == user.id,
+        )
+        .first()
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="You have already reported this message.")
+    reason = payload.reason.strip().lower()
+    allowed_reasons = {"harassment", "scam", "contact_sharing", "inappropriate", "other"}
+    if reason not in allowed_reasons:
+        raise HTTPException(status_code=422, detail="Choose a valid report reason.")
+    details = payload.details.strip() if payload.details else None
+    report = CastingMessageReport(
+        message_id=message.id,
+        reporter_user_id=user.id,
+        reason=reason,
+        details=details or None,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+    return report
