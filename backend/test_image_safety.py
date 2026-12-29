@@ -15,5 +15,9 @@ def test_detects_social_handle_and_contact_card():
     assert {"social_handle", "contact_card", "phone"}.issubset(findings)
 
 
+def test_detects_mecard_contact_card_payload():
+    assert "contact_card" in _contact_categories("MECARD:N:Artist;TEL:9876543210;")
+
+
 def test_allows_ordinary_portfolio_caption():
     assert _contact_categories("Classical dance performance, stage rehearsal, 2026") == set()
