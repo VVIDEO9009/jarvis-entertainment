@@ -228,6 +228,30 @@ def apply_to_casting_project(
     return application
 
 
+@router.patch("/{project_id}/applications/withdraw", response_model=CastingApplicationResponse)
+def withdraw_my_application(
+    project_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    application = db.query(CastingApplication).filter_by(
+        project_id=project_id, artist_user_id=user.id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Your application was not found.")
+    if application.status not in {"submitted", "shortlisted"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Only submitted or shortlisted applications can be withdrawn.",
+        )
+    application.status = "withdrawn"
+    db.commit()
+    db.refresh(application)
+    return application
+
+
 @router.get("/my-applications", response_model=list[ArtistApplicationResponse])
 def list_my_applications(
     user: User = Depends(get_current_user),
