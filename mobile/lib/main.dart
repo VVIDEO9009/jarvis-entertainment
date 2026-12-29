@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 
@@ -529,6 +530,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _chooseImage() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 90,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedImage = picked;
+        _type = 'photo';
+      });
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -798,6 +812,8 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
   final _description = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
+  final _picker = ImagePicker();
+  XFile? _selectedImage;
   String _type = 'photo';
   bool _public = true;
   bool _saving = false;
@@ -816,11 +832,19 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
     try {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      var mediaUrl = _url.text.trim();
+      if (_selectedImage != null) {
+        final uploaded = await _api.uploadPortfolioImage(
+          token: token,
+          filePath: _selectedImage!.path,
+        );
+        mediaUrl = uploaded['media_url'] as String;
+      }
       await _api.addPortfolioItem(
         token: token,
         title: _title.text,
         mediaType: _type,
-        mediaUrl: _url.text,
+        mediaUrl: mediaUrl,
         description: _description.text,
         isPublic: _public,
       );
@@ -844,7 +868,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           const Text(
-            'Filhaal publicly accessible media link add kar sakte hain. Direct photo/video upload aur camera capture agle step mein banega.',
+            'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
           ),
           const SizedBox(height: 20),
           TextFormField(
@@ -867,11 +891,23 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
             },
           ),
           const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _saving ? null : _chooseImage,
+            icon: const Icon(Icons.photo_library_outlined),
+            label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
+          ),
+          if (_selectedImage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Selected: ${_selectedImage!.name}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          const SizedBox(height: 12),
           TextFormField(
             controller: _url,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Media URL *'),
+            decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
             validator: (v) {
+              if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
               final uri = Uri.tryParse((v ?? '').trim());
               if (uri == null || !uri.hasScheme ||
                   (uri.scheme != 'https' && uri.scheme != 'http') ||
