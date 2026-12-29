@@ -26,6 +26,7 @@ jobs:
         working-directory: backend
         env:
           JWT_SECRET: ci-only-test-secret
+          PYTHONPATH: .
         run: pytest -q
 
   flutter:
