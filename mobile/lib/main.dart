@@ -2079,13 +2079,49 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
                     children: [
-                      const JarvisGlassCard(
-                        child: ListTile(
-                          leading: Icon(Icons.auto_awesome),
-                          title: Text('JARVIS AI Insights'),
-                          subtitle: Text(
-                            'Smart recommendations to support your decisions. You remain in control.',
-                          ),
+                      JarvisGlassCard(
+                        padding: const EdgeInsets.all(17),
+                        borderRadius: 22,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 51,
+                              height: 51,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF7957C8), Color(0xFF237D83)],
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.white.withOpacity(.22)),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF9B78FF).withOpacity(.20),
+                                    blurRadius: 16,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(Icons.auto_awesome_rounded,
+                                color: Colors.white, size: 26),
+                            ),
+                            const SizedBox(width: 13),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('JARVIS AI Insights',
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    'Smart recommendations to support your decisions. You remain in control.',
+                                    style: TextStyle(color: Colors.white70, height: 1.35),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 16),
