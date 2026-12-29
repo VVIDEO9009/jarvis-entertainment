@@ -126,3 +126,11 @@ def test_wallet_ledger_entries_cannot_be_updated_or_deleted(db):
         session.commit()
     session.rollback()
     assert session.query(WalletLedgerEntry).count() == 1
+
+
+
+def test_wallet_foreign_keys_restrict_deletion_of_financial_records():
+    user_fk = next(iter(WalletAccount.__table__.c.user_id.foreign_keys))
+    wallet_fk = next(iter(WalletLedgerEntry.__table__.c.wallet_id.foreign_keys))
+    assert user_fk.ondelete == "RESTRICT"
+    assert wallet_fk.ondelete == "RESTRICT"
