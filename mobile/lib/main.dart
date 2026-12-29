@@ -116,7 +116,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _field(_email, 'Email address *', keyboardType: TextInputType.emailAddress,
           validator: (v) {
             if (v == null || v.trim().isEmpty) return 'Email zaroori hai';
-            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+.hasMatch(v.trim())) return 'Valid email likhein';
+            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Valid email likhein';
             return null;
           }),
         const SizedBox(height: 14),
