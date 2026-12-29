@@ -2874,3 +2874,178 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
     ),
   );
 }
+
+
+class ArtistAvailabilityScreen extends StatefulWidget {
+  const ArtistAvailabilityScreen({super.key});
+
+  @override
+  State<ArtistAvailabilityScreen> createState() => _ArtistAvailabilityScreenState();
+}
+
+class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _note = TextEditingController();
+  DateTime _selectedDate = DateTime.now();
+  String _status = 'available';
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  List<Map<String, dynamic>> _entries = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  String _dateKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final rows = await _api.getArtistAvailability(await _token());
+      if (!mounted) return;
+      setState(() => _entries = rows);
+    } catch (e) {
+      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Availability load nahi ho paayi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _chooseDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate.isBefore(DateTime.now())
+          ? DateTime.now() : _selectedDate,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 366)),
+    );
+    if (picked != null && mounted) setState(() => _selectedDate = picked);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await _api.setArtistAvailability(
+        token: await _token(),
+        date: _dateKey(_selectedDate),
+        status: _status,
+        note: _note.text,
+      );
+      _note.clear();
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Availability save ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> item) async {
+    try {
+      await _api.deleteArtistAvailability(
+        token: await _token(), availabilityId: item['id'] as int,
+      );
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Availability Calendar'),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('Casting teams ko batayein ki aap kis din available hain ya busy. Aapki dates private rahengi jab tak availability sharing feature enable na ho.'),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: _chooseDate,
+              icon: const Icon(Icons.calendar_today),
+              label: Text(_dateKey(_selectedDate)),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _status,
+              decoration: const InputDecoration(labelText: 'Availability status'),
+              items: const [
+                DropdownMenuItem(value: 'available', child: Text('Available')),
+                DropdownMenuItem(value: 'unavailable', child: Text('Busy / Unavailable')),
+              ],
+              onChanged: (value) { if (value != null) setState(() => _status = value); },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLength: 500,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Note (optional)',
+                hintText: 'e.g. Morning only',
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'SAVING...' : 'SAVE DATE'),
+            ),
+            const SizedBox(height: 24),
+            Text('Saved dates', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (_error != null) Text(_error!),
+            if (_entries.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text('Abhi koi date save nahi hai.'),
+              ),
+            ..._entries.map((item) {
+              final available = item['status'] == 'available';
+              return Card(
+                child: ListTile(
+                  leading: Icon(
+                    available ? Icons.event_available : Icons.event_busy,
+                    color: available ? Colors.green : Colors.orange,
+                  ),
+                  title: Text(item['available_date'] as String? ?? ''),
+                  subtitle: Text(
+                    (available ? 'Available' : 'Busy / Unavailable') +
+                    ((item['note'] as String?)?.isNotEmpty == true ? '\n${item['note']}' : ''),
+                  ),
+                  isThreeLine: (item['note'] as String?)?.isNotEmpty == true,
+                  trailing: IconButton(
+                    tooltip: 'Remove date',
+                    onPressed: () => _delete(item),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+  );
+}
