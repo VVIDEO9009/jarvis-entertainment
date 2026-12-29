@@ -1,0 +1,136 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.dependencies import get_current_user
+from app.main import app
+from app.models import CastingApplication, CastingProject, User
+
+
+def test_mutual_completion_unlocks_one_review_per_participant():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+    hirer = User(
+        full_name="Review Hirer",
+        email="review-hirer@example.test",
+        password_hash="test-hash",
+        role="hirer",
+        is_active=True,
+    )
+    artist = User(
+        full_name="Review Artist",
+        email="review-artist@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    outsider = User(
+        full_name="Outside User",
+        email="review-outsider@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    db.add_all([hirer, artist, outsider])
+    db.commit()
+    db.refresh(hirer)
+    db.refresh(artist)
+    db.refresh(outsider)
+    project = CastingProject(
+        hirer_user_id=hirer.id,
+        title="Completed Film Role",
+        category="Actor",
+        description="A completed engagement used to verify mutual ratings.",
+        city="Ayodhya",
+        status="closed",
+    )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    application = CastingApplication(
+        project_id=project.id,
+        artist_user_id=artist.id,
+        message="I completed the selected role.",
+        status="selected",
+    )
+    db.add(application)
+    db.commit()
+    db.refresh(application)
+
+    current = {"user": hirer}
+
+    def override_db():
+        session = TestingSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: current["user"]
+    base = f"/api/v1/casting-applications/{application.id}"
+    try:
+        with TestClient(app) as client:
+            premature = client.post(f"{base}/reviews", json={"rating": 5, "comment": "Great"})
+            assert premature.status_code == 409
+
+            first = client.post(f"{base}/completion/confirm")
+            assert first.status_code == 200
+            assert first.json()["hirer_confirmed"] is True
+            assert first.json()["artist_confirmed"] is False
+            assert first.json()["completed"] is False
+
+            # Repeated confirmation is idempotent.
+            repeated = client.post(f"{base}/completion/confirm")
+            assert repeated.status_code == 200
+            assert repeated.json()["completed"] is False
+
+            current["user"] = outsider
+            forbidden = client.post(f"{base}/completion/confirm")
+            assert forbidden.status_code == 403
+
+            current["user"] = artist
+            second = client.post(f"{base}/completion/confirm")
+            assert second.status_code == 200
+            assert second.json()["completed"] is True
+
+            artist_review = client.post(
+                f"{base}/reviews",
+                json={"rating": 4, "comment": "Professional and punctual."},
+            )
+            assert artist_review.status_code == 201
+            assert artist_review.json()["reviewee_user_id"] == hirer.id
+
+            duplicate = client.post(f"{base}/reviews", json={"rating": 5})
+            assert duplicate.status_code == 409
+
+            current["user"] = hirer
+            hirer_review = client.post(
+                f"{base}/reviews",
+                json={"rating": 5, "comment": "Excellent performance."},
+            )
+            assert hirer_review.status_code == 201
+            assert hirer_review.json()["reviewee_user_id"] == artist.id
+
+            summary = client.get(f"/api/v1/users/{artist.id}/ratings")
+            assert summary.status_code == 200
+            assert summary.json()["average_rating"] == 5.0
+            assert summary.json()["review_count"] == 1
+
+            invalid_rating = client.post(
+                f"{base}/reviews",
+                json={"rating": 6},
+            )
+            assert invalid_rating.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(bind=engine)
