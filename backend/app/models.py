@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, event, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -535,3 +535,14 @@ class WalletLedgerEntry(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
+
+
+@event.listens_for(WalletLedgerEntry, "before_update")
+def _prevent_wallet_ledger_update(mapper, connection, target):
+    raise ValueError("Wallet ledger entries are append-only and cannot be updated.")
+
+
+@event.listens_for(WalletLedgerEntry, "before_delete")
+def _prevent_wallet_ledger_delete(mapper, connection, target):
+    raise ValueError("Wallet ledger entries are append-only and cannot be deleted.")
