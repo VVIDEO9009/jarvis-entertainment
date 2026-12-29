@@ -327,10 +327,34 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              const Text('Apni details bhariye. * wale fields zaroori hain.'),
-              const SizedBox(height: 24),
+              JarvisGlassCard(
+                padding: const EdgeInsets.all(18),
+                borderRadius: 22,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48, height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0x3327D7C4),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(_isArtist ? Icons.mic_external_on_outlined : Icons.movie_filter_outlined,
+                        color: const Color(0xFFD8C5FF), size: 26),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        const Text('Apni details bhariye. * wale fields zaroori hain.',
+                          style: TextStyle(color: Colors.white70, height: 1.35)),
+                      ],
+                    )),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
               _field(_name, 'Full name *',
                 validator: (v) => v == null || v.trim().length < 2
                   ? 'Kam se kam 2 characters likhein' : null),
@@ -483,10 +507,23 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text('Email verification', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            Text('6-digit code ' + widget.email + ' par bheja gaya hai. Code 10 minutes tak valid rahega.'),
-            const SizedBox(height: 24),
+            JarvisGlassCard(
+              padding: const EdgeInsets.all(18),
+              borderRadius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.mark_email_read_outlined, size: 34, color: Color(0xFFD8C5FF)),
+                  const SizedBox(height: 10),
+                  Text('Email verification',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Text('6-digit code ' + widget.email + ' par bheja gaya hai. Code 10 minutes tak valid rahega.',
+                    style: const TextStyle(color: Colors.white70, height: 1.4)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
             TextFormField(
               controller: _code,
               keyboardType: TextInputType.number,
@@ -736,9 +773,31 @@ class _LoginScreenState extends State<LoginScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Welcome back',
-            style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 24),
+          JarvisGlassCard(
+            padding: const EdgeInsets.all(18),
+            borderRadius: 22,
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 25,
+                  backgroundColor: Color(0x3327D7C4),
+                  child: Icon(Icons.lock_open_rounded, color: Color(0xFFD8C5FF)),
+                ),
+                const SizedBox(width: 13),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Welcome back',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    const Text('Login karke apne JARVIS workspace par jaayein.',
+                      style: TextStyle(color: Colors.white70)),
+                  ],
+                )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
           TextFormField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
