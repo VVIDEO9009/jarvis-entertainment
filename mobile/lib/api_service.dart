@@ -295,6 +295,39 @@ class ApiService {
     'DELETE', '/api/v1/profile/artists/$artistUserId/follow', token: token,
   );
 
+  Future<Map<String, dynamic>> confirmCastingCompletion({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'POST', '/api/v1/casting-applications/$applicationId/completion/confirm',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> getCastingCompletion({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'GET', '/api/v1/casting-applications/$applicationId/completion',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> createCastingReview({
+    required String token,
+    required int applicationId,
+    required int rating,
+    String? comment,
+  }) => _send(
+    'POST', '/api/v1/casting-applications/$applicationId/reviews',
+    token: token,
+    body: {'rating': rating, 'comment': _emptyToNull(comment)},
+  );
+
+  Future<Map<String, dynamic>> getUserRatingSummary(
+    int userId, {int offset = 0, int limit = 20}
+  ) => _send(
+    'GET', '/api/v1/users/$userId/ratings?offset=$offset&limit=$limit',
+  );
+
   Future<Map<String, dynamic>> updateProfilePhoto({
     required String token,
     required int uploadId,
