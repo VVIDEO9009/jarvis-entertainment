@@ -1,7 +1,7 @@
 """OCR and QR inspection for contact-detail leakage in uploaded portfolio images.
 
-Requires the Tesseract OCR binary at the host level and Python OpenCV/pytesseract.
-The scanner deliberately returns categories only; it never logs or stores extracted text.
+Requires Tesseract and its language data at the host level plus Python OpenCV/pytesseract.
+The scanner returns categories only; it never logs or stores extracted text.
 """
 import re
 from io import BytesIO
@@ -11,11 +11,12 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
-_URL = re.compile(r"(?i)(?:https?://|www\.)\S+|\b(?:wa\.me|t\.me)/\S+")
-_EMAIL = re.compile(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b")
-_PHONE = re.compile(r"(?<!\w)(?:\+?\d[\s().-]*){8,}(?!\w)")
-_SOCIAL = re.compile(r"(?i)\b(?:instagram|insta|whatsapp|telegram|facebook|snapchat)\b|(?<!\w)@[a-z0-9_.]{3,}")
-_VCARD = re.compile(r"(?i)(?:\bBEGIN:VCARD\b|\bTEL\s*[:=]|\bEMAIL\s*[:=]|\bMECARD\s*:)")
+_URL = re.compile(r"(?i)(?:https?://|www\\.)\\S+|\\b(?:wa\\.me|t\\.me)/\\S+")
+_EMAIL = re.compile(r"(?i)\\b[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}\\b")
+_PHONE = re.compile(r"(?<!\\w)(?:\\+?\\d[\\s().-]*){8,}(?!\\w)")
+_SOCIAL = re.compile(r"(?i)\\b(?:instagram|insta|whatsapp|telegram|facebook|snapchat)\\b|(?<!\\w)@[a-z0-9_.]{3,}")
+_VCARD = re.compile(r"(?i)(?:\\bBEGIN:VCARD\\b|\\bTEL\\s*[:=]|\\bEMAIL\\s*[:=]|\\bMECARD\\s*:)")
+_OCR_MAX_DIMENSION = 2200
 
 
 def _contact_categories(value: str) -> set[str]:
@@ -33,6 +34,24 @@ def _contact_categories(value: str) -> set[str]:
     return found
 
 
+def _available_ocr_languages() -> str:
+    """Prefer bilingual OCR when Hindi trained data is installed."""
+    languages = set(pytesseract.get_languages(config=""))
+    if "eng" not in languages:
+        raise RuntimeError("English Tesseract language data is required.")
+    return "eng+hin" if "hin" in languages else "eng"
+
+
+def _resize_for_ocr(image: np.ndarray) -> np.ndarray:
+    """Bound OCR CPU/memory cost without reducing QR scan input resolution."""
+    height, width = image.shape[:2]
+    largest = max(height, width)
+    if largest <= _OCR_MAX_DIMENSION:
+        return image
+    scale = _OCR_MAX_DIMENSION / largest
+    return cv2.resize(image, (max(1, int(width * scale)), max(1, int(height * scale))), interpolation=cv2.INTER_AREA)
+
+
 def scan_image_for_contact_data(image_bytes: bytes) -> list[str]:
     """Return contact-data categories found by OCR or QR decoding.
 
@@ -41,6 +60,7 @@ def scan_image_for_contact_data(image_bytes: bytes) -> list[str]:
     """
     try:
         pytesseract.get_tesseract_version()
+        ocr_languages = _available_ocr_languages()
         with Image.open(BytesIO(image_bytes)) as source:
             rgb = source.convert("RGB")
             image = cv2.cvtColor(np.array(rgb), cv2.COLOR_RGB2BGR)
@@ -56,7 +76,10 @@ def scan_image_for_contact_data(image_bytes: bytes) -> list[str]:
         if single:
             decoded.append(single)
 
-        ocr_text = pytesseract.image_to_string(image, config="--psm 11")
+        ocr_image = _resize_for_ocr(image)
+        ocr_text = pytesseract.image_to_string(
+            ocr_image, lang=ocr_languages, config="--psm 11"
+        )
     except Exception as exc:
         raise RuntimeError("Image contact scanner is unavailable.") from exc
 
