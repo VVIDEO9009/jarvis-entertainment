@@ -1295,6 +1295,7 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _applications = [];
+  List<Map<String, dynamic>> _aiMatches = [];
 
   @override
   void initState() {
@@ -1308,6 +1309,7 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
       _applications = await _api.getProjectApplications(token, widget.projectId);
+      _aiMatches = await _api.getAiArtistMatches(token, widget.projectId);
     } catch (e) {
       _error = e is ApiException ? e.message : 'Applications load nahi ho paayi.';
     } finally {
@@ -1348,6 +1350,7 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
               itemBuilder: (context, index) {
                 final a = _applications[index];
                 final current = a['status'] as String? ?? 'submitted';
+                final match = _aiMatches.where((m) => m['application_id'] == a['id']).firstOrNull;
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -1360,6 +1363,14 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                           title: Text(a['artist_name'] as String? ?? 'Artist'),
                           subtitle: Text(a['message'] as String? ?? ''),
                         ),
+                        if (match != null) ...[
+                          const SizedBox(height: 6),
+                          Chip(
+                            avatar: const Icon(Icons.auto_awesome, size: 16),
+                            label: Text('AI match: ${match['match_score']} / 100'),
+                          ),
+                          Text((match['reasons'] as List? ?? []).join(' ')),
+                        ],
                         Text('STATUS: ' + current.toUpperCase(),
                           style: Theme.of(context).textTheme.labelLarge),
                         const SizedBox(height: 8),
