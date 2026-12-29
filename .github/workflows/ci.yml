@@ -41,6 +41,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Java for Android builds
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configure Gradle cache
+        uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -76,6 +83,7 @@ jobs:
           retention-days: 7
       - name: Build Android debug APK
         working-directory: mobile
+        timeout-minutes: 20
         run: flutter build apk --debug
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
@@ -86,6 +94,7 @@ jobs:
           retention-days: 7
       - name: Build Android release APK
         working-directory: mobile
+        timeout-minutes: 20
         run: flutter build apk --release
       - name: Upload Android release APK
         uses: actions/upload-artifact@v4
