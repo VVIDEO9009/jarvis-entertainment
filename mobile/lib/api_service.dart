@@ -587,6 +587,42 @@ class ApiService {
       token: token, body: {'body': body.trim()});
 
 
+  Future<Map<String, dynamic>> getCastingBlockStatus({
+    required String token,
+    required int applicationId,
+  }) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/casting-applications/$applicationId/block-status'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map) {
+      return Map<String, dynamic>.from(decoded);
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Block status load nahi ho paaya.');
+  }
+
+  Future<Map<String, dynamic>> blockCastingParticipant({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'POST',
+    '/api/v1/casting-applications/$applicationId/block',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> unblockCastingParticipant({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'DELETE',
+    '/api/v1/casting-applications/$applicationId/block',
+    token: token,
+  );
+
   Future<Map<String, dynamic>> reportCastingMessage({
     required String token,
     required int applicationId,
