@@ -640,10 +640,23 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Forgot password?', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 12),
-          const Text('Apne verified email par one-time reset code mangwayein.'),
-          const SizedBox(height: 24),
+          JarvisGlassCard(
+            padding: const EdgeInsets.all(18),
+            borderRadius: 22,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.password_rounded, size: 34, color: Color(0xFFD8C5FF)),
+                const SizedBox(height: 10),
+                Text('Forgot password?',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 7),
+                const Text('Apne verified email par one-time reset code mangwayein.',
+                  style: TextStyle(color: Colors.white70, height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
