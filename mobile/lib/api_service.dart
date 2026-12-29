@@ -774,6 +774,18 @@ class ApiService {
     },
   );
 
+  Future<Map<String, dynamic>> respondToAudition({
+    required String token,
+    required int projectId,
+    required int applicationId,
+    required String response,
+  }) => _send(
+    'PATCH',
+    '/api/v1/casting-projects/$projectId/applications/$applicationId/audition/response',
+    token: token,
+    body: {'status': response},
+  );
+
   Future<void> cancelAudition({
     required String token,
     required int projectId,
