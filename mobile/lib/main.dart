@@ -415,9 +415,7 @@ class RoleDashboard extends StatelessWidget {
               ? () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => const PortfolioScreen(),
                 ))
-              : () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const PublicArtistPortfolioScreen(),
-                )),
+              : null,
           ),
           _DashboardTile(
             icon: isArtist ? Icons.work_outline : Icons.search,
@@ -425,6 +423,11 @@ class RoleDashboard extends StatelessWidget {
             subtitle: isArtist
               ? 'Relevant projects aur auditions dekhein'
               : 'Talent categories mein artists search karein',
+            onTap: isArtist
+              ? null
+              : () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const PublicArtistPortfolioScreen(),
+                )),
           ),
           _DashboardTile(
             icon: Icons.chat_bubble_outline,
