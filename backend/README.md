@@ -87,7 +87,7 @@ This is a development-only local storage implementation. Before production, move
 
 ## Important before production
 
-This is an initial development implementation, not a production-ready system. Email/phone verification, password reset, login throttling, refresh-token/session revocation, monitoring, secure admin provisioning, and security tests are still required before public launch. Alembic configuration is now present under `alembic.ini` and `migrations/`, but there is deliberately no baseline revision yet: inspect and back up each target database before creating or applying a baseline. `create_all` remains a local-development convenience and does not migrate existing production tables. Do not commit secrets or real user data.
+This is an initial development implementation, not a production-ready system. Email verification and login throttling now have additive migrations; phone verification, password reset, refresh-token/session revocation, monitoring, secure admin provisioning, and the remaining security tests are still required before public launch. Alembic configuration is present under `alembic.ini` and `migrations/`, but a full baseline revision is deliberately deferred: inspect and back up each target database before creating or applying one. `create_all` remains a local-development convenience and does not migrate existing production tables. Do not commit secrets or real user data.
 
 ### Database migrations
 
