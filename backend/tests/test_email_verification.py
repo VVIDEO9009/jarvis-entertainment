@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -198,5 +197,17 @@ def test_resend_respects_cooldown_and_rotates_expired_delivery(monkeypatch):
             "code": sent_codes[1][1],
         })
         assert new_code.status_code == 200
+    finally:
+        _cleanup(client, engine)
+
+
+def test_verification_requests_are_rate_limited_per_source_ip(monkeypatch):
+    client, testing_session, engine, sent_codes = _setup(monkeypatch)
+    try:
+        for attempt in range(10):
+            response = client.post("/api/v1/auth/resend-verification", json={
+                "email": f"unknown-{attempt}@example.com",
+            })
+            assert response.status_code == (429 if attempt == 9 else 200)
     finally:
         _cleanup(client, engine)
