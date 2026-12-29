@@ -3005,7 +3005,7 @@ class AdminUserDetailsScreen extends StatelessWidget {
             ...profile.entries.map((entry) => _row(context,
               entry.key.replaceAll('_', ' '), entry.value)),
           ]),
-        )),
+        ),
         const SizedBox(height: 12),
         Text('Photo Verification', style: Theme.of(context).textTheme.titleLarge),
         JarvisGlassCard(child: Padding(
