@@ -130,6 +130,9 @@ jobs:
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
+      - name: Generate iOS platform scaffold
+        working-directory: mobile
+        run: flutter create --platforms=ios .
       - name: Build iOS without code signing
         working-directory: mobile
         run: flutter build ios --no-codesign
