@@ -3405,7 +3405,8 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _load(),
                       decoration: const InputDecoration(
-                        labelText: 'Project title',
+                        labelText: 'Search casting briefs',
+                        hintText: 'Title, role, city, skills or audition details',
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
