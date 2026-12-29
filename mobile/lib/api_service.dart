@@ -30,6 +30,14 @@ class ApiService {
     required String email, required String password,
   }) => _post('/api/v1/auth/login', {'email': email, 'password': password});
 
+  Future<Map<String, dynamic>> verifyEmail({
+    required String email, required String code,
+  }) => _post('/api/v1/auth/verify-email', {'email': email, 'code': code});
+
+  Future<Map<String, dynamic>> resendEmailVerification({
+    required String email,
+  }) => _post('/api/v1/auth/resend-verification', {'email': email});
+
 
   Future<bool> isAdmin(String token) async {
     try {
