@@ -301,7 +301,7 @@ def verify_email(payload: VerifyEmailRequest, request: Request, db: Session = De
     db.delete(record)
     db.commit()
     db.refresh(user)
-    token = create_access_token(str(user.id), user.role)
+    token = create_access_token(str(user.id), user.role, user.token_version)
     return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
 
 
@@ -382,5 +382,5 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     # A successful authentication clears both counters for this request.
     db.execute(delete(AuthLoginAttempt).where(AuthLoginAttempt.bucket_key.in_(bucket_keys)))
     db.commit()
-    token = create_access_token(str(user.id), user.role)
+    token = create_access_token(str(user.id), user.role, user.token_version)
     return AuthResponse(access_token=token, user=UserResponse.model_validate(user))
