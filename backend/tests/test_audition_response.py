@@ -53,7 +53,7 @@ def test_only_application_artist_can_accept_or_decline_scheduled_audition():
     )
     db.add(invitation)
     db.commit()
-    current = {"user": artist}
+    current = {"user": hirer}
 
     def override_db():
         session = TestingSession()
@@ -71,7 +71,7 @@ def test_only_application_artist_can_accept_or_decline_scheduled_audition():
                 f"{application.id}/audition/response"
             )
             forbidden = client.patch(url, json={"status": "accepted"})
-            assert forbidden.status_code == 404
+            assert forbidden.status_code == 403
 
             current["user"] = other_artist
             wrong_artist = client.patch(url, json={"status": "accepted"})
