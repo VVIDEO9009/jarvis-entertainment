@@ -39,50 +39,71 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.movie_creation_outlined, size: 76),
-              const SizedBox(height: 24),
-              Text(
-                'JARVIS ENTERTAINMENT',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Icon(Icons.person_add_alt_1_rounded, size: 46, color: Color(0xFFFF8BCF)),
+                  const SizedBox(height: 14),
+                  const Text('Create Your Account',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+                  const SizedBox(height: 8),
+                  Text('Choose how you want to use JARVIS ENTERTAINMENT',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withOpacity(.75))),
+                  const SizedBox(height: 30),
+                  _GradientAuthButton(
+                    label: 'I AM AN ARTIST',
+                    onPressed: () => _openRegistration(context, 'artist'),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity, height: 54,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withOpacity(.5)),
+                        backgroundColor: Colors.white.withOpacity(.07),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: () => _openRegistration(context, 'hirer'),
+                      child: const Text('I WANT TO HIRE ARTISTS',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      Text('Already have an account? ',
+                        style: TextStyle(color: Colors.white.withOpacity(.75))),
+                      GestureDetector(
+                        onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const LoginScreen())),
+                        child: const Text('Sign In',
+                          style: TextStyle(color: Color(0xFFFFA4D9), fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text('Talent meets opportunity.',
-                style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 36),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => _openRegistration(context, 'artist'),
-                  child: const Text('I AM AN ARTIST'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => _openRegistration(context, 'hirer'),
-                  child: const Text('I WANT TO HIRE ARTISTS'),
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen())),
-                child: const Text('Already have an account? Login'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -354,7 +375,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 7),
                     Text('Sign in to continue your journey',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white.withValues(alpha: .76))),
+                      style: TextStyle(color: Colors.white.withOpacity(.76))),
                     const SizedBox(height: 30),
                     const _AuthLabel('Email Address'),
                     TextFormField(
@@ -398,12 +419,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
                     Row(children: [
-                      Expanded(child: Divider(color: Colors.white.withValues(alpha: .25))),
+                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('OR', style: TextStyle(color: Colors.white.withValues(alpha: .65))),
+                        child: Text('OR', style: TextStyle(color: Colors.white.withOpacity(.65))),
                       ),
-                      Expanded(child: Divider(color: Colors.white.withValues(alpha: .25))),
+                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
                     ]),
                     const SizedBox(height: 18),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -417,7 +438,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Wrap(
                       alignment: WrapAlignment.center,
                       children: [
-                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withValues(alpha: .75))),
+                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withOpacity(.75))),
                         GestureDetector(
                           onTap: () => Navigator.push(context,
                             MaterialPageRoute(builder: (_) => const WelcomeScreen())),
@@ -3743,7 +3764,7 @@ class AuthEntryScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(colors: [Color(0xFFFF75C8), Color(0xFF875BFF)]),
-                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withValues(alpha: .35), blurRadius: 28)],
+                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withOpacity(.35), blurRadius: 28)],
                     ),
                     child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 42),
                   ),
@@ -3753,7 +3774,7 @@ class AuthEntryScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 23, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Colors.white)),
                   const SizedBox(height: 10),
                   Text('Talent meets opportunity.',
-                    style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 15)),
+                    style: TextStyle(color: Colors.white.withOpacity(.75), fontSize: 15)),
                   const SizedBox(height: 34),
                   _GradientAuthButton(
                     label: 'CREATE ACCOUNT',
@@ -3766,9 +3787,9 @@ class AuthEntryScreen extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withValues(alpha: .55)),
+                        side: BorderSide(color: Colors.white.withOpacity(.55)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        backgroundColor: Colors.white.withValues(alpha: .07),
+                        backgroundColor: Colors.white.withOpacity(.07),
                       ),
                       onPressed: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => const LoginScreen())),
@@ -3778,7 +3799,7 @@ class AuthEntryScreen extends StatelessWidget {
                   const SizedBox(height: 22),
                   Text('A creative space for artists and hirers',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12)),
+                    style: TextStyle(color: Colors.white.withOpacity(.58), fontSize: 12)),
                 ],
               ),
             ),
@@ -3821,7 +3842,7 @@ class _GlowOrb extends StatelessWidget {
     child: Container(
       width: size, height: size,
       decoration: BoxDecoration(shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: color.withValues(alpha: .32), blurRadius: 85, spreadRadius: 18)]),
+        boxShadow: [BoxShadow(color: color.withOpacity(.32), blurRadius: 85, spreadRadius: 18)]),
     ),
   );
 }
@@ -3837,10 +3858,10 @@ class _FrostedPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .105),
+          color: Colors.white.withOpacity(.105),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withValues(alpha: .23)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))],
+          border: Border.all(color: Colors.white.withOpacity(.23)),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 35, offset: const Offset(0, 18))],
         ),
         child: child,
       ),
@@ -3860,13 +3881,13 @@ class _AuthLabel extends StatelessWidget {
 
 InputDecoration _glassInput(String hint, IconData icon) => InputDecoration(
   hintText: hint,
-  hintStyle: TextStyle(color: Colors.white.withValues(alpha: .55)),
+  hintStyle: TextStyle(color: Colors.white.withOpacity(.55)),
   prefixIcon: Icon(icon, color: Colors.white70),
   filled: true,
-  fillColor: Colors.white.withValues(alpha: .09),
+  fillColor: Colors.white.withOpacity(.09),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(15),
-    borderSide: BorderSide(color: Colors.white.withValues(alpha: .20)),
+    borderSide: BorderSide(color: Colors.white.withOpacity(.20)),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(15),
@@ -3893,7 +3914,7 @@ class _GradientAuthButton extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))],
+        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withOpacity(.3), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: ElevatedButton(
         onPressed: onPressed,
@@ -3918,9 +3939,9 @@ class _SocialStub extends StatelessWidget {
     child: Container(
       width: 48, height: 48,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .08),
+        color: Colors.white.withOpacity(.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: .18)),
+        border: Border.all(color: Colors.white.withOpacity(.18)),
       ),
       child: Icon(icon, color: Colors.white, size: 27),
     ),
