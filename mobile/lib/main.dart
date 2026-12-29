@@ -1169,7 +1169,6 @@ class _AiAuditionPreparationScreenState
   final _formKey = GlobalKey<FormState>();
   final _role = TextEditingController();
   final _script = TextEditingController();
-  final _experience = TextEditingController();
 
   static const _categories = [
     'Acting', 'Singing', 'Dancing', 'Modelling', 'Voice Over', 'Anchoring',
@@ -1189,7 +1188,6 @@ class _AiAuditionPreparationScreenState
   void dispose() {
     _role.dispose();
     _script.dispose();
-    _experience.dispose();
     super.dispose();
   }
 
@@ -1455,9 +1453,9 @@ class _AiAuditionPreparationScreenState
                       Expanded(child: Text('Build your practice guide',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800, fontSize: 19))),
-                      const Text('STEP 01 / 03',
+                      const Text('PREPARE • PRACTISE • REVIEW',
                         style: TextStyle(color: Color(0xFFCDBBFF),
-                          fontSize: 10, letterSpacing: 1,
+                          fontSize: 9, letterSpacing: .6,
                           fontWeight: FontWeight.w800)),
                     ],
                   ),
@@ -1641,8 +1639,12 @@ class _AiAuditionPreparationScreenState
                                       fontSize: 10, letterSpacing: 1.2,
                                       fontWeight: FontWeight.w800)),
                                   const SizedBox(height: 9),
-                                  Text(_result!['role_understanding']?.toString() ?? '',
-                                    style: const TextStyle(fontSize: 14, height: 1.5)),
+                                  Text(
+                                    (_result!['role_understanding']?.toString().trim().isNotEmpty ?? false)
+                                      ? _result!['role_understanding'].toString()
+                                      : 'Role details ke basis par preparation guide taiyar hai. Neeche diye gaye plan aur prompts se practice shuru karein.',
+                                    style: const TextStyle(fontSize: 14, height: 1.5),
+                                  ),
                                   const SizedBox(height: 12),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
