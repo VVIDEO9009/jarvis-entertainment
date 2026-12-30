@@ -23,7 +23,7 @@ def _setup(monkeypatch):
     db.add_all([artist, hirer, other_hirer, admin])
     db.flush()
     project = CastingProject(hirer_user_id=hirer.id, title="Feature Film", category="Actor", description="Casting details for a feature film project.", city="Ayodhya", status="open")
-    own_project = CastingProject(hirer_user_id=other_hirer.id, title="Second Film", category="Actor", description="Casting details for another feature film.", city="Lucknow", status="open")
+    own_project = CastingProject(hirer_user_id=artist.id, title="Second Film", category="Actor", description="Casting details for another feature film.", city="Lucknow", status="open")
     db.add_all([project, own_project])
     db.commit()
     ids = {"artist": artist.id, "hirer": hirer.id, "other_hirer": other_hirer.id, "admin": admin.id, "project": project.id, "own_project": own_project.id}
