@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,8 @@ class VerificationSubmission(BaseModel):
 
 
 class VerificationStatus(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     organization_name: str
     organization_type: str
@@ -58,6 +60,19 @@ def get_my_hirer_verification(user: User = Depends(get_current_user), db: Sessio
     _hirer(user)
     row = db.query(HirerOrganizationVerification).filter_by(hirer_user_id=user.id).first()
     return row
+
+
+@router.get("/api/v1/hirer-verification/{hirer_user_id}/public")
+def get_public_hirer_verification(hirer_user_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(HirerOrganizationVerification).filter_by(hirer_user_id=hirer_user_id, status="approved").first()
+    if row is None:
+        return {"hirer_user_id": hirer_user_id, "verified": False}
+    return {
+        "hirer_user_id": hirer_user_id,
+        "verified": True,
+        "organization_name": row.organization_name,
+        "organization_type": row.organization_type,
+    }
 
 
 @router.post("/api/v1/hirer-verification", response_model=VerificationStatus, status_code=status.HTTP_201_CREATED)
