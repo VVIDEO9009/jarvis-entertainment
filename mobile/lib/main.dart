@@ -366,10 +366,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         throw ApiException('Verification response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
-      await PushNotificationService.instance.start(
+      unawaited(PushNotificationService.instance.start(
         onNotificationTap: _openNotificationInbox,
         onForegroundMessage: _showForegroundNotification,
-      );
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -634,10 +634,10 @@ class _LoginScreenState extends State<LoginScreen> {
         throw ApiException('Server response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
-      await PushNotificationService.instance.start(
+      unawaited(PushNotificationService.instance.start(
         onNotificationTap: _openNotificationInbox,
         onForegroundMessage: _showForegroundNotification,
-      );
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -787,7 +787,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         relatedId != null && widget.isArtist == false) {
       destination = CastingApplicantsScreen(
         projectId: relatedId,
-        projectTitle: notification['title']?.toString() ?? 'Casting project',
+        projectTitle: notification['project_title']?.toString() ?? 'Casting applicants',
       );
     } else if (relatedType == 'casting_application' && widget.isArtist == true) {
       destination = const MyApplicationsScreen();
