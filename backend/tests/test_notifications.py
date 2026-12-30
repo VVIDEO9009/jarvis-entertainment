@@ -233,6 +233,73 @@ def test_casting_events_create_notifications_for_other_participant(monkeypatch):
 
 
 
+def test_artist_audition_response_notifies_hirer_once_and_is_idempotent(monkeypatch):
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    dispatched = []
+    from app import routes_casting_projects
+    monkeypatch.setattr(routes_casting_projects, "dispatch_notification", dispatched.append)
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={
+                "scheduled_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+                "mode": "offline",
+                "location": "Ayodhya Studio",
+            },
+        )
+        assert scheduled.status_code == 200
+        assert scheduled.json()["status"] == "scheduled"
+
+        accepted = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers,
+            json={"response": "accepted"},
+        )
+        assert accepted.status_code == 200
+        assert accepted.json()["status"] == "accepted"
+
+        # Repeating the same answer is safe and must not create a second notice.
+        repeated = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers,
+            json={"response": "accepted"},
+        )
+        assert repeated.status_code == 200
+        assert repeated.json()["status"] == "accepted"
+
+        # A response cannot be reversed after it has been recorded.
+        reversed_response = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers,
+            json={"response": "declined"},
+        )
+        assert reversed_response.status_code == 409
+
+        # Only the invited artist may respond.
+        wrong_role = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=hirer_headers,
+            json={"response": "accepted"},
+        )
+        assert wrong_role.status_code == 403
+
+        db = testing_session()
+        try:
+            hirer_notices = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="audition"
+            ).all()
+            assert len(hirer_notices) == 1
+            assert "accepted" in hirer_notices[0].body
+            assert len(dispatched) == 2  # one schedule, one artist response
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+
 def test_push_device_registration_is_authenticated_idempotent_and_user_scoped():
     client, testing_session, engine, artist_token, hirer_token, ids = _setup()
     token = "fcm-test-device-token-0123456789"
