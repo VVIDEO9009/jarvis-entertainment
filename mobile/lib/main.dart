@@ -910,11 +910,20 @@ class _RoleDashboardState extends State<RoleDashboard> {
                     right: -2,
                     top: -2,
                     child: Container(
-                      width: 9,
-                      height: 9,
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.error,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
