@@ -2348,6 +2348,179 @@ class _DashboardTile extends StatelessWidget {
 }
 
 
+class HirerVerificationScreen extends StatefulWidget {
+  const HirerVerificationScreen({super.key});
+  @override
+  State<HirerVerificationScreen> createState() => _HirerVerificationScreenState();
+}
+
+class _HirerVerificationScreenState extends State<HirerVerificationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _formKey = GlobalKey<FormState>();
+  final _organization = TextEditingController();
+  final _organizationType = TextEditingController();
+  final _website = TextEditingController();
+  final _registration = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String? _status;
+  String? _reviewNote;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _organization.dispose();
+    _organizationType.dispose();
+    _website.dispose();
+    _registration.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await _api.getMyHirerVerification(await _token());
+      _organization.text = data['organization_name']?.toString() ?? '';
+      _organizationType.text = data['organization_type']?.toString() ?? '';
+      _website.text = data['website_url']?.toString() ?? '';
+      _registration.text = data['public_registration_reference']?.toString() ?? '';
+      _status = data['status']?.toString();
+      _reviewNote = data['review_note']?.toString();
+    } on ApiException catch (e) {
+      if (!e.message.toLowerCase().contains('not submitted')) _error = e.message;
+    } catch (_) {
+      _error = 'Verification status load nahi ho paaya.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final data = await _api.submitHirerVerification(
+        token: await _token(),
+        organizationName: _organization.text,
+        organizationType: _organizationType.text,
+        websiteUrl: _website.text,
+        publicRegistrationReference: _registration.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _status = data['status']?.toString() ?? 'pending';
+        _reviewNote = data['review_note']?.toString();
+        _error = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification request submit ho gayi. Admin review ke baad status update hoga.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Hirer Organization Verification')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ))
+        : ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Card(child: ListTile(
+                leading: Icon(
+                  _status == 'approved' ? Icons.verified : Icons.verified_user_outlined,
+                  color: _status == 'approved' ? Colors.green : null,
+                ),
+                title: Text(_status == null ? 'Not submitted' : 'Status: $_status'.toUpperCase()),
+                subtitle: Text(_reviewNote?.isNotEmpty == true
+                  ? _reviewNote!
+                  : 'Verification is reviewed manually. Submission alone does not create a verified badge.'),
+              )),
+              const SizedBox(height: 16),
+              Form(
+                key: _formKey,
+                child: Column(children: [
+                  TextFormField(
+                    controller: _organization,
+                    maxLength: 160,
+                    decoration: const InputDecoration(labelText: 'Organization legal / public name *'),
+                    validator: (v) => v == null || v.trim().length < 2
+                      ? 'Organization name likhein' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _organizationType,
+                    maxLength: 100,
+                    decoration: const InputDecoration(labelText: 'Organization type *'),
+                    validator: (v) => v == null || v.trim().length < 2
+                      ? 'Organization type likhein' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _website,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'Official website (HTTPS only)',
+                      helperText: 'Optional public organization website',
+                    ),
+                    validator: (v) {
+                      final value = v?.trim() ?? '';
+                      if (value.isEmpty) return null;
+                      final uri = Uri.tryParse(value);
+                      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+                        return 'Valid https:// website enter karein';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _registration,
+                    maxLength: 100,
+                    decoration: const InputDecoration(
+                      labelText: 'Public registration reference (optional)',
+                      helperText: 'Aadhaar, PAN, passwords ya private ID document upload na karein.',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving || _status == 'approved' ? null : _submit,
+                      icon: _saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send),
+                      label: const Text('SUBMIT FOR MANUAL REVIEW'),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+  );
+}
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.isArtist});
   final bool isArtist;
