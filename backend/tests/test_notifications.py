@@ -128,6 +128,15 @@ def test_notification_inbox_is_private_and_supports_read_actions():
         assert marked.status_code == 200
         assert marked.json()["is_read"] is True
 
+        unread_only = client.get(
+            "/api/v1/notifications",
+            params={"unread_only": "true"},
+            headers=headers,
+        )
+        assert unread_only.status_code == 200
+        assert len(unread_only.json()) == 1
+        assert unread_only.json()[0]["is_read"] is False
+
         forbidden = client.post(
             f"/api/v1/notifications/{hirer_notice_id}/read",
             headers=headers,
