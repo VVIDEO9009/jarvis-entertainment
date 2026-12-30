@@ -11,6 +11,7 @@ from .routes_artist_details import router as artist_details_router
 from .routes_artist_visibility import router as artist_visibility_router
 from .routes_availability import router as availability_router
 from .routes_photo_verification import router as photo_verification_router
+from .routes_hirer_verification import router as hirer_verification_router
 from .routes_portfolio import router as portfolio_router
 from .routes_casting_projects import router as casting_projects_router
 from .routes_messages import router as messages_router
@@ -51,6 +52,7 @@ app.include_router(artist_details_router)
 app.include_router(artist_visibility_router)
 app.include_router(availability_router)
 app.include_router(photo_verification_router)
+app.include_router(hirer_verification_router)
 app.include_router(portfolio_router)
 app.include_router(casting_projects_router)
 app.include_router(messages_router)
