@@ -3994,9 +3994,9 @@ class _ArtistDiscoveryChip extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: const Color(0xFFD8C5FF)),
+        Icon(icon, size: 14, color: const Color(0xFFD8C5FF)),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70, fontWeight: FontWeight.w700)),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w700)),
       ],
     ),
   );
