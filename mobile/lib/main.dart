@@ -1354,6 +1354,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _load() async {
+    _loadTrustSafety();
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final token = await _token();
