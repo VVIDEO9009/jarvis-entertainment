@@ -96,7 +96,7 @@ This is an initial development implementation, not a production-ready system. Em
 
 Authenticated users can list their own notifications at `GET /api/v1/notifications`, read the unread count at `GET /api/v1/notifications/unread-count`, mark one item read at `POST /api/v1/notifications/{id}/read`, or mark all read at `POST /api/v1/notifications/read-all`. Notifications are generated for new casting applications, application status changes, auditions, and casting messages. Every query is scoped to the authenticated user.
 
-This is an in-app notification inbox. Mobile push delivery through FCM/APNs is not enabled yet; it requires provider credentials, device-token registration, and platform-specific delivery configuration.
+This is an in-app notification inbox. Durable FCM push delivery is implemented through the outbox worker described below, but it is not active in production until the reviewed database migration, FCM credentials, device-token registration, and a separate worker service are configured. APNs-specific delivery still requires platform-specific provider configuration.
 
 ### Database migrations
 
@@ -136,3 +136,26 @@ export AI_MODEL="your-enabled-model"
 The provider integration is opt-in: without all required settings, the API uses the local deterministic coach. Only role, artist category, city, public portfolio sample count, and whether an organization name is present are sent. Names, email addresses, phone numbers, photos, biographies, and messages are not sent. Remote endpoints must use HTTPS; HTTP is permitted only for localhost development. Requests have a short timeout, redirects are disabled, provider errors are not exposed to clients, and local coaching remains the fallback. Provider suggestions are guidance only and never make casting or hiring decisions.
 
 Keep the API key in the hosting provider's secret/environment manager. Never commit it to Git or put it in the Flutter app.
+
+
+### Reliable push delivery (durable outbox)
+
+Every new in-app notification now creates a push-outbox row in the same database transaction. A separate worker claims due rows using a lease, sends to active FCM devices, records successful device IDs, deactivates unregistered tokens, marks notifications with no active devices as `no_devices`, and retries transient failures with exponential backoff (30 seconds up to 6 hours, maximum 8 attempts). Expired worker leases are reclaimable after a process crash. Delivery is at-least-once: a crash during an in-flight FCM request can cause that one device to receive a duplicate; clients should deduplicate using the stable `notification_id` in the FCM data payload.
+
+Apply the additive migration after reviewing the target database and taking a restorable backup:
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+Run the worker as a separate backend worker process using the same database and FCM environment secrets as the API:
+
+```bash
+cd backend
+python -m app.push_worker
+```
+
+Optional worker settings: `PUSH_WORKER_POLL_SECONDS` (default 5) and `PUSH_WORKER_BATCH_SIZE` (default 25; maximum 100). Configure `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` through the hosting provider's secret manager. Without valid matching credentials, outbox entries are marked `disabled` while in-app notifications remain available. Do not put credentials in Git.
+
+The API background task is only a low-latency delivery hint; the durable outbox worker is the recovery mechanism. Production delivery is not active until the migration is reviewed/applied and a separate worker service is configured by an operator.
