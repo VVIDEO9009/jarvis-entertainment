@@ -1,24 +1,30 @@
-"""Optional Firebase Cloud Messaging delivery for persisted in-app notifications.
+"""Durable Firebase Cloud Messaging delivery with bounded retries.
 
-Delivery is disabled unless both FCM_PROJECT_ID and FCM_SERVICE_ACCOUNT_JSON are
-configured by the backend operator. Credentials must be supplied through the
-runtime secret manager, never committed to the repository.
+The notification and its outbox row are committed together. Delivery is at-least-once:
+successful device IDs are recorded before moving to the next device, so retries skip
+devices already accepted by FCM. FCM credentials are optional and never logged.
 """
 from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
 from google.auth.transport.requests import Request
 from google.oauth2 import service_account
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal
-from .models import Notification, PushDeviceToken
+from .models import Notification, PushDeviceToken, PushNotificationOutbox
 
 FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+MAX_ATTEMPTS = 8
+LEASE_SECONDS = 120
+BASE_RETRY_SECONDS = 30
+MAX_RETRY_SECONDS = 6 * 60 * 60
 
 
 def _fcm_configuration() -> tuple[str, str] | None:
@@ -28,8 +34,6 @@ def _fcm_configuration() -> tuple[str, str] | None:
         return None
     try:
         info = json.loads(raw_credentials)
-        # Fail closed when the runtime target and service-account project differ.
-        # This prevents accidentally sending through credentials for another Firebase project.
         credential_project_id = info.get("project_id") if isinstance(info, dict) else None
         project_id = project_id.strip()
         if not project_id or credential_project_id != project_id:
@@ -41,10 +45,8 @@ def _fcm_configuration() -> tuple[str, str] | None:
         if not credentials.token:
             return None
         return project_id, credentials.token
-    except (ValueError, TypeError, KeyError, AttributeError):
-        return None
     except Exception:
-        # A temporary OAuth/credential failure must not break in-app notifications.
+        # Configuration/OAuth errors must never break in-app notifications.
         return None
 
 
@@ -60,9 +62,7 @@ def send_fcm_message(
     if config is None:
         return "disabled"
     project_id, access_token = config
-    endpoint = (
-        f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
-    )
+    endpoint = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
     payload: dict[str, Any] = {
         "message": {
             "token": device_token,
@@ -92,36 +92,156 @@ def send_fcm_message(
     return "failed"
 
 
-def dispatch_notification(notification_id: int) -> None:
-    """Send one persisted notification to its active devices after API commit."""
-    db: Session = SessionLocal()
-    try:
-        notification = db.query(Notification).filter_by(id=notification_id).first()
-        if notification is None:
-            return
-        devices = (
-            db.query(PushDeviceToken)
-            .filter_by(user_id=notification.user_id, is_active=True)
-            .all()
+def _claim_outbox_item(db: Session, *, outbox_id: int | None = None):
+    now = datetime.now(timezone.utc)
+    expired_lease = now - timedelta(seconds=LEASE_SECONDS)
+    query = db.query(PushNotificationOutbox).filter(
+        or_(
+            (
+                (PushNotificationOutbox.status == "pending")
+                & (PushNotificationOutbox.available_at <= now)
+            ),
+            (
+                (PushNotificationOutbox.status == "processing")
+                & (PushNotificationOutbox.locked_at <= expired_lease)
+            ),
         )
-        data = {
-            "notification_id": str(notification.id),
-            "kind": notification.kind,
-            "related_type": notification.related_type or "",
-            "related_id": str(notification.related_id or ""),
-        }
-        for device in devices:
-            result = send_fcm_message(
-                device.token,
-                title=notification.title,
-                body=notification.body,
-                data=data,
-            )
+    )
+    if outbox_id is not None:
+        query = query.filter(PushNotificationOutbox.id == outbox_id)
+    item = query.order_by(PushNotificationOutbox.available_at, PushNotificationOutbox.id).with_for_update(
+        skip_locked=True
+    ).first()
+    if item is None:
+        return None
+    item.status = "processing"
+    item.locked_at = now
+    item.attempts += 1
+    item.updated_at = now
+    db.commit()
+    return item.id
+
+
+def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
+    item = db.query(PushNotificationOutbox).filter_by(id=outbox_id).first()
+    if item is None or item.status != "processing":
+        return "missing"
+    notification = db.query(Notification).filter_by(id=item.notification_id).first()
+    if notification is None:
+        item.status = "failed"
+        item.last_error = "notification_missing"
+        item.locked_at = None
+        db.commit()
+        return "failed"
+
+    # No provider credentials is an intentional disabled state, not a retry storm.
+    if _fcm_configuration() is None:
+        item.status = "disabled"
+        item.locked_at = None
+        item.last_error = "fcm_not_configured"
+        db.commit()
+        return "disabled"
+
+    try:
+        delivered_ids = set(json.loads(item.sent_device_ids or "[]"))
+    except (TypeError, ValueError):
+        delivered_ids = set()
+
+    devices = (
+        db.query(PushDeviceToken)
+        .filter_by(user_id=notification.user_id, is_active=True)
+        .order_by(PushDeviceToken.id)
+        .all()
+    )
+    data = {
+        "notification_id": str(notification.id),
+        "kind": notification.kind,
+        "related_type": notification.related_type or "",
+        "related_id": str(notification.related_id or ""),
+    }
+    failed = False
+    for device in devices:
+        if device.id in delivered_ids:
+            continue
+        result = send_fcm_message(
+            device.token,
+            title=notification.title,
+            body=notification.body,
+            data=data,
+        )
+        if result in {"sent", "invalid_token"}:
             if result == "invalid_token":
                 device.is_active = False
+            delivered_ids.add(device.id)
+            item.sent_device_ids = json.dumps(sorted(delivered_ids))
+            item.updated_at = datetime.now(timezone.utc)
+            db.commit()
+        elif result == "disabled":
+            item.status = "disabled"
+            item.locked_at = None
+            item.last_error = "fcm_not_configured"
+            db.commit()
+            return "disabled"
+        else:
+            failed = True
+            break
+
+    item = db.query(PushNotificationOutbox).filter_by(id=outbox_id).first()
+    if not failed:
+        item.status = "delivered"
+        item.last_error = None
+        item.locked_at = None
+        item.updated_at = datetime.now(timezone.utc)
         db.commit()
+        return "delivered"
+
+    if item.attempts >= MAX_ATTEMPTS:
+        item.status = "failed"
+        item.last_error = "retry_limit_reached"
+        item.locked_at = None
+    else:
+        delay = min(BASE_RETRY_SECONDS * (2 ** max(item.attempts - 1, 0)), MAX_RETRY_SECONDS)
+        item.status = "pending"
+        item.available_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
+        item.last_error = "provider_delivery_failed"
+        item.locked_at = None
+    item.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return "retry_scheduled" if item.status == "pending" else "failed"
+
+
+def process_outbox_batch(limit: int = 25) -> dict[str, int]:
+    """Claim and process a bounded batch; safe to run in multiple worker processes."""
+    counts = {"delivered": 0, "disabled": 0, "retry_scheduled": 0, "failed": 0}
+    for _ in range(max(1, min(limit, 100))):
+        db: Session = SessionLocal()
+        try:
+            outbox_id = _claim_outbox_item(db)
+            if outbox_id is None:
+                break
+            result = _deliver_claimed_item(db, outbox_id)
+            if result in counts:
+                counts[result] += 1
+        except Exception:
+            db.rollback()
+        finally:
+            db.close()
+    return counts
+
+
+def dispatch_notification(notification_id: int) -> None:
+    """Compatibility hook for API BackgroundTasks; durable worker remains source of truth."""
+    db: Session = SessionLocal()
+    try:
+        item = db.query(PushNotificationOutbox).filter_by(
+            notification_id=notification_id
+        ).first()
+        if item is None:
+            return
+        outbox_id = _claim_outbox_item(db, outbox_id=item.id)
+        if outbox_id is not None:
+            _deliver_claimed_item(db, outbox_id)
     except Exception:
         db.rollback()
-        # Push delivery is best-effort; the in-app notification remains persisted.
     finally:
         db.close()
