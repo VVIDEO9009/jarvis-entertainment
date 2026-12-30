@@ -1,8 +1,23 @@
 """Regression tests for private upload storage configuration."""
 import importlib
+import os
 from pathlib import Path
 
+import pytest
+
 from app import routes_portfolio
+
+
+@pytest.fixture(autouse=True)
+def restore_upload_storage_module():
+    """Restore both the environment and reloaded module after every test."""
+    original = os.environ.get("UPLOAD_STORAGE_DIR")
+    yield
+    if original is None:
+        os.environ.pop("UPLOAD_STORAGE_DIR", None)
+    else:
+        os.environ["UPLOAD_STORAGE_DIR"] = original
+    importlib.reload(routes_portfolio)
 
 
 def test_upload_storage_dir_uses_configured_absolute_path(monkeypatch, tmp_path):
@@ -10,15 +25,10 @@ def test_upload_storage_dir_uses_configured_absolute_path(monkeypatch, tmp_path)
     monkeypatch.setenv("UPLOAD_STORAGE_DIR", str(configured))
 
     module = importlib.reload(routes_portfolio)
-    try:
-        assert module.PRIVATE_UPLOAD_DIR == configured.resolve()
-        assert module.QUARANTINE_DIR == configured.resolve() / "quarantine"
-        assert module.PRIVATE_UPLOAD_DIR.is_absolute()
-    finally:
-        # Restore the module constants to the environment active for the rest
-        # of the test process; no directory is created by importing the module.
-        monkeypatch.delenv("UPLOAD_STORAGE_DIR", raising=False)
-        importlib.reload(routes_portfolio)
+
+    assert module.PRIVATE_UPLOAD_DIR == configured.resolve()
+    assert module.QUARANTINE_DIR == configured.resolve() / "quarantine"
+    assert module.PRIVATE_UPLOAD_DIR.is_absolute()
 
 
 def test_upload_storage_dir_defaults_to_private_backend_directory(monkeypatch):
@@ -39,5 +49,3 @@ def test_upload_storage_path_does_not_create_directories_on_import(monkeypatch, 
 
     assert module.PRIVATE_UPLOAD_DIR == configured.resolve()
     assert not configured.exists()
-    monkeypatch.delenv("UPLOAD_STORAGE_DIR", raising=False)
-    importlib.reload(routes_portfolio)
