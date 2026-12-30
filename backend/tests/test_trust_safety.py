@@ -67,6 +67,37 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         assert submitted.json()["status"] == "pending"
         assert "public_reference" not in submitted.json()
 
+        # Unapproved hirers must never receive a public verified badge.
+        unapproved_badge = client.get(
+            f"/api/v1/hirer-verification/{ids['hirer']}/public",
+            headers=headers["artist"],
+        )
+        assert unapproved_badge.status_code == 200
+        assert unapproved_badge.json()["verified"] is False
+
+        # Verification status is restricted to the owning hirer.
+        other_hirer_status = client.get(
+            "/api/v1/hirer-verification/me",
+            headers=headers["other_hirer"],
+        )
+        assert other_hirer_status.status_code == 200
+        assert other_hirer_status.json()["status"] == "not_submitted"
+
+        non_admin_review = client.patch(
+            f"/api/v1/admin/hirer-verifications/{verification_id}",
+            headers=headers["artist"],
+            json={"decision": "approved"},
+        )
+        assert non_admin_review.status_code == 403
+
+        credential_url = dict(payload, website_url="https://user:password@studio.example.test")
+        invalid_credentials = client.post(
+            "/api/v1/hirer-verification",
+            headers=headers["other_hirer"],
+            json=credential_url,
+        )
+        assert invalid_credentials.status_code == 422
+
         duplicate = client.post("/api/v1/hirer-verification", headers=headers["hirer"], json=payload)
         assert duplicate.status_code == 409
 
@@ -122,6 +153,13 @@ def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch
             json=payload,
         )
         assert forbidden.status_code == 403
+
+        invalid_reason = client.post(
+            f"/api/v1/casting-projects/{ids['project']}/reports",
+            headers=headers["artist"],
+            json={"reason": "not_a_valid_reason"},
+        )
+        assert invalid_reason.status_code == 422
 
         own_listing = client.post(
             f"/api/v1/casting-projects/{ids['own_project']}/reports",
