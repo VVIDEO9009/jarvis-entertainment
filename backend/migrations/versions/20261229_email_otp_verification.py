@@ -16,24 +16,44 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Preserve access for accounts created before email verification existed.
-    op.add_column(
-        "users",
-        sa.Column("email_verified", sa.Boolean(), nullable=False, server_default=sa.true()),
-    )
-    op.create_table(
-        "email_verification_codes",
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("code_hash", sa.String(length=64), nullable=False),
-        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("last_sent_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("user_id"),
-    )
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if not inspector.has_table("users"):
+        raise RuntimeError(
+            "The existing JARVIS users schema must be initialized before "
+            "this additive migration; create a reviewed baseline for a new database."
+        )
+
+    user_columns = {column["name"] for column in inspector.get_columns("users")}
+    if "email_verified" not in user_columns:
+        # Existing accounts are preserved as verified.
+        op.add_column(
+            "users",
+            sa.Column("email_verified", sa.Boolean(), nullable=False, server_default=sa.true()),
+        )
+
+    inspector = sa.inspect(bind)
+    if not inspector.has_table("email_verification_codes"):
+        op.create_table(
+            "email_verification_codes",
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("code_hash", sa.String(length=64), nullable=False),
+            sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("last_sent_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+            sa.PrimaryKeyConstraint("user_id"),
+        )
 
 
 def downgrade() -> None:
-    op.drop_table("email_verification_codes")
-    op.drop_column("users", "email_verified")
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if inspector.has_table("email_verification_codes"):
+        op.drop_table("email_verification_codes")
+    inspector = sa.inspect(bind)
+    if inspector.has_table("users"):
+        columns = {column["name"] for column in inspector.get_columns("users")}
+        if "email_verified" in columns:
+            op.drop_column("users", "email_verified")
