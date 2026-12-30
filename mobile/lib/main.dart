@@ -632,6 +632,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final _storage = AuthStorage();
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
+  bool _actionInProgress = false;
   String? _error;
 
   @override
@@ -651,35 +652,58 @@ class _NotificationScreenState extends State<NotificationScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Notifications load nahi ho paayi. Dobara koshish karein.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _markRead(Map<String, dynamic> notification) async {
-    if (notification['is_read'] == true) return;
-    final token = await _storage.readToken();
-    if (token == null) return;
+    if (_actionInProgress || notification['is_read'] == true) return;
+    final notificationId = notification['id'];
+    if (notificationId is! int) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notification ID invalid hai.')),
+      );
+      return;
+    }
+    setState(() => _actionInProgress = true);
     try {
-      await _api.markNotificationRead(token, notification['id'] as int);
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      await _api.markNotificationRead(token, notificationId);
       if (!mounted) return;
       await _load();
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      final message = error is ApiException
+          ? error.message
+          : 'Notification update nahi ho paayi. Dobara koshish karein.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _actionInProgress = false);
     }
   }
 
   Future<void> _markAllRead() async {
-    final token = await _storage.readToken();
-    if (token == null) return;
+    if (_actionInProgress || _notifications.every((item) => item['is_read'] == true)) return;
+    setState(() => _actionInProgress = true);
     try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
       await _api.markAllNotificationsRead(token);
       if (!mounted) return;
       await _load();
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      final message = error is ApiException
+          ? error.message
+          : 'Notifications update nahi ho paayi. Dobara koshish karein.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _actionInProgress = false);
     }
   }
 
@@ -697,7 +721,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     appBar: AppBar(
       title: const Text('Notifications'),
       actions: [
-        TextButton(onPressed: _loading ? null : _markAllRead, child: const Text('Mark all read')),
+        TextButton(onPressed: _loading || _actionInProgress ? null : _markAllRead, child: const Text('Mark all read')),
       ],
     ),
     body: _loading
@@ -726,7 +750,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
                       subtitle: Text(item['body']?.toString() ?? ''),
                       trailing: Text(_formatDate(item['created_at'])),
-                      onTap: () => _markRead(item),
+                      onTap: _actionInProgress ? null : () => _markRead(item),
                     );
                   },
                 ),
