@@ -3,7 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from .admin_security import get_admin_user
 from .database import get_db
@@ -81,6 +81,7 @@ def list_message_reports(
     admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
+    sender_user = aliased(User)
     query = (
         db.query(
             CastingMessageReport,
@@ -88,26 +89,27 @@ def list_message_reports(
             CastingApplication,
             CastingProject,
             User.full_name.label("reporter_name"),
+            sender_user.full_name.label("sender_name"),
         )
         .join(CastingMessage, CastingMessageReport.message_id == CastingMessage.id)
         .join(CastingApplication, CastingMessage.application_id == CastingApplication.id)
         .join(CastingProject, CastingApplication.project_id == CastingProject.id)
         .join(User, CastingMessageReport.reporter_user_id == User.id)
+        .outerjoin(sender_user, CastingMessage.sender_user_id == sender_user.id)
     )
     if report_status != "all":
         query = query.filter(CastingMessageReport.status == report_status)
 
     rows = query.order_by(CastingMessageReport.created_at.asc()).offset(offset).limit(limit).all()
     results = []
-    for report, message, application, project, reporter_name in rows:
-        sender = db.get(User, message.sender_user_id)
+    for report, message, application, project, reporter_name, sender_name in rows:
         results.append(AdminMessageReportResponse(
             id=report.id,
             message_id=message.id,
             application_id=application.id,
             project_title=project.title,
             message_body=message.body,
-            sender_name=sender.full_name if sender else "Unavailable account",
+            sender_name=sender_name or "Unavailable account",
             reporter_name=reporter_name,
             reason=report.reason,
             details=report.details,
