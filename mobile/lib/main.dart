@@ -721,7 +721,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   void initState() {
     super.initState();
     _load();
-    _loadTrustSafety();
   }
 
   Future<void> _loadTrustSafety() async {
