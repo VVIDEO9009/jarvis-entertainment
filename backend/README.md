@@ -132,3 +132,17 @@ Report review records a moderation decision; it does not automatically suspend a
 - `PATCH /api/v1/admin/users/{user_id}/status` — set `is_active` and provide a required reason (minimum 3 characters); every status change is recorded.
 - `GET /api/v1/admin/account-actions` — view the account suspension/reactivation audit log.
 - Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
+
+### Durable push delivery and worker
+
+Every in-app notification is written to a durable push outbox in the same database transaction. The separate worker claims due rows with a lease, sends FCM HTTP v1 messages, records per-device successes, and retries transient failures with bounded exponential backoff. Invalid FCM device tokens are deactivated. Multiple worker instances can safely share the outbox.
+
+Run a dedicated worker service with the backend code and the same database configuration:
+
+```bash
+python -m app.push_worker
+```
+
+Set `PUSH_WORKER_POLL_SECONDS` (default `5`) and `PUSH_WORKER_BATCH_SIZE` (default `25`, maximum `100`) as needed. Configure `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` as encrypted service environment variables. The JSON value must be the service-account JSON for the same project ID. Never commit the JSON, private key, device tokens, or OAuth access tokens. If FCM credentials are absent, the worker marks delivery disabled while the in-app inbox remains available.
+
+The mobile app also requires platform Firebase configuration supplied securely by the app operator (Android Firebase app configuration and iOS GoogleService-Info.plist/APNs setup). Those platform files and production credentials are deliberately not committed. FCM delivery is not active until the worker and provider configuration are deployed.
