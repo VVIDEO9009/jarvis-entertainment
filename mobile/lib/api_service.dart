@@ -31,6 +31,32 @@ class ApiService {
   }) => _post('/api/v1/auth/login', {'email': email, 'password': password});
 
 
+  Future<void> registerPushDevice({
+    required String authToken,
+    required String deviceToken,
+    required String platform,
+  }) async {
+    await _send(
+      'POST',
+      '/api/v1/push/devices',
+      token: authToken,
+      body: {'token': deviceToken, 'platform': platform},
+    );
+  }
+
+  Future<void> unregisterPushDevice({
+    required String authToken,
+    required String deviceToken,
+    required String platform,
+  }) async {
+    await _send(
+      'DELETE',
+      '/api/v1/push/devices',
+      token: authToken,
+      body: {'token': deviceToken, 'platform': platform},
+    );
+  }
+
   Future<Map<String, dynamic>> verifyEmail({
     required String email, required String code,
   }) => _post('/api/v1/auth/verify-email', {'email': email, 'code': code});
