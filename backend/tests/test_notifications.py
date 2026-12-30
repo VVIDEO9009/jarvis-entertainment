@@ -225,7 +225,9 @@ def test_casting_events_create_notifications_for_other_participant(monkeypatch):
             assert {"application_status", "audition"}.issubset(artist_kinds)
             assert {"message", "application", "application_status"}.issubset(hirer_kinds)
             scheduled_notice = db.query(Notification).filter_by(
-                user_id=ids["artist"], kind="audition"
+                user_id=ids["artist"],
+                kind="audition",
+                title="Audition scheduled",
             ).one()
             assert scheduled_notice.related_type == "casting_application"
             assert scheduled_notice.related_id == ids["application"]
