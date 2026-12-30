@@ -50,6 +50,29 @@ class HirerProfile(Base):
     user: Mapped[User] = relationship(back_populates="hirer_profile")
 
 
+class HirerVerification(Base):
+    __tablename__ = "hirer_verifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    organization_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    organization_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    website_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    public_registration_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
+    review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
 class PortfolioItem(Base):
     __tablename__ = "portfolio_items"
 
@@ -104,6 +127,7 @@ class CastingProject(Base):
     audition_details: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False, index=True)
+    safety_risk_flags: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -361,3 +385,25 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
+
+class CastingProjectReport(Base):
+    __tablename__ = "casting_project_reports"
+    __table_args__ = (
+        UniqueConstraint("project_id", "reporter_user_id", name="uq_project_reporter"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("casting_projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    reporter_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    reason: Mapped[str] = mapped_column(String(40), nullable=False)
+    details: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+)
