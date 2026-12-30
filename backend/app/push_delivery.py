@@ -27,6 +27,10 @@ BASE_RETRY_SECONDS = 30
 MAX_RETRY_SECONDS = 6 * 60 * 60
 
 
+class FCMAuthenticationError(Exception):
+    """Temporary failure while obtaining an FCM OAuth access token."""
+
+
 def _fcm_configuration() -> tuple[str, str] | None:
     raw_credentials = os.getenv("FCM_SERVICE_ACCOUNT_JSON")
     project_id = os.getenv("FCM_PROJECT_ID")
@@ -34,20 +38,26 @@ def _fcm_configuration() -> tuple[str, str] | None:
         return None
     try:
         info = json.loads(raw_credentials)
-        credential_project_id = info.get("project_id") if isinstance(info, dict) else None
-        project_id = project_id.strip()
-        if not project_id or credential_project_id != project_id:
-            return None
+    except (ValueError, TypeError):
+        return None
+    credential_project_id = info.get("project_id") if isinstance(info, dict) else None
+    project_id = project_id.strip()
+    if not project_id or credential_project_id != project_id:
+        return None
+    try:
         credentials = service_account.Credentials.from_service_account_info(
             info, scopes=[FCM_SCOPE]
         )
-        credentials.refresh(Request())
-        if not credentials.token:
-            return None
-        return project_id, credentials.token
-    except Exception:
-        # Configuration/OAuth errors must never break in-app notifications.
+    except (ValueError, TypeError, KeyError, AttributeError):
         return None
+    try:
+        credentials.refresh(Request())
+    except Exception as exc:
+        # OAuth/network failures are transient delivery failures, not disabled config.
+        raise FCMAuthenticationError("fcm_oauth_refresh_failed") from exc
+    if not credentials.token:
+        raise FCMAuthenticationError("fcm_oauth_token_missing")
+    return project_id, credentials.token
 
 
 def send_fcm_message(
@@ -123,6 +133,22 @@ def _claim_outbox_item(db: Session, *, outbox_id: int | None = None):
     return item.id
 
 
+def _schedule_outbox_retry(db: Session, item: PushNotificationOutbox, error_code: str) -> str:
+    if item.attempts >= MAX_ATTEMPTS:
+        item.status = "failed"
+        item.last_error = "retry_limit_reached"
+        item.locked_at = None
+    else:
+        delay = min(BASE_RETRY_SECONDS * (2 ** max(item.attempts - 1, 0)), MAX_RETRY_SECONDS)
+        item.status = "pending"
+        item.available_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
+        item.last_error = error_code
+        item.locked_at = None
+    item.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return "retry_scheduled" if item.status == "pending" else "failed"
+
+
 def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
     item = db.query(PushNotificationOutbox).filter_by(id=outbox_id).first()
     if item is None or item.status != "processing":
@@ -135,8 +161,12 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
         db.commit()
         return "failed"
 
-    # No provider credentials is an intentional disabled state, not a retry storm.
-    fcm_config = _fcm_configuration()
+    # Missing or mismatched static configuration is intentionally disabled.
+    # Temporary OAuth failures are retried through the normal outbox backoff.
+    try:
+        fcm_config = _fcm_configuration()
+    except FCMAuthenticationError:
+        return _schedule_outbox_retry(db, item, "fcm_oauth_refresh_failed")
     if fcm_config is None:
         item.status = "disabled"
         item.locked_at = None
@@ -202,19 +232,7 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
         db.commit()
         return "delivered"
 
-    if item.attempts >= MAX_ATTEMPTS:
-        item.status = "failed"
-        item.last_error = "retry_limit_reached"
-        item.locked_at = None
-    else:
-        delay = min(BASE_RETRY_SECONDS * (2 ** max(item.attempts - 1, 0)), MAX_RETRY_SECONDS)
-        item.status = "pending"
-        item.available_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
-        item.last_error = "provider_delivery_failed"
-        item.locked_at = None
-    item.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    return "retry_scheduled" if item.status == "pending" else "failed"
+    return _schedule_outbox_retry(db, item, "provider_delivery_failed")
 
 
 def process_outbox_batch(limit: int = 25) -> dict[str, int]:
