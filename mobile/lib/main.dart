@@ -12,10 +12,15 @@ void main() => runApp(const JarvisEntertainmentApp());
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool _notificationDashboardReady = false;
+bool _pendingNotificationTap = false;
 
 void _openNotificationInbox([RemoteMessage? message]) {
   final navigator = jarvisNavigatorKey.currentState;
-  if (navigator == null) return;
+  if (!_notificationDashboardReady || navigator == null) {
+    _pendingNotificationTap = true;
+    return;
+  }
   navigator.push(
     MaterialPageRoute(builder: (_) => const NotificationScreen()),
   );
@@ -953,6 +958,12 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _notificationDashboardReady = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pendingNotificationTap) return;
+      _pendingNotificationTap = false;
+      _openNotificationInbox();
+    });
     _checkAdmin();
     _loadUnreadNotifications();
   }
@@ -1004,6 +1015,8 @@ class _RoleDashboardState extends State<RoleDashboard> {
             tooltip: 'Logout',
             onPressed: () async {
               await PushNotificationService.instance.stop();
+              _notificationDashboardReady = false;
+              _pendingNotificationTap = false;
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
@@ -1556,6 +1569,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _logout() async {
     await PushNotificationService.instance.stop();
+    _notificationDashboardReady = false;
+    _pendingNotificationTap = false;
     await _storage.clearToken();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(context,
