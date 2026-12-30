@@ -258,3 +258,48 @@ def test_successful_device_is_recorded_and_outbox_completes():
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_fcm_oauth_refresh_failure_is_retried_not_disabled():
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+
+    db = TestingSession()
+    user_id = db.query(Notification).filter_by(id=notification_id).one().user_id
+    db.add(PushDeviceToken(
+        user_id=user_id,
+        token="oauth-retry-device-placeholder",
+        platform="android",
+        is_active=True,
+    ))
+    db.commit()
+    db.close()
+
+    with patch.object(
+        push_delivery.service_account.Credentials,
+        "from_service_account_info",
+    ) as create_credentials:
+        credentials = Mock()
+        credentials.refresh.side_effect = RuntimeError("temporary oauth endpoint failure")
+        credentials.token = None
+        create_credentials.return_value = credentials
+        with patch.dict("os.environ", {
+            "FCM_PROJECT_ID": "demo-project",
+            "FCM_SERVICE_ACCOUNT_JSON": '{"type":"service_account","project_id":"demo-project"}',
+        }):
+            with patch.object(push_delivery, "SessionLocal", TestingSession):
+                push_delivery.dispatch_notification(notification_id)
+
+    verify = TestingSession()
+    try:
+        outbox = verify.query(PushNotificationOutbox).filter_by(
+            notification_id=notification_id
+        ).one()
+        assert outbox.status == "pending"
+        assert outbox.attempts == 1
+        assert outbox.last_error == "fcm_oauth_refresh_failed"
+        assert outbox.available_at is not None
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
