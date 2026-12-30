@@ -1033,6 +1033,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
+  List<Map<String, dynamic>> _hirerVerifications = [];
+  List<Map<String, dynamic>> _projectReports = [];
+  Map<String, dynamic> _riskSignals = {};
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
   List<Map<String, dynamic>> _accountActions = [];
@@ -1071,6 +1074,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
+      final hirerVerifications = await _api.getPendingHirerVerifications(token);
+      final projectReports = await _api.getAdminProjectReports(token);
+      final riskSignals = await _api.getAdminRiskSignals(token);
       final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
       final managedUsers = await _api.getAdminUsers(token);
       final accountActions = await _api.getAdminAccountActions(token);
@@ -1079,6 +1085,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _overview = overview;
         _reports = reports;
         _photoVerifications = photoVerifications;
+        _hirerVerifications = hirerVerifications;
+        _projectReports = projectReports;
+        _riskSignals = riskSignals;
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
         _accountActions = accountActions;
@@ -1216,6 +1225,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _reviewHirerVerification(
+    Map<String, dynamic> verification, String decision,
+  ) async {
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.reviewHirerVerification(
+        token: await _token(),
+        verificationId: verification['id'] as int,
+        decision: decision,
+        reviewNote: decision == 'approved'
+          ? 'Organization details reviewed by admin.'
+          : 'Please provide clearer public organization evidence.',
+      );
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _reviewProjectReport(
+    Map<String, dynamic> report, String decision,
+  ) async {
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.reviewAdminProjectReport(
+        token: await _token(),
+        reportId: report['id'] as int,
+        decision: decision,
+      );
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -1486,6 +1540,101 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ],
                     ),
                   ),
+                )),
+                const SizedBox(height: 20),
+                Text('Hirer Organization Verification',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_hirerVerifications.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.verified_user_outlined),
+                    title: Text('No pending hirer verifications'),
+                  )),
+                ..._hirerVerifications.map((verification) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(verification['organization_name']?.toString() ?? 'Organization',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text(verification['organization_type']?.toString() ?? ''),
+                      if ((verification['website_url'] as String? ?? '').isNotEmpty)
+                        SelectableText(verification['website_url'].toString()),
+                      if ((verification['public_registration_reference'] as String? ?? '').isNotEmpty)
+                        Text('Public reference: ${verification['public_registration_reference']}'),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null
+                            : () => _reviewHirerVerification(verification, 'rejected'),
+                          child: const Text('REJECT')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null
+                            : () => _reviewHirerVerification(verification, 'approved'),
+                          child: const Text('APPROVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Project Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_projectReports.isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.report_gmailerrorred_outlined),
+                    title: Text('No pending project reports'),
+                  )),
+                ..._projectReports.map((report) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${report['project_title']} • ${report['reason']}',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('Hirer #${report['hirer_user_id']} • Reported by ${report['reporter_name']}'),
+                      if ((report['details'] as String? ?? '').isNotEmpty)
+                        Text('Details: ${report['details']}'),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null
+                            : () => _reviewProjectReport(report, 'dismissed'),
+                          child: const Text('DISMISS')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null
+                            : () => _reviewProjectReport(report, 'reviewed'),
+                          child: const Text('MARK REVIEWED')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Anti-Scam Risk Signals (Human Review)',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                ...((_riskSignals['flagged_projects'] as List? ?? []).map((signal) =>
+                  Card(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded),
+                    title: Text(signal['title']?.toString() ?? 'Flagged casting listing'),
+                    subtitle: Text('Project #${signal['project_id']} • ${(signal['risk_flags'] as List? ?? []).join(', ')}'),
+                  )),
+                )),
+                ...((_riskSignals['message_report_clusters'] as List? ?? []).map((signal) =>
+                  Card(child: ListTile(
+                    leading: const Icon(Icons.flag_outlined),
+                    title: Text('User #${signal['reported_user_id']} has repeated scam/contact reports'),
+                    subtitle: Text('${signal['distinct_reporters']} distinct reporters • ${signal['distinct_messages']} distinct messages'),
+                  )),
+                )),
+                if ((_riskSignals['flagged_projects'] as List? ?? []).isEmpty &&
+                    (_riskSignals['message_report_clusters'] as List? ?? []).isEmpty)
+                  const Card(child: ListTile(
+                    leading: Icon(Icons.shield_outlined),
+                    title: Text('No repeated risk signals detected'),
+                  )),
+                const Card(child: ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text('Human review only'),
+                  subtitle: Text('Risk indicators are advisory. They do not automatically suspend accounts or reject casting projects.'),
                 )),
                 const SizedBox(height: 20),
                 Text('Portfolio Image Safety Review',
