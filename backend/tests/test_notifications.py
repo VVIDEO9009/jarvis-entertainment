@@ -331,7 +331,15 @@ def test_push_device_registration_validates_platform_and_token_length():
         _cleanup(client, engine)
 
 
-def test_audition_response_notification_targets_hirer_project_deep_link():
+def test_audition_response_notification_targets_hirer_project_deep_link(monkeypatch):
+    from app import routes_casting_projects
+
+    dispatched = []
+    monkeypatch.setattr(
+        routes_casting_projects,
+        "dispatch_notification",
+        lambda notification_id: dispatched.append(notification_id),
+    )
     client, testing_session, engine, artist_token, hirer_token, ids = _setup()
     try:
         artist_headers = {"Authorization": f"Bearer {artist_token}"}
@@ -379,6 +387,7 @@ def test_audition_response_notification_targets_hirer_project_deep_link():
             assert len(notices) == 1
             assert notices[0].related_type == "casting_project"
             assert notices[0].related_id == ids["project"]
+            assert dispatched == [notices[0].id]
         finally:
             db.close()
     finally:
