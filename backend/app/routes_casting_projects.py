@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from .dependencies import get_current_user
 from .models import AuditionInvitation, CastingApplication, CastingProject, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
+from .push_delivery import dispatch_notification
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
 
@@ -218,6 +219,7 @@ class CastingApplicationStatusUpdate(BaseModel):
 def apply_to_casting_project(
     project_id: int,
     payload: CastingApplicationCreate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -246,7 +248,7 @@ def apply_to_casting_project(
         project_id=project_id, artist_user_id=user.id, message=payload.message.strip()
     )
     db.add(application)
-    create_notification(
+    notification = create_notification(
         db,
         user_id=project.hirer_user_id,
         title="New casting application",
@@ -257,12 +259,15 @@ def apply_to_casting_project(
     )
     db.commit()
     db.refresh(application)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return application
 
 
 @router.patch("/{project_id}/applications/withdraw", response_model=CastingApplicationResponse)
 def withdraw_my_application(
     project_id: int,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -280,8 +285,9 @@ def withdraw_my_application(
         )
     application.status = "withdrawn"
     project = db.get(CastingProject, application.project_id)
+    notification = None
     if project is not None:
-        create_notification(
+        notification = create_notification(
             db,
             user_id=project.hirer_user_id,
             title="Casting application withdrawn",
@@ -292,6 +298,9 @@ def withdraw_my_application(
         )
     db.commit()
     db.refresh(application)
+    if notification is not None:
+        db.refresh(notification)
+        background_tasks.add_task(dispatch_notification, notification.id)
     return application
 
 
@@ -332,6 +341,7 @@ def update_application_status(
     project_id: int,
     application_id: int,
     payload: CastingApplicationStatusUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -359,7 +369,7 @@ def update_application_status(
             detail=f"Application status cannot change from {current_status} to {payload.status}.",
         )
     application.status = payload.status
-    create_notification(
+    notification = create_notification(
         db,
         user_id=application.artist_user_id,
         title="Casting application update",
@@ -370,6 +380,8 @@ def update_application_status(
     )
     db.commit()
     db.refresh(application)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return application
 
 
@@ -426,6 +438,7 @@ def schedule_or_reschedule_audition(
     project_id: int,
     application_id: int,
     payload: AuditionInvitationUpsert,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -465,7 +478,7 @@ def schedule_or_reschedule_audition(
     invitation.meeting_url = meeting_url
     invitation.instructions = payload.instructions.strip() if payload.instructions and payload.instructions.strip() else None
     invitation.status = "scheduled"
-    create_notification(
+    notification = create_notification(
         db,
         user_id=application.artist_user_id,
         title="Audition scheduled",
@@ -476,6 +489,8 @@ def schedule_or_reschedule_audition(
     )
     db.commit()
     db.refresh(invitation)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
 
 
@@ -486,6 +501,7 @@ def schedule_or_reschedule_audition(
 def cancel_audition(
     project_id: int,
     application_id: int,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -499,9 +515,10 @@ def cancel_audition(
     invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
     if invitation is None:
         raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    notification = None
     if invitation.status != "cancelled":
         invitation.status = "cancelled"
-        create_notification(
+        notification = create_notification(
             db,
             user_id=application.artist_user_id,
             title="Audition cancelled",
@@ -512,4 +529,6 @@ def cancel_audition(
         )
         db.commit()
         db.refresh(invitation)
+        db.refresh(notification)
+        background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
