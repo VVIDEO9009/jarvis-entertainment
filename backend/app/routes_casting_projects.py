@@ -482,8 +482,6 @@ def schedule_or_reschedule_audition(
     )
     db.commit()
     db.refresh(invitation)
-    db.refresh(notification)
-    background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
 
 
@@ -572,4 +570,6 @@ def respond_to_audition_invitation(
     )
     db.commit()
     db.refresh(invitation)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
