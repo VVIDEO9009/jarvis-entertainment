@@ -12,21 +12,26 @@ import 'push_notification_service.dart';
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
 bool? _currentUserIsArtist;
 bool _pendingNotificationTap = false;
+int? _pendingNotificationId;
 
 void main() => runApp(const JarvisEntertainmentApp());
 
-void _openNotificationInbox() {
-  // FCM can deliver getInitialMessage before the authenticated dashboard is
-  // mounted. Queue the tap so login navigation cannot discard the destination.
-  if (_currentUserIsArtist == null) {
+void _openNotificationInbox([RemoteMessage? message]) {
+  // Carry the notification ID through cold-start login and open the exact
+  // inbox item after the authenticated dashboard is mounted.
+  final notificationId = int.tryParse(message?.data['notification_id']?.toString() ?? '');
+  final navigator = jarvisNavigatorKey.currentState;
+  if (_currentUserIsArtist == null || navigator == null) {
     _pendingNotificationTap = true;
+    _pendingNotificationId = notificationId;
     return;
   }
-  final navigator = jarvisNavigatorKey.currentState;
-  if (navigator == null) return;
-  navigator.push(
-    MaterialPageRoute(builder: (_) => NotificationScreen(isArtist: _currentUserIsArtist)),
-  );
+  navigator.push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(
+      isArtist: _currentUserIsArtist,
+      notificationId: notificationId,
+    ),
+  ));
 }
 
 void _showForegroundNotification(RemoteMessage message) {
@@ -40,7 +45,7 @@ void _showForegroundNotification(RemoteMessage message) {
       content: Text('$title\n$body'),
       action: SnackBarAction(
         label: 'DEKHEIN',
-        onPressed: _openNotificationInbox,
+        onPressed: () => _openNotificationInbox(message),
       ),
     ),
   );
@@ -706,8 +711,9 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key, this.isArtist});
+  const NotificationScreen({super.key, this.isArtist, this.notificationId});
   final bool? isArtist;
+  final int? notificationId;
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -719,6 +725,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
   String? _error;
+  bool _initialNotificationOpened = false;
 
   @override
   void initState() {
@@ -734,6 +741,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final rows = await _api.getNotifications(token);
       if (!mounted) return;
       setState(() => _notifications = rows);
+      final targetId = widget.notificationId;
+      if (targetId != null && !_initialNotificationOpened) {
+        Map<String, dynamic>? target;
+        for (final row in rows) {
+          if (int.tryParse(row['id']?.toString() ?? '') == targetId) {
+            target = row;
+            break;
+          }
+        }
+        _initialNotificationOpened = true;
+        if (target != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openNotification(target!);
+          });
+        }
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -948,7 +971,16 @@ class _RoleDashboardState extends State<RoleDashboard> {
     if (_pendingNotificationTap) {
       _pendingNotificationTap = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openNotificationInbox();
+        if (mounted) {
+          final pendingId = _pendingNotificationId;
+          _pendingNotificationId = null;
+          jarvisNavigatorKey.currentState?.push(MaterialPageRoute(
+            builder: (_) => NotificationScreen(
+              isArtist: _currentUserIsArtist,
+              notificationId: pendingId,
+            ),
+          ));
+        }
       });
     }
     _checkAdmin();
@@ -1034,6 +1066,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
               await PushNotificationService.instance.stop();
               _currentUserIsArtist = null;
               _pendingNotificationTap = false;
+              _pendingNotificationId = null;
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
