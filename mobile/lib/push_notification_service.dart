@@ -112,7 +112,14 @@ class PushNotificationService {
 
   Future<void> stop() async {
     final authToken = _authToken ?? await _storage.readToken();
-    if (authToken != null && authToken.isNotEmpty && _ready) {
+    // Do not gate cleanup on _ready: that flag is process-local and is false
+    // after an app restart or when notification permission was denied. A
+    // previously registered server token must still be unregistered on logout.
+    if (authToken != null &&
+        authToken.isNotEmpty &&
+        Firebase.apps.isNotEmpty &&
+        !kIsWeb &&
+        (Platform.isAndroid || Platform.isIOS)) {
       try {
         final deviceToken = await FirebaseMessaging.instance.getToken();
         if (deviceToken != null && deviceToken.isNotEmpty) {
