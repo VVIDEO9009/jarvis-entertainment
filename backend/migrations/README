@@ -1,0 +1,19 @@
+# Alembic migration history
+
+This directory intentionally starts without a baseline revision. The existing
+development and any deployed databases may have different schemas; do not
+generate or apply an initial migration until the actual target database schema
+and deployment state have been inspected and backed up.
+
+After establishing the baseline for a known database, create future revisions
+from the backend directory with:
+
+    alembic revision --autogenerate -m "describe schema change"
+
+Review every generated revision manually before applying it. Apply reviewed
+migrations with:
+
+    alembic upgrade head
+
+Never run alembic stamp head or apply a generated baseline to an existing
+database without first verifying that its schema matches the migration.
