@@ -115,3 +115,146 @@ def test_unregistered_fcm_token_is_deactivated():
     finally:
         verify.close()
         Base.metadata.drop_all(bind=engine)
+
+
+def _outbox_test_db():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = testing_session()
+    user = User(
+        full_name="Outbox Recipient",
+        email="outbox-recipient@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    notification = Notification(
+        user_id=user.id,
+        title="Casting update",
+        body="A casting update is available.",
+        kind="casting_completed",
+    )
+    db.add(notification)
+    db.commit()
+    db.refresh(notification)
+    return engine, testing_session, notification.id
+
+
+def test_notification_and_outbox_are_created_in_same_transaction():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+    user = User(
+        full_name="Rollback Recipient",
+        email="rollback-recipient@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    notification = Notification(
+        user_id=user.id,
+        title="Casting update",
+        body="This transaction will roll back.",
+        kind="casting_completed",
+    )
+    db.add(notification)
+    db.flush()
+    from app.models import PushNotificationOutbox
+    assert db.query(PushNotificationOutbox).filter_by(notification_id=notification.id).count() == 1
+    db.rollback()
+    assert db.query(Notification).filter_by(title="Casting update").count() == 0
+    assert db.query(PushNotificationOutbox).count() == 0
+    db.close()
+    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+
+
+def test_failed_delivery_is_scheduled_for_bounded_retry():
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+    db = TestingSession()
+    user_id = db.query(Notification).filter_by(id=notification_id).one().user_id
+    device = PushDeviceToken(
+        user_id=user_id,
+        token="retry-device-token-placeholder",
+        platform="android",
+        is_active=True,
+    )
+    db.add(device)
+    db.commit()
+    db.close()
+
+    response = Mock(status_code=503)
+    with patch.object(push_delivery, "SessionLocal", TestingSession):
+        with patch.object(
+            push_delivery, "_fcm_configuration",
+            return_value=("demo-project", "oauth-token"),
+        ):
+            with patch.object(push_delivery.httpx, "post", return_value=response):
+                push_delivery.dispatch_notification(notification_id)
+
+    verify = TestingSession()
+    try:
+        outbox = verify.query(PushNotificationOutbox).filter_by(
+            notification_id=notification_id
+        ).one()
+        assert outbox.status == "pending"
+        assert outbox.attempts == 1
+        assert outbox.available_at is not None
+        assert outbox.last_error == "provider_delivery_failed"
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_successful_device_is_recorded_and_outbox_completes():
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+    db = TestingSession()
+    user_id = db.query(Notification).filter_by(id=notification_id).one().user_id
+    device = PushDeviceToken(
+        user_id=user_id,
+        token="successful-device-token-placeholder",
+        platform="ios",
+        is_active=True,
+    )
+    db.add(device)
+    db.commit()
+    device_id = device.id
+    db.close()
+
+    response = Mock(status_code=200)
+    with patch.object(push_delivery, "SessionLocal", TestingSession):
+        with patch.object(
+            push_delivery, "_fcm_configuration",
+            return_value=("demo-project", "oauth-token"),
+        ):
+            with patch.object(push_delivery.httpx, "post", return_value=response):
+                push_delivery.dispatch_notification(notification_id)
+
+    verify = TestingSession()
+    try:
+        outbox = verify.query(PushNotificationOutbox).filter_by(
+            notification_id=notification_id
+        ).one()
+        assert outbox.status == "delivered"
+        assert device_id in __import__("json").loads(outbox.sent_device_ids)
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
