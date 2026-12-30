@@ -304,8 +304,19 @@ class AuditionInvitation(Base):
     )
 
 
+class AIRequestBucket(Base):
+    """Persistent per-user request bucket for AI endpoint abuse controls."""
+
+    __tablename__ = "ai_request_buckets"
+
+    bucket_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class AuthLoginAttempt(Base):
-    """Persistent per-identity request bucket for login and AI abuse controls."""
+    """Persistent per-identity request bucket for login abuse controls."""
 
     __tablename__ = "auth_login_attempts"
 
