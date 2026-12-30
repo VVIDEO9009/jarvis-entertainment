@@ -1,3 +1,4 @@
+import os
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -18,7 +19,14 @@ router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {"JPEG": ("image/jpeg", ".jpg"), "PNG": ("image/png", ".png"), "WEBP": ("image/webp", ".webp")}
-PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"
+# Set UPLOAD_STORAGE_DIR to a mounted persistent disk path in production.
+# The default remains local to the backend package for development/CI.
+PRIVATE_UPLOAD_DIR = Path(
+    os.getenv(
+        "UPLOAD_STORAGE_DIR",
+        str(Path(__file__).resolve().parent.parent / "private_uploads"),
+    )
+).expanduser().resolve()
 QUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 
