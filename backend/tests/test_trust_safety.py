@@ -8,6 +8,7 @@ from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
 from app.models import CastingProject, HirerVerification, User
+from app.routes_messages import contains_contact_details
 
 
 def _setup():
@@ -89,6 +90,13 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval():
             json={**body, "public_registration_reference": "123456789012"},
         )
         assert private_id.status_code == 422
+        # Commonly formatted variants must be rejected as private IDs too.
+        for private_reference in ("1234 5678 9012", "1234-5678-9012", "ABCDE 1234 F"):
+            formatted_private_id = client.post(
+                "/api/v1/hirer-verification",
+                json={**body, "public_registration_reference": private_reference},
+            )
+            assert formatted_private_id.status_code == 422
 
         pending = client.get("/api/v1/hirer-verification/admin/pending")
         assert pending.status_code == 200
@@ -205,3 +213,12 @@ def test_project_scam_hints_are_advisory_and_project_reports_are_reviewable():
         assert reviewed.json()["status"] == "reviewed"
     finally:
         _cleanup(client, engine)
+
+
+
+def test_message_contact_filter_removes_unicode_format_controls_before_matching():
+    assert contains_contact_details("contact me at talent@example.com")
+    assert contains_contact_details("te\u200blegram")
+    assert contains_contact_details("hello\u2060@\u200bexample.com")
+    assert contains_contact_details("+91 98765\u200b43210")
+    assert not contains_contact_details("I am available for the audition next week.")
