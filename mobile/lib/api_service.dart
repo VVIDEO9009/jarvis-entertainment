@@ -52,6 +52,52 @@ class ApiService {
     'new_password': newPassword,
   });
 
+  Future<List<Map<String, dynamic>>> getNotifications(
+    String token, {int limit = 30, int offset = 0, bool unreadOnly = false}
+  ) async {
+    try {
+      final query = <String, String>{
+        'limit': '$limit',
+        'offset': '$offset',
+        if (unreadOnly) 'unread_only': 'true',
+      };
+      final uri = Uri.parse('$baseUrl/api/v1/notifications')
+          .replace(queryParameters: query);
+      final response = await http.get(
+        uri, headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 20));
+      final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+        return decoded.map((item) {
+          if (item is! Map) {
+            throw ApiException('Notification response invalid hai.');
+          }
+          return Map<String, dynamic>.from(item);
+        }).toList();
+      }
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Notifications load nahi ho paayi.');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Notifications server se load nahi ho paayi. Connection check karein.');
+    }
+  }
+
+  Future<int> getUnreadNotificationCount(String token) async {
+    final result = await _send('GET', '/api/v1/notifications/unread-count', token: token);
+    return result['unread_count'] as int? ?? 0;
+  }
+
+  Future<void> markNotificationRead(String token, int notificationId) async {
+    await _send('POST', '/api/v1/notifications/$notificationId/read', token: token);
+  }
+
+  Future<int> markAllNotificationsRead(String token) async {
+    final result = await _send('POST', '/api/v1/notifications/read-all', token: token);
+    return result['updated_count'] as int? ?? 0;
+  }
+
 
   Future<bool> isAdmin(String token) async {
     try {

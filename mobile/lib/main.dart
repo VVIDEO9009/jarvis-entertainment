@@ -620,6 +620,144 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+class NotificationScreen extends StatefulWidget {
+  const NotificationScreen({super.key});
+
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  List<Map<String, dynamic>> _notifications = [];
+  bool _loading = true;
+  bool _actionInProgress = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      final rows = await _api.getNotifications(token);
+      if (!mounted) return;
+      setState(() => _notifications = rows);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Notifications load nahi ho paayi. Dobara koshish karein.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markRead(Map<String, dynamic> notification) async {
+    if (_actionInProgress || notification['is_read'] == true) return;
+    final notificationId = notification['id'];
+    if (notificationId is! int) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notification ID invalid hai.')),
+      );
+      return;
+    }
+    setState(() => _actionInProgress = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      await _api.markNotificationRead(token, notificationId);
+      if (!mounted) return;
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : 'Notification update nahi ho paayi. Dobara koshish karein.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _actionInProgress = false);
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    if (_actionInProgress || _notifications.every((item) => item['is_read'] == true)) return;
+    setState(() => _actionInProgress = true);
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      await _api.markAllNotificationsRead(token);
+      if (!mounted) return;
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : 'Notifications update nahi ho paayi. Dobara koshish karein.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _actionInProgress = false);
+    }
+  }
+
+  String _formatDate(dynamic value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    final local = parsed.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day/$month/${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Notifications'),
+      actions: [
+        TextButton(onPressed: _loading || _actionInProgress ? null : _markAllRead, child: const Text('Mark all read')),
+      ],
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Text(_error!))
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: _notifications.isEmpty
+              ? ListView(children: const [
+                  SizedBox(height: 180),
+                  Center(child: Text('Abhi koi notification nahi hai.')),
+                ])
+              : ListView.separated(
+                  itemCount: _notifications.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = _notifications[index];
+                    final isRead = item['is_read'] == true;
+                    return ListTile(
+                      leading: Icon(
+                        isRead ? Icons.notifications_none : Icons.notifications_active,
+                        color: isRead ? null : Theme.of(context).colorScheme.primary,
+                      ),
+                      title: Text(item['title']?.toString() ?? 'Notification',
+                        style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
+                      subtitle: Text(item['body']?.toString() ?? ''),
+                      trailing: Text(_formatDate(item['created_at'])),
+                      onTap: _actionInProgress ? null : () => _markRead(item),
+                    );
+                  },
+                ),
+          ),
+  );
+}
+
 class RoleDashboard extends StatefulWidget {
   const RoleDashboard({super.key, required this.user});
   final Map<String, dynamic> user;
@@ -630,11 +768,32 @@ class RoleDashboard extends StatefulWidget {
 class _RoleDashboardState extends State<RoleDashboard> {
   bool _checkingAdmin = true;
   bool _isAdmin = false;
+  int _unreadNotifications = 0;
 
   @override
   void initState() {
     super.initState();
     _checkAdmin();
+    _loadUnreadNotifications();
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    final token = await AuthStorage().readToken();
+    if (token == null) return;
+    try {
+      final count = await ApiService().getUnreadNotificationCount(token);
+      if (mounted) setState(() => _unreadNotifications = count);
+    } on ApiException {
+      // Keep the dashboard usable if notifications are temporarily unavailable.
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const NotificationScreen()),
+    );
+    await _loadUnreadNotifications();
   }
 
   Future<void> _checkAdmin() async {
@@ -659,6 +818,29 @@ class _RoleDashboardState extends State<RoleDashboard> {
       appBar: AppBar(
         title: Text(isArtist ? 'Artist Dashboard' : 'Hirer Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: _openNotifications,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none),
+                if (_unreadNotifications > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
