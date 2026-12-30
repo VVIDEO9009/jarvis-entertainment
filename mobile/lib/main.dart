@@ -113,7 +113,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _organization = TextEditingController();
   final _organizationType = TextEditingController();
   final _api = ApiService();
-  final _storage = AuthStorage();
   bool _loading = false;
   bool _hidePassword = true;
   bool get _isArtist => widget.role == 'artist';
@@ -153,17 +152,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             organizationType: _organizationType.text,
           );
 
-      final token = result['access_token'] as String?;
-      final user = result['user'] as Map<String, dynamic>?;
-      if (token == null || user == null) {
-        throw ApiException('Server response incomplete. Please try again.');
-      }
-      await _storage.saveToken(token);
+      final verificationEmail = result['email'] as String? ?? _email.text.trim();
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => RoleDashboard(user: user)),
-        (_) => false,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailScreen(email: verificationEmail),
+        ),
       );
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -173,7 +168,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Account create hua, lekin session save nahi ho paaya. Login karein.')),
+        const SnackBar(content: Text('Registration complete nahi ho paayi. Dobara try karein.')),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -266,6 +261,111 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   );
 }
 
+class VerifyEmailScreen extends StatefulWidget {
+  const VerifyEmailScreen({super.key, required this.email});
+  final String email;
+
+  @override
+  State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
+}
+
+class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _code = TextEditingController();
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  bool _loading = false;
+  bool _resending = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verify() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    try {
+      final result = await _api.verifyEmail(email: widget.email, code: _code.text.trim());
+      final token = result['access_token'] as String?;
+      final user = result['user'] as Map<String, dynamic>?;
+      if (token == null || user == null) {
+        throw ApiException('Verification response incomplete. Please try again.');
+      }
+      await _storage.saveToken(token);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => RoleDashboard(user: user)),
+        (_) => false,
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification complete nahi ho paayi. Dobara try karein.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _resending = true);
+    try {
+      await _api.resendEmailVerification(email: widget.email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Agar account verify hona baaki hai, naya code bhej diya jayega.')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Verify email')),
+    body: SafeArea(
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text('Email verification', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 12),
+            Text('6-digit code ' + widget.email + ' par bheja gaya hai. Code 10 minutes tak valid rahega.'),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              validator: (value) => value == null || value.trim().length != 6 || int.tryParse(value.trim()) == null
+                ? '6-digit code enter karein' : null,
+              decoration: const InputDecoration(labelText: 'Verification code'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _loading ? null : _verify,
+              child: Text(_loading ? 'VERIFYING...' : 'VERIFY EMAIL'),
+            ),
+            TextButton(
+              onPressed: _resending ? null : _resend,
+              child: Text(_resending ? 'SENDING...' : 'Resend verification code'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -286,6 +386,30 @@ class _LoginScreenState extends State<LoginScreen> {
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _resendVerification() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pehle email address enter karein.')),
+      );
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _api.resendEmailVerification(email: email);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: email)),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _login() async {
@@ -353,6 +477,10 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton(
             onPressed: _loading ? null : _login,
             child: Text(_loading ? 'PLEASE WAIT...' : 'LOGIN'),
+          ),
+          TextButton(
+            onPressed: _loading ? null : _resendVerification,
+            child: const Text('Email verify nahi hua? Resend code'),
           ),
         ],
       ),
