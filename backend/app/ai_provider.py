@@ -88,18 +88,20 @@ def enhance_profile_coaching(
         body = response.json()
         raw = body["choices"][0]["message"]["content"]
         parsed = json.loads(raw) if isinstance(raw, str) else raw
-        tips = parsed.get("tips") if isinstance(parsed, dict) else None
-        if not isinstance(tips, list):
+        if not isinstance(parsed, dict) or set(parsed) != {"tips"}:
+            return None
+        tips = parsed["tips"]
+        if not isinstance(tips, list) or not 1 <= len(tips) <= 5:
             return None
         clean = []
         for tip in tips:
-            if isinstance(tip, str):
-                value = " ".join(tip.split()).strip()
-                if value and len(value) <= 180:
-                    clean.append(value)
-            if len(clean) == 5:
-                break
-        return clean if clean else None
+            if not isinstance(tip, str):
+                return None
+            value = " ".join(tip.split()).strip()
+            if not value or len(value) > 180:
+                return None
+            clean.append(value)
+        return clean
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         # Never expose provider errors, response bodies, or credentials to clients.
         return None
@@ -167,36 +169,38 @@ def enhance_casting_brief(
         body = response.json()
         raw = body["choices"][0]["message"]["content"]
         parsed = json.loads(raw) if isinstance(raw, str) else raw
-        if not isinstance(parsed, dict):
+        required_keys = {"suggested_title", "improved_description", "checklist", "fairness_notes"}
+        if not isinstance(parsed, dict) or set(parsed) != required_keys:
             return None
 
         def clean_text(value, maximum):
             if not isinstance(value, str):
                 return None
             value = " ".join(value.split()).strip()
-            return value[:maximum] if value else None
+            return value if value and len(value) <= maximum else None
 
-        def clean_list(value, maximum_items, maximum_length):
-            if not isinstance(value, list):
-                return []
+        def clean_list(value, maximum_items, minimum_items=0):
+            if not isinstance(value, list) or not minimum_items <= len(value) <= maximum_items:
+                return None
             cleaned = []
             for item in value:
-                text = clean_text(item, maximum_length)
-                if text:
-                    cleaned.append(text)
-                if len(cleaned) >= maximum_items:
-                    break
+                text = clean_text(item, 180)
+                if text is None:
+                    return None
+                cleaned.append(text)
             return cleaned
 
-        suggested_title = clean_text(parsed.get("suggested_title"), 120)
-        improved_description = clean_text(parsed.get("improved_description"), 2000)
-        if not suggested_title or not improved_description:
+        suggested_title = clean_text(parsed["suggested_title"], 120)
+        improved_description = clean_text(parsed["improved_description"], 2000)
+        checklist = clean_list(parsed["checklist"], 5, minimum_items=1)
+        fairness_notes = clean_list(parsed["fairness_notes"], 3)
+        if not suggested_title or not improved_description or checklist is None or fairness_notes is None:
             return None
         return {
             "suggested_title": suggested_title,
             "improved_description": improved_description,
-            "checklist": clean_list(parsed.get("checklist"), 5, 180),
-            "fairness_notes": clean_list(parsed.get("fairness_notes"), 3, 180),
+            "checklist": checklist,
+            "fairness_notes": fairness_notes,
         }
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         return None
@@ -254,34 +258,36 @@ def enhance_audition_preparation(
         body = response.json()
         raw = body["choices"][0]["message"]["content"]
         parsed = json.loads(raw) if isinstance(raw, str) else raw
-        if not isinstance(parsed, dict):
+        required_keys = {
+            "role_understanding", "preparation_plan", "practice_prompts",
+            "performance_tips", "self_review_checklist",
+        }
+        if not isinstance(parsed, dict) or set(parsed) != required_keys:
             return None
 
         def clean_text(value, maximum=220):
             if not isinstance(value, str):
                 return None
             value = " ".join(value.split()).strip()
-            return value[:maximum] if value else None
+            return value if value and len(value) <= maximum else None
 
         def clean_list(value):
-            # Every guidance section is required; silently accepting missing or
-            # malformed sections can make a provider response look complete.
-            if not isinstance(value, list):
+            # Every section must contain 1-5 bounded, non-empty strings.
+            if not isinstance(value, list) or not 1 <= len(value) <= 5:
                 return None
             cleaned = []
             for item in value:
                 text = clean_text(item)
-                if text:
-                    cleaned.append(text)
-                if len(cleaned) >= 5:
-                    break
-            return cleaned if cleaned else None
+                if text is None:
+                    return None
+                cleaned.append(text)
+            return cleaned
 
-        role_understanding = clean_text(parsed.get("role_understanding"), 500)
-        preparation_plan = clean_list(parsed.get("preparation_plan"))
-        practice_prompts = clean_list(parsed.get("practice_prompts"))
-        performance_tips = clean_list(parsed.get("performance_tips"))
-        self_review_checklist = clean_list(parsed.get("self_review_checklist"))
+        role_understanding = clean_text(parsed["role_understanding"], 500)
+        preparation_plan = clean_list(parsed["preparation_plan"])
+        practice_prompts = clean_list(parsed["practice_prompts"])
+        performance_tips = clean_list(parsed["performance_tips"])
+        self_review_checklist = clean_list(parsed["self_review_checklist"])
         if not role_understanding or any(
             section is None for section in (
                 preparation_plan, practice_prompts, performance_tips, self_review_checklist
