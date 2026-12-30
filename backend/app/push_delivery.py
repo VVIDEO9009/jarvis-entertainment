@@ -165,6 +165,10 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
     for device in devices:
         if device.id in delivered_ids:
             continue
+        # Refresh the lease before each bounded network request so a large
+        # device fan-out is not reclaimed by another worker mid-delivery.
+        item.locked_at = datetime.now(timezone.utc)
+        db.commit()
         result = send_fcm_message(
             device.token,
             title=notification.title,
