@@ -224,6 +224,18 @@ def test_casting_events_create_notifications_for_other_participant(monkeypatch):
             }
             assert {"application_status", "audition"}.issubset(artist_kinds)
             assert {"message", "application", "application_status"}.issubset(hirer_kinds)
+            scheduled_notice = db.query(Notification).filter_by(
+                user_id=ids["artist"],
+                kind="audition",
+                title="Audition scheduled",
+            ).one()
+            assert scheduled_notice.related_type == "casting_application"
+            assert scheduled_notice.related_id == ids["application"]
+            withdrawn_notice = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="application_status"
+            ).one()
+            assert withdrawn_notice.related_type == "casting_project"
+            assert withdrawn_notice.related_id == ids["project"]
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
             assert len(dispatched) == 6
         finally:
@@ -293,6 +305,8 @@ def test_artist_audition_response_notifies_hirer_once_and_is_idempotent(monkeypa
             ).all()
             assert len(hirer_notices) == 1
             assert "accepted" in hirer_notices[0].body
+            assert hirer_notices[0].related_type == "casting_project"
+            assert hirer_notices[0].related_id == ids["project"]
             assert len(dispatched) == 2  # one schedule, one artist response
         finally:
             db.close()

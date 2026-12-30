@@ -2,10 +2,53 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'glass_ui.dart';
+import 'push_notification_service.dart';
+
+final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool? _currentUserIsArtist;
+bool _notificationDashboardReady = false;
+bool _pendingNotificationTap = false;
+int? _pendingNotificationId;
+
+void _openNotificationInbox([RemoteMessage? message]) {
+  final notificationId = int.tryParse(
+    message?.data['notification_id']?.toString() ?? '',
+  );
+  final navigator = jarvisNavigatorKey.currentState;
+  if (!_notificationDashboardReady || navigator == null) {
+    _pendingNotificationTap = true;
+    _pendingNotificationId = notificationId;
+    return;
+  }
+  navigator.push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(
+      isArtist: _currentUserIsArtist,
+      notificationId: notificationId,
+    ),
+  ));
+}
+
+void _showForegroundNotification(RemoteMessage message) {
+  final context = jarvisNavigatorKey.currentContext;
+  if (context == null) return;
+  final notification = message.notification;
+  final title = notification?.title ?? 'JARVIS ENTERTAINMENT';
+  final body = notification?.body ?? 'Aapke liye nayi notification hai.';
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text('$title\n$body'),
+      action: SnackBarAction(
+        label: 'DEKHEIN',
+        onPressed: _openNotificationInbox,
+      ),
+    ),
+  );
+}
 
 void main() => runApp(const JarvisEntertainmentApp());
 
@@ -14,6 +57,7 @@ class JarvisEntertainmentApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: jarvisNavigatorKey,
     title: 'JARVIS ENTERTAINMENT',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
@@ -322,6 +366,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         throw ApiException('Verification response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
+      unawaited(PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -586,6 +634,10 @@ class _LoginScreenState extends State<LoginScreen> {
         throw ApiException('Server response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
+      unawaited(PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -649,7 +701,9 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key});
+  const NotificationScreen({super.key, this.isArtist, this.notificationId});
+  final bool? isArtist;
+  final int? notificationId;
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -661,6 +715,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
   String? _error;
+  bool _initialNotificationOpened = false;
 
   @override
   void initState() {
@@ -676,6 +731,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final rows = await _api.getNotifications(token);
       if (!mounted) return;
       setState(() => _notifications = rows);
+      final targetId = widget.notificationId;
+      if (targetId != null && !_initialNotificationOpened) {
+        Map<String, dynamic>? target;
+        for (final row in rows) {
+          if (int.tryParse(row['id']?.toString() ?? '') == targetId) {
+            target = row;
+            break;
+          }
+        }
+        _initialNotificationOpened = true;
+        if (target != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openNotification(target!);
+          });
+        }
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -695,6 +766,41 @@ class _NotificationScreenState extends State<NotificationScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> notification) async {
+    await _markRead(notification);
+    if (!mounted) return;
+
+    final relatedId = int.tryParse(notification['related_id']?.toString() ?? '');
+    final relatedType = notification['related_type']?.toString();
+    final kind = notification['kind']?.toString();
+    Widget? destination;
+
+    if (kind == 'message' && relatedId != null) {
+      destination = CastingChatScreen(
+        applicationId: relatedId,
+        title: notification['title']?.toString() ?? 'Casting chat',
+      );
+    } else if (relatedType == 'casting_project' &&
+        relatedId != null && widget.isArtist == false) {
+      destination = CastingApplicantsScreen(
+        projectId: relatedId,
+        projectTitle: notification['project_title']?.toString() ?? 'Casting applicants',
+      );
+    } else if (relatedType == 'casting_application' && widget.isArtist == true) {
+      destination = const MyApplicationsScreen();
+    } else if (relatedType == 'casting_application' && widget.isArtist == false) {
+      destination = const CastingProjectsScreen(isArtist: false);
+    }
+
+    if (destination != null) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destination!));
+    } else if (relatedId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Related section dashboard se open karein.')),
+      );
     }
   }
 
@@ -725,40 +831,136 @@ class _NotificationScreenState extends State<NotificationScreen> {
     appBar: AppBar(
       title: const Text('Notifications'),
       actions: [
-        TextButton(onPressed: _loading ? null : _markAllRead, child: const Text('Mark all read')),
+        TextButton(
+          onPressed: _loading ? null : _markAllRead,
+          child: const Text('Mark all read'),
+        ),
       ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!))
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: _notifications.isEmpty
-              ? ListView(children: const [
-                  SizedBox(height: 180),
-                  Center(child: Text('Abhi koi notification nahi hai.')),
-                ])
-              : ListView.separated(
-                  itemCount: _notifications.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = _notifications[index];
-                    final isRead = item['is_read'] == true;
-                    return ListTile(
-                      leading: Icon(
-                        isRead ? Icons.notifications_none : Icons.notifications_active,
-                        color: isRead ? null : Theme.of(context).colorScheme.primary,
+    body: JarvisGlassBackdrop(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: JarvisGlassCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined,
+                              size: 32, color: Colors.orangeAccent),
+                          const SizedBox(height: 10),
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('RETRY'),
+                          ),
+                        ],
                       ),
-                      title: Text(item['title']?.toString() ?? 'Notification',
-                        style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
-                      subtitle: Text(item['body']?.toString() ?? ''),
-                      trailing: Text(_formatDate(item['created_at'])),
-                      onTap: () => _markRead(item),
-                    );
-                  },
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: _notifications.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: const [
+                            SizedBox(height: 110),
+                            JarvisGlassCard(
+                              padding: EdgeInsets.all(24),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.notifications_none,
+                                      size: 40, color: Color(0xFFD8C5FF)),
+                                  SizedBox(height: 12),
+                                  Text('Abhi koi notification nahi hai.'),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Naye updates yahan dikhai denge.',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _notifications.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final item = _notifications[index];
+                            final isRead = item['is_read'] == true;
+                            return JarvisGlassCard(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: isRead
+                                      ? Colors.white12
+                                      : const Color(0x338C4DFF),
+                                  child: Icon(
+                                    isRead
+                                        ? Icons.notifications_none
+                                        : Icons.notifications_active,
+                                    color: isRead
+                                        ? Colors.white70
+                                        : const Color(0xFFD8C5FF),
+                                  ),
+                                ),
+                                title: Text(
+                                  item['title']?.toString() ?? 'Notification',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: isRead
+                                        ? FontWeight.normal
+                                        : FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    item['body']?.toString() ?? '',
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.white70),
+                                  ),
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      _formatDate(item['created_at']),
+                                      style: const TextStyle(
+                                          fontSize: 10, color: Colors.white60),
+                                    ),
+                                    if (!isRead) ...[
+                                      const SizedBox(height: 5),
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFD8C5FF),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                onTap: () => _openNotification(item),
+                              ),
+                            );
+                          },
+                        ),
                 ),
-          ),
+    ),
   );
 }
 
@@ -777,8 +979,25 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _currentUserIsArtist = widget.user['role'] == 'artist';
+    _notificationDashboardReady = true;
     _checkAdmin();
     _loadUnreadNotifications();
+    if (_pendingNotificationTap) {
+      _pendingNotificationTap = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final pendingId = _pendingNotificationId;
+          _pendingNotificationId = null;
+          jarvisNavigatorKey.currentState?.push(MaterialPageRoute(
+            builder: (_) => NotificationScreen(
+              isArtist: _currentUserIsArtist,
+              notificationId: pendingId,
+            ),
+          ));
+        }
+      });
+    }
   }
 
   Future<void> _loadUnreadNotifications() async {
@@ -795,7 +1014,9 @@ class _RoleDashboardState extends State<RoleDashboard> {
   Future<void> _openNotifications() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const NotificationScreen()),
+      MaterialPageRoute(builder: (_) => NotificationScreen(
+        isArtist: widget.user['role'] == 'artist',
+      )),
     );
     await _loadUnreadNotifications();
   }
@@ -848,6 +1069,11 @@ class _RoleDashboardState extends State<RoleDashboard> {
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
+              _notificationDashboardReady = false;
+              _pendingNotificationTap = false;
+              _pendingNotificationId = null;
+              _currentUserIsArtist = null;
+              await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
@@ -1399,6 +1625,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _logout() async {
+    _notificationDashboardReady = false;
+    _pendingNotificationTap = false;
+    await PushNotificationService.instance.stop();
     await _storage.clearToken();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(context,
