@@ -37,4 +37,10 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise unauthorized
+    try:
+        token_version = int(payload.get("ver", 0))
+    except (TypeError, ValueError):
+        raise unauthorized
+    if token_version != user.token_version:
+        raise unauthorized
     return user

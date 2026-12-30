@@ -366,6 +366,138 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   );
 }
 
+class PasswordResetScreen extends StatefulWidget {
+  const PasswordResetScreen({super.key, this.initialEmail = ''});
+  final String initialEmail;
+
+  @override
+  State<PasswordResetScreen> createState() => _PasswordResetScreenState();
+}
+
+class _PasswordResetScreenState extends State<PasswordResetScreen> {
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  final _newPassword = TextEditingController();
+  final _api = ApiService();
+  bool _loading = false;
+  bool _codeRequested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _email.text = widget.initialEmail;
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _newPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> _requestCode() async {
+    final email = _email.text.trim();
+    final at = email.indexOf('@');
+    if (at < 1 || !email.substring(at + 1).contains('.')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Valid email address enter karein.')),
+      );
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _api.requestPasswordReset(email: email);
+      if (!mounted) return;
+      setState(() => _codeRequested = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Agar account eligible hai, reset code email par bhej diya jayega.')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final code = _code.text.trim();
+    if (code.length != 6 || int.tryParse(code) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('6-digit reset code enter karein.')),
+      );
+      return;
+    }
+    if (_newPassword.text.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Naya password kam se kam 8 characters ka ho.')),
+      );
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _api.resetPassword(email: _email.text.trim(), code: code, newPassword: _newPassword.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset ho gaya. Ab naye password se login karein.')),
+      );
+      Navigator.pop(context);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Reset password')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text('Forgot password?', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          const Text('Apne verified email par one-time reset code mangwayein.'),
+          const SizedBox(height: 24),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email address'),
+          ),
+          if (_codeRequested) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: const InputDecoration(labelText: '6-digit reset code'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _newPassword,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'New password'),
+            ),
+          ],
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: _loading ? null : (_codeRequested ? _resetPassword : _requestCode),
+            child: Text(_loading ? 'PLEASE WAIT...' : (_codeRequested ? 'RESET PASSWORD' : 'SEND RESET CODE')),
+          ),
+          if (_codeRequested)
+            TextButton(
+              onPressed: _loading ? null : _requestCode,
+              child: const Text('Resend reset code'),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 

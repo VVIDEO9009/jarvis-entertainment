@@ -40,8 +40,10 @@ Interactive API documentation: `/docs`.
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/verify-email` — verifies a six-digit, time-limited code and returns the JWT.
 - `POST /api/v1/auth/resend-verification` — safely requests a replacement code.
+- `POST /api/v1/auth/request-password-reset` — requests a time-limited password reset code.
+- `POST /api/v1/auth/reset-password` — sets a new password after code verification and revokes older JWT sessions.
 
-New registrations remain inactive for authentication until their email is verified. Existing accounts are preserved as verified by the additive migration. Verification codes are stored only as HMAC digests, expire after 10 minutes, allow at most five incorrect attempts, and have a 60-second resend cooldown.
+New registrations remain inactive for authentication until their email is verified. Existing accounts are preserved as verified by the additive migration. Email verification codes are stored only as HMAC digests, expire after 10 minutes, allow at most five incorrect attempts, and have a 60-second resend cooldown. Password reset codes are also HMAC-protected, expire after 15 minutes, allow at most five incorrect attempts, and use the same resend/IP request limits. A successful password reset increments the account token version, invalidating all previously issued access tokens.
 
 Configure SMTP delivery in the backend environment before enabling public registration:
 
@@ -87,7 +89,7 @@ This is a development-only local storage implementation. Before production, move
 
 ## Important before production
 
-This is an initial development implementation, not a production-ready system. Email verification and login throttling now have additive migrations; phone verification, password reset, refresh-token/session revocation, monitoring, secure admin provisioning, and the remaining security tests are still required before public launch. Alembic configuration is present under `alembic.ini` and `migrations/`, but a full baseline revision is deliberately deferred: inspect and back up each target database before creating or applying one. `create_all` remains a local-development convenience and does not migrate existing production tables. Do not commit secrets or real user data.
+This is an initial development implementation, not a production-ready system. Email verification and login throttling now have additive migrations; phone verification, monitoring, secure admin provisioning, and the remaining security tests are still required before public launch. Alembic configuration is present under `alembic.ini` and `migrations/`, but a full baseline revision is deliberately deferred: inspect and back up each target database before creating or applying one. `create_all` remains a local-development convenience and does not migrate existing production tables. Do not commit secrets or real user data.
 
 ### Database migrations
 
