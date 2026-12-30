@@ -2168,6 +2168,79 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
   }
 
 
+  Future<void> _reportProject(Map<String, dynamic> project) async {
+    const reasons = <String, String>{
+      'suspicious_payment': 'Suspicious payment request',
+      'fake_listing': 'Fake or misleading casting',
+      'misleading_details': 'Misleading project details',
+      'off_platform_contact': 'Requests contact outside JARVIS',
+      'other': 'Other safety concern',
+    };
+    String reason = reasons.keys.first;
+    final details = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report casting project'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: reason,
+              decoration: const InputDecoration(labelText: 'Reason'),
+              items: reasons.entries.map((entry) => DropdownMenuItem(
+                value: entry.key, child: Text(entry.value),
+              )).toList(),
+              onChanged: (value) {
+                if (value != null) setDialogState(() => reason = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: details,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Additional details (optional)',
+              ),
+            ),
+            const Text('Reports are private and reviewed by the JARVIS team.'),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('SUBMIT REPORT'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      details.dispose();
+      return;
+    }
+    try {
+      await _api.reportCastingProject(
+        token: await _token(),
+        projectId: project['id'] as int,
+        reason: reason,
+        details: details.text,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report privately submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      details.dispose();
+    }
+  }
+
   Future<void> _apply(Map<String, dynamic> project) async {
     final controller = TextEditingController();
     final message = await showDialog<String>(
@@ -2267,10 +2340,21 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       '${deadline == null ? '' : '\nDeadline: $deadline'}',
                       maxLines: 5, overflow: TextOverflow.ellipsis),
                     isThreeLine: true,
+                    leading: widget.isArtist && p['hirer_verified'] == true
+                      ? const Icon(Icons.verified, color: Colors.lightBlueAccent)
+                      : null,
                     trailing: widget.isArtist
-                      ? FilledButton(
-                          onPressed: () => _apply(p),
-                          child: const Text('APPLY'))
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton(
+                              onPressed: () => _apply(p),
+                              child: const Text('APPLY')),
+                            TextButton(
+                              onPressed: () => _reportProject(p),
+                              child: const Text('REPORT')),
+                          ],
+                        )
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
