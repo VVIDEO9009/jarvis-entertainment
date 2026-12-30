@@ -44,13 +44,14 @@ def test_alembic_upgrade_builds_current_schema_on_empty_database(tmp_path):
         assert "wallet_accounts" in tables
         assert "wallet_ledger_entries" in tables
         assert "auth_login_attempts" in tables
+        assert "ai_request_buckets" in tables
         assert "email_verification_codes" in tables
         assert "password_reset_codes" in tables
         user_columns = {column["name"] for column in inspector.get_columns("users")}
         assert {"email_verified", "token_version"} <= user_columns
         with engine.connect() as connection:
             version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "20261230_wallet_ledger"
+        assert version == "20261230_ai_rate_limit"
     finally:
         engine.dispose()
 
