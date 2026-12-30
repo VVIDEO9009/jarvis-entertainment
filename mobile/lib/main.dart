@@ -1257,15 +1257,50 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Map<String, dynamic> verification, String decision,
   ) async {
     if (_actionBusy) return;
+    final noteController = TextEditingController(
+      text: decision == 'approved'
+          ? 'Organization details reviewed and approved.'
+          : 'Please provide clearer public organization evidence.',
+    );
+    final reviewNote = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'approved'
+            ? 'Approve organization'
+            : 'Reject verification'),
+        content: TextField(
+          controller: noteController,
+          autofocus: true,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Admin review note',
+            hintText: 'Explain the verification decision.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext, noteController.text.trim(),
+            ),
+            child: Text(decision == 'approved' ? 'APPROVE' : 'REJECT'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (reviewNote == null || !mounted) return;
     setState(() => _actionBusy = true);
     try {
       await _api.reviewHirerVerification(
         token: await _token(),
         verificationId: verification['id'] as int,
         decision: decision,
-        reviewNote: decision == 'approved'
-          ? 'Organization details reviewed by admin.'
-          : 'Please provide clearer public organization evidence.',
+        reviewNote: reviewNote.isEmpty ? null : reviewNote,
       );
       await _load();
     } on ApiException catch (e) {
