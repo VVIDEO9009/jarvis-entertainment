@@ -329,3 +329,57 @@ def test_push_device_registration_validates_platform_and_token_length():
         assert short_token.status_code == 422
     finally:
         _cleanup(client, engine)
+
+
+def test_audition_response_notification_targets_hirer_project_deep_link():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={
+                "scheduled_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+                "mode": "offline",
+                "location": "Ayodhya Studio",
+            },
+        )
+        assert scheduled.status_code == 200
+        response_url = (
+            f"/api/v1/casting-projects/{ids['project']}/applications/"
+            f"{ids['application']}/audition/response"
+        )
+        accepted = client.patch(
+            response_url, headers=artist_headers, json={"response": "accepted"}
+        )
+        assert accepted.status_code == 200
+        assert accepted.json()["status"] == "accepted"
+
+        repeated = client.patch(
+            response_url, headers=artist_headers, json={"response": "accepted"}
+        )
+        assert repeated.status_code == 200
+
+        reversed_response = client.patch(
+            response_url, headers=artist_headers, json={"response": "declined"}
+        )
+        assert reversed_response.status_code == 409
+
+        wrong_role = client.patch(
+            response_url, headers=hirer_headers, json={"response": "accepted"}
+        )
+        assert wrong_role.status_code == 403
+
+        db = testing_session()
+        try:
+            notices = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="audition"
+            ).all()
+            assert len(notices) == 1
+            assert notices[0].related_type == "casting_project"
+            assert notices[0].related_id == ids["project"]
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
