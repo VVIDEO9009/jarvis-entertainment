@@ -987,7 +987,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
                       ),
                       child: Text(
                         '$_unreadNotifications new',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     ),
                 ],
@@ -2492,7 +2492,7 @@ class _CastingMetaChip extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: accent),
+        Icon(icon, size: 14, color: accent),
         const SizedBox(width: 5),
         Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
       ],
