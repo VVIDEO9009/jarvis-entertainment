@@ -6,8 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# CI only reads source code; it must never push commits back to the repository.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   backend:
@@ -72,14 +73,6 @@ jobs:
       - name: Generate iOS platform scaffold
         working-directory: mobile
         run: flutter create --platforms=ios .
-      - name: Commit generated Android and iOS platform files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          git add mobile/android mobile/ios
-          if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: add generated mobile platform scaffolds"
-            git push origin HEAD:main
-          fi
       - name: Upload generated mobile platform files
         uses: actions/upload-artifact@v4
         with:
