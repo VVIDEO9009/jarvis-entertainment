@@ -81,3 +81,12 @@ def test_ai_status_enforces_persistent_per_user_request_limit(monkeypatch):
         app.dependency_overrides.clear()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+
+def test_ai_rate_limit_uses_separate_table_from_login_throttle():
+    from app.models import AIRequestBucket, AuthLoginAttempt
+
+    assert AIRequestBucket.__tablename__ == "ai_request_buckets"
+    assert AuthLoginAttempt.__tablename__ == "auth_login_attempts"
+    assert AIRequestBucket.__table__ is not AuthLoginAttempt.__table__
