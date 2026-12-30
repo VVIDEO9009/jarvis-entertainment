@@ -597,6 +597,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         throw ApiException('Verification response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
+      unawaited(PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
