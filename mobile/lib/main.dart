@@ -11,10 +11,17 @@ import 'push_notification_service.dart';
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
 bool? _currentUserIsArtist;
+bool _pendingNotificationTap = false;
 
 void main() => runApp(const JarvisEntertainmentApp());
 
 void _openNotificationInbox() {
+  // FCM can deliver getInitialMessage before the authenticated dashboard is
+  // mounted. Queue the tap so login navigation cannot discard the destination.
+  if (_currentUserIsArtist == null) {
+    _pendingNotificationTap = true;
+    return;
+  }
   final navigator = jarvisNavigatorKey.currentState;
   if (navigator == null) return;
   navigator.push(
@@ -938,6 +945,12 @@ class _RoleDashboardState extends State<RoleDashboard> {
   void initState() {
     super.initState();
     _currentUserIsArtist = widget.user['role'] == 'artist';
+    if (_pendingNotificationTap) {
+      _pendingNotificationTap = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openNotificationInbox();
+      });
+    }
     _checkAdmin();
     _loadUnreadNotifications();
   }
@@ -1020,6 +1033,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onPressed: () async {
               await PushNotificationService.instance.stop();
               _currentUserIsArtist = null;
+              _pendingNotificationTap = false;
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
