@@ -227,6 +227,14 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
             break
 
     item = db.query(PushNotificationOutbox).filter_by(id=outbox_id).first()
+    if not failed and not devices:
+        item.status = "no_devices"
+        item.last_error = None
+        item.locked_at = None
+        item.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return "no_devices"
+
     if not failed:
         item.status = "delivered"
         item.last_error = None
@@ -240,7 +248,7 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
 
 def process_outbox_batch(limit: int = 25) -> dict[str, int]:
     """Claim and process a bounded batch; safe to run in multiple worker processes."""
-    counts = {"delivered": 0, "disabled": 0, "retry_scheduled": 0, "failed": 0}
+    counts = {"delivered": 0, "no_devices": 0, "disabled": 0, "retry_scheduled": 0, "failed": 0}
     for _ in range(max(1, min(limit, 100))):
         db: Session = SessionLocal()
         try:
