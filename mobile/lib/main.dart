@@ -917,12 +917,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool useExternalAi = false}) async {
     setState(() { _loading = true; _error = null; });
     try {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Please login again.');
-      final coach = await _api.getAiProfileCoaching(token);
+      final coach = await _api.getAiProfileCoaching(
+        token, useExternalAi: useExternalAi,
+      );
       final tips = (coach['tips'] as List? ?? []).map((e) => e.toString()).toList();
       final recommendations = widget.isArtist
         ? await _api.getAiRecommendations(token) : <Map<String, dynamic>>[];
@@ -937,6 +939,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     } catch (_) {
       if (mounted) setState(() { _error = 'AI Assistant abhi load nahi ho paaya.'; _loading = false; });
     }
+  }
+
+  Future<void> _requestExternalAi() async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Allow external AI for this request?'),
+        content: const Text(
+          'Only limited profile facts (such as account type, category, city, and public portfolio count) will be sent to the configured AI provider. Your name, email, phone number, messages, and portfolio media are not sent. This permission applies only to this request.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep it local'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Allow once'),
+          ),
+        ],
+      ),
+    );
+    if (approved == true && mounted) await _load(useExternalAi: true);
   }
 
   @override
@@ -954,6 +979,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 title: Text('JARVIS AI Insights'),
                 subtitle: Text('Smart recommendations to support your decisions. You remain in control.'),
               )),
+              OutlinedButton.icon(
+                onPressed: _requestExternalAi,
+                icon: const Icon(Icons.cloud_outlined),
+                label: const Text('Use external AI for one request'),
+              ),
+              const Text(
+                'External AI is off by default. You can keep using local suggestions without sharing profile facts.',
+              ),
+              const SizedBox(height: 8),
               Text('Profile Improvement Tips',
                 style: Theme.of(context).textTheme.titleLarge),
               ..._tips.map((tip) => Card(child: ListTile(
