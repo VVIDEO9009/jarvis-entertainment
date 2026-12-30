@@ -2,7 +2,7 @@ import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from .database import get_db
 from .dependencies import get_current_user
 from .models import CastingApplication, CastingMessage, CastingMessageReport, CastingProject, CastingUserBlock, User
 from .notification_service import create_notification
+from .push_delivery import dispatch_notification
 
 router = APIRouter(prefix="/api/v1/casting-applications", tags=["controlled casting communication"])
 
@@ -132,6 +133,7 @@ def list_casting_messages(
 def send_casting_message(
     application_id: int,
     payload: CastingMessageCreate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -164,7 +166,7 @@ def send_casting_message(
         body=body,
     )
     db.add(message)
-    create_notification(
+    notification = create_notification(
         db,
         user_id=recipient_user_id,
         title="New casting message",
@@ -175,6 +177,8 @@ def send_casting_message(
     )
     db.commit()
     db.refresh(message)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return message
 
 
