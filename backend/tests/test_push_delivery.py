@@ -303,3 +303,24 @@ def test_fcm_oauth_refresh_failure_is_retried_not_disabled():
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_notification_with_no_active_devices_is_marked_no_devices():
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+
+    with patch.object(push_delivery, "_fcm_configuration", return_value=("demo-project", "oauth-token")):
+        with patch.object(push_delivery, "SessionLocal", TestingSession):
+            push_delivery.dispatch_notification(notification_id)
+
+    verify = TestingSession()
+    try:
+        outbox = verify.query(PushNotificationOutbox).filter_by(
+            notification_id=notification_id
+        ).one()
+        assert outbox.status == "no_devices"
+        assert outbox.last_error is None
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
