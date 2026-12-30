@@ -84,6 +84,12 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval():
         )
         assert insecure.status_code == 422
 
+        private_id = client.post(
+            "/api/v1/hirer-verification",
+            json={**body, "public_registration_reference": "123456789012"},
+        )
+        assert private_id.status_code == 422
+
         pending = client.get("/api/v1/hirer-verification/admin/pending")
         assert pending.status_code == 200
         assert [row["id"] for row in pending.json()] == [verification_id]
@@ -96,6 +102,24 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval():
         assert approved.json()["status"] == "approved"
         assert approved.json()["reviewed_by"] == ids["admin"]
 
+        project = client.post(
+            "/api/v1/casting-projects",
+            json={
+                "title": "Verified Hirer Casting",
+                "category": "Actor",
+                "description": "A casting project created after organization approval.",
+                "city": "Ayodhya",
+            },
+        )
+        assert project.status_code == 201
+        current["user"] = type("Artist", (), {
+            "id": ids["artist"], "role": "artist", "full_name": "Trust Artist"
+        })()
+        listings = client.get("/api/v1/casting-projects/open")
+        assert listings.status_code == 200
+        assert listings.json()[0]["hirer_verified"] is True
+
+        current["user"] = current["hirer"] if "hirer" in current else current["user"]
         duplicate = client.post("/api/v1/hirer-verification", json=body)
         assert duplicate.status_code == 409
 
@@ -149,6 +173,13 @@ def test_project_scam_hints_are_advisory_and_project_reports_are_reviewable():
         )
         assert report.status_code == 201
         report_id = report.json()["id"]
+
+        current["user"] = type("Artist", (), {
+            "id": ids["artist"], "role": "artist", "full_name": "Trust Artist"
+        })()
+        listings = client.get("/api/v1/casting-projects/open")
+        assert listings.status_code == 200
+        assert listings.json()[0]["hirer_verified"] is False
 
         duplicate = client.post(
             f"/api/v1/casting-projects/{project_id}/report",
