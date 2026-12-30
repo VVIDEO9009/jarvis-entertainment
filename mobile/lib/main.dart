@@ -184,7 +184,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _organization = TextEditingController();
   final _organizationType = TextEditingController();
   final _api = ApiService();
-  final _storage = AuthStorage();
   bool _loading = false;
   bool _hidePassword = true;
   bool get _isArtist => widget.role == 'artist';
@@ -224,17 +223,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             organizationType: _organizationType.text,
           );
 
-      final token = result['access_token'] as String?;
-      final user = result['user'] as Map<String, dynamic>?;
-      if (token == null || user == null) {
-        throw ApiException('Server response incomplete. Please try again.');
-      }
-      await _storage.saveToken(token);
+      final verificationEmail = result['email'] as String? ?? _email.text.trim();
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => RoleDashboard(user: user)),
-        (_) => false,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailScreen(email: verificationEmail),
+        ),
       );
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -244,7 +239,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Account create hua, lekin session save nahi ho paaya. Login karein.')),
+        const SnackBar(content: Text('Registration complete nahi ho paayi. Dobara try karein.')),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -359,6 +354,34 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+Future<void> _resendVerification() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pehle email address enter karein.')),
+      );
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await _api.resendEmailVerification(email: email);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: email)),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _openPasswordReset() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => PasswordResetScreen(initialEmail: _email.text.trim())));
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
@@ -455,9 +478,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Password recovery flow abhi available nahi hai.')),
-                        ),
+                        onPressed: _loading ? null : _openPasswordReset,
                         child: const Text('Forgot Password?', style: TextStyle(color: Color(0xFFFFA4D9))),
                       ),
                     ),
@@ -466,6 +487,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: _loading ? 'PLEASE WAIT...' : 'SIGN IN',
                       onPressed: _loading ? null : _login,
                     ),
+                    TextButton(onPressed: _loading ? null : _resendVerification, child: const Text('Email verify nahi hua? Resend code', style: TextStyle(color: Color(0xFFFFA4D9)))),
                     const SizedBox(height: 24),
                     Row(children: [
                       Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
@@ -507,6 +529,29 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+class VerifyEmailScreen extends StatefulWidget {
+  const VerifyEmailScreen({super.key, required this.email});
+  final String email;
+
+  @override
+  State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
+}
+
+class PasswordResetScreen extends StatefulWidget {
+  const PasswordResetScreen({super.key, this.initialEmail = ''});
+  final String initialEmail;
+
+  @override
+  State<PasswordResetScreen> createState() => _PasswordResetScreenState();
+}
+
+class NotificationScreen extends StatefulWidget {
+  const NotificationScreen({super.key});
+
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
 class RoleDashboard extends StatefulWidget {
   const RoleDashboard({super.key, required this.user});
   final Map<String, dynamic> user;
@@ -515,28 +560,43 @@ class RoleDashboard extends StatefulWidget {
 }
 
 class _RoleDashboardState extends State<RoleDashboard> {
-  bool _checkingAdmin = true;
+  bool _checkingAdmin = false;
   bool _isAdmin = false;
+  int _unreadNotifications = 0;
 
   @override
   void initState() {
     super.initState();
     _checkAdmin();
+    _loadUnreadNotifications();
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    final token = await AuthStorage().readToken();
+    if (token == null) return;
+    try {
+      final count = await ApiService().getUnreadNotificationCount(token);
+      if (mounted) setState(() => _unreadNotifications = count);
+    } on ApiException {
+      // Keep the dashboard usable if notifications are temporarily unavailable.
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()));
+    await _loadUnreadNotifications();
   }
 
   Future<void> _checkAdmin() async {
     final token = await AuthStorage().readToken();
-    var allowed = false;
-    if (token != null) allowed = await ApiService().isAdmin(token);
-    if (!mounted) return;
-    setState(() { _isAdmin = allowed; _checkingAdmin = false; });
+    if (token == null) return;
+    final allowed = await ApiService().isAdmin(token);
+    if (!mounted || !allowed) return;
+    setState(() => _isAdmin = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingAdmin) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     if (_isAdmin) return const AdminDashboardScreen();
 
     final role = widget.user['role'] as String? ?? 'user';
@@ -546,6 +606,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
       appBar: AppBar(
         title: Text(isArtist ? 'Artist Dashboard' : 'Hirer Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: _openNotifications,
+            icon: Stack(clipBehavior: Clip.none, children: [
+              const Icon(Icons.notifications_none),
+              if (_unreadNotifications > 0) Positioned(right: -2, top: -2, child: Container(width: 9, height: 9, decoration: BoxDecoration(color: Theme.of(context).colorScheme.error, shape: BoxShape.circle))),
+            ]),
+          ),
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
