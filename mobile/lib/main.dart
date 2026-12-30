@@ -1042,6 +1042,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
+  String? _trustSafetyLoadWarning;
 
   Future<String> _token() async {
     final token = await _storage.readToken();
@@ -1074,10 +1075,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final overview = await _api.getAdminOverview(token);
       final reports = await _api.getAdminMessageReports(token);
       final photoVerifications = await _api.getPendingPhotoVerifications(token);
-      final hirerVerifications = await _api.getPendingHirerVerifications(token);
-      final projectReports = await _api.getAdminProjectReports(token);
-      final riskSignals = await _api.getAdminRiskSignals(token);
       final imageReviews = await _api.getAdminImageReviews(token, status: 'all');
+      // Trust-safety panels are optional additions: an endpoint outage or an
+      // older backend must not hide the rest of the admin dashboard.
+      List<Map<String, dynamic>> hirerVerifications = [];
+      List<Map<String, dynamic>> projectReports = [];
+      Map<String, dynamic> riskSignals = {};
+      final trustSafetyWarnings = <String>[];
+      try {
+        hirerVerifications = await _api.getPendingHirerVerifications(token);
+      } catch (_) {
+        trustSafetyWarnings.add('Hirer verification queue unavailable');
+      }
+      try {
+        projectReports = await _api.getAdminProjectReports(token);
+      } catch (_) {
+        trustSafetyWarnings.add('Casting reports unavailable');
+      }
+      try {
+        riskSignals = await _api.getAdminRiskSignals(token);
+      } catch (_) {
+        trustSafetyWarnings.add('Risk signals unavailable');
+      }
       final managedUsers = await _api.getAdminUsers(token);
       final accountActions = await _api.getAdminAccountActions(token);
       if (!mounted) return;
@@ -1088,6 +1107,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _hirerVerifications = hirerVerifications;
         _projectReports = projectReports;
         _riskSignals = riskSignals;
+        _trustSafetyLoadWarning = trustSafetyWarnings.isEmpty
+            ? null
+            : '${trustSafetyWarnings.join(' • ')}. Retry to refresh.';
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
         _accountActions = accountActions;
@@ -1097,6 +1119,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (!mounted) return;
       setState(() {
         _error = e is ApiException ? e.message : 'Admin dashboard load nahi hua.';
+        _trustSafetyLoadWarning = null;
         _loading = false;
       });
     }
