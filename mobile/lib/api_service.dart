@@ -174,9 +174,16 @@ class ApiService {
       _send('GET', '/api/v1/hirer-verification/me', token: token);
 
   Future<List<Map<String, dynamic>>> getPendingHirerVerifications(String token) async {
-    final result = await _send('GET', '/api/v1/hirer-verification/admin/pending', token: token);
-    final rows = result['items'] as List? ?? (result is List ? result : []);
-    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/v1/hirer-verification/admin/pending'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Hirer verification requests load nahi hui.');
   }
 
   Future<Map<String, dynamic>> reviewHirerVerification({
@@ -206,11 +213,17 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAdminProjectReports(
     String token, {String status = 'pending'}
   ) async {
-    final result = await _send(
-      'GET', '/api/v1/admin/project-reports?status=$status', token: token,
-    );
-    final rows = result['items'] as List? ?? (result is List ? result : []);
-    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final uri = Uri.parse('$baseUrl/api/v1/admin/project-reports')
+        .replace(queryParameters: {'status': status});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Project reports load nahi hui.');
   }
 
   Future<Map<String, dynamic>> reviewAdminProjectReport({
