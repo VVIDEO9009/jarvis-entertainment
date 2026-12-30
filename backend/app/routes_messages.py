@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -27,7 +28,12 @@ _CONTACT_PATTERNS = [
 
 def contains_contact_details(value: str) -> bool:
     normalized = unicodedata.normalize("NFKC", value)
-    normalized = re.sub(r"[\u200b-\u200f\ufeff]", "", normalized)
+    # Strip all Unicode format controls (including zero-width joiners and
+    # directional controls), not just a short list of zero-width characters.
+    normalized = "".join(
+        character for character in normalized
+        if unicodedata.category(character) != "Cf"
+    )
     return any(pattern.search(normalized) for pattern in _CONTACT_PATTERNS)
 
 
@@ -239,7 +245,11 @@ def report_casting_message(
         details=details or None,
     )
     db.add(report)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already reported this message.") from exc
     db.refresh(report)
     return report
 
