@@ -317,3 +317,46 @@ def test_audition_preparation_provider_rejects_malformed_response_envelope(monke
         script_excerpt="A short scene about a difficult choice.",
         audition_format="Self-tape",
     ) is None
+
+
+
+def test_profile_coach_rejects_malformed_tip_items(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+
+    def fake_post(url, **kwargs):
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "tips": ["Add a showreel.", None]
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    assert ai_provider.enhance_profile_coaching(
+        role="artist", category="Actor", city="Ayodhya", portfolio_count=1
+    ) is None
+
+
+def test_audition_preparation_provider_rejects_unexpected_output_keys(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+
+    def fake_post(url, **kwargs):
+        return FakeResponse({
+            "choices": [{"message": {"content": json.dumps({
+                "role_understanding": "A character seeking the truth.",
+                "preparation_plan": ["Mark the scene beats."],
+                "practice_prompts": ["What does the character want?"],
+                "performance_tips": ["Keep the intention clear."],
+                "self_review_checklist": ["Check audio clarity."],
+                "unrequested_internal_notes": "unexpected",
+            })}}]
+        })
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    assert ai_provider.enhance_audition_preparation(
+        role_name="Lead",
+        category="Acting",
+        script_excerpt="A short scene.",
+        audition_format="Self-tape",
+    ) is None
