@@ -132,3 +132,9 @@ Report review records a moderation decision; it does not automatically suspend a
 - `PATCH /api/v1/admin/users/{user_id}/status` — set `is_active` and provide a required reason (minimum 3 characters); every status change is recorded.
 - `GET /api/v1/admin/account-actions` — view the account suspension/reactivation audit log.
 - Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
+
+## Durable push and persistent media
+
+See [Push delivery and persistent media operations](../docs/push-and-media-operations.md)
+for the separate `python -m app.push_worker` process, Firebase secret
+configuration, persistent disk mount, and safe Alembic migration procedure.
