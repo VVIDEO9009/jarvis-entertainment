@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import AuditionInvitation, CastingApplication, CastingProject, CastingProjectReport, User
+from .models import AuditionInvitation, CastingApplication, CastingProject, CastingProjectReport, HirerVerification, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
 
@@ -39,6 +39,7 @@ class CastingProjectResponse(BaseModel):
     audition_details: str | None
     deadline: datetime | None
     status: str
+    hirer_verified: bool = False
     created_at: datetime
 
 
@@ -124,8 +125,11 @@ def browse_open_casting_projects(
 ):
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
-    query = db.query(CastingProject).join(User, CastingProject.hirer_user_id == User.id).filter(
-        CastingProject.status == "open", User.is_active.is_(True)
+    query = (
+        db.query(CastingProject, HirerVerification.status)
+        .join(User, CastingProject.hirer_user_id == User.id)
+        .outerjoin(HirerVerification, HirerVerification.user_id == CastingProject.hirer_user_id)
+        .filter(CastingProject.status == "open", User.is_active.is_(True))
     )
     if q and q.strip():
         query = query.filter(CastingProject.title.ilike("%" + q.strip() + "%"))
@@ -133,7 +137,23 @@ def browse_open_casting_projects(
         query = query.filter(CastingProject.category.ilike("%" + category.strip() + "%"))
     if city and city.strip():
         query = query.filter(CastingProject.city.ilike("%" + city.strip() + "%"))
-    return query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    rows = query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    return [
+        {
+            "id": project.id,
+            "title": project.title,
+            "category": project.category,
+            "description": project.description,
+            "city": project.city,
+            "compensation": project.compensation,
+            "audition_details": project.audition_details,
+            "deadline": project.deadline,
+            "status": project.status,
+            "hirer_verified": verification_status == "approved",
+            "created_at": project.created_at,
+        }
+        for project, verification_status in rows
+    ]
 
 
 @router.put("/{project_id}", response_model=CastingProjectResponse)
