@@ -91,17 +91,18 @@ def enhance_profile_coaching(
         if not isinstance(parsed, dict) or set(parsed) != {"tips"}:
             return None
         tips = parsed["tips"]
-        if not isinstance(tips, list) or not 1 <= len(tips) <= 5:
+        if not isinstance(tips, list) or not 1 <= len(tips) <= 10:
             return None
         clean = []
         for tip in tips:
             if not isinstance(tip, str):
-                return None
+                continue
             value = " ".join(tip.split()).strip()
-            if not value or len(value) > 180:
-                return None
-            clean.append(value)
-        return clean
+            if value and len(value) <= 180:
+                clean.append(value)
+            if len(clean) == 5:
+                break
+        return clean if clean else None
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         # Never expose provider errors, response bodies, or credentials to clients.
         return None
