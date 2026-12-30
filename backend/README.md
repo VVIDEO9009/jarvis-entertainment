@@ -68,6 +68,18 @@ Passwords are stored as Argon2 hashes, never as plaintext. Login returns a short
 - `GET /api/v1/portfolio/public` — list public portfolio entries for authenticated hirers; supports optional `q` (artist name), `category`, `city`, `offset`, and `limit` query parameters (maximum 100 entries per page).
 - `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
 
+## Persistent private media storage
+
+Portfolio uploads and quarantined images are written below `UPLOAD_STORAGE_DIR`. If unset, the API uses the private local development directory `backend/private_uploads`; container filesystems may be replaced during deploys or restarts, so this default is not suitable for production.
+
+For a production host with a persistent disk, mount the disk (for example at `/var/data`) and configure the backend service:
+
+```bash
+UPLOAD_STORAGE_DIR=/var/data/jarvis-private-uploads
+```
+
+Keep this path private and outside any public/static web root. Media retrieval remains subject to the authenticated portfolio access checks. Back up the persistent disk and database together because database records reference files stored on disk. This code change only adds path configuration; it does not provision a disk, change service settings, or deploy anything.
+
 ## Casting projects
 
 - `POST /api/v1/casting-projects` — hirer creates a project.
