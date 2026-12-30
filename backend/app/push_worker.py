@@ -25,7 +25,8 @@ def main():
     batch_size = max(1, min(100, int(os.getenv("PUSH_WORKER_BATCH_SIZE", "25"))))
     while _running:
         counts = process_outbox_batch(batch_size)
-        if not any(counts.values()):
+        # A retry is scheduled in the future; avoid a tight loop while waiting.
+        if counts["retry_scheduled"] or counts["failed"] or not any(counts.values()):
             time.sleep(poll_seconds)
 
 
