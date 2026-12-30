@@ -1300,8 +1300,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ]);
       if (!mounted) return;
       setState(() {
-        _hirerVerifications = results[0] as List<Map<String, dynamic>>;
-        _projectReports = results[1] as List<Map<String, dynamic>>;
+        _hirerVerifications = results[0];
+        _projectReports = results[1];
         _trustError = null;
         _trustLoading = false;
       });
