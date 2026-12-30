@@ -23,6 +23,22 @@ def test_fcm_delivery_is_disabled_without_runtime_credentials(monkeypatch):
     assert result == "disabled"
 
 
+def test_fcm_configuration_fails_closed_when_project_ids_do_not_match(monkeypatch):
+    monkeypatch.setenv("FCM_PROJECT_ID", "production-project")
+    monkeypatch.setenv(
+        "FCM_SERVICE_ACCOUNT_JSON",
+        '{"type":"service_account","project_id":"staging-project"}',
+    )
+
+    with patch.object(
+        push_delivery.service_account.Credentials,
+        "from_service_account_info",
+    ) as create_credentials:
+        assert push_delivery._fcm_configuration() is None
+
+    create_credentials.assert_not_called()
+
+
 def test_fcm_delivery_uses_http_v1_and_returns_sent():
     response = Mock(status_code=200)
     with patch.object(push_delivery, "_fcm_configuration", return_value=("demo-project", "oauth-token")):
