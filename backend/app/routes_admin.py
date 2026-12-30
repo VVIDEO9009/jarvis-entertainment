@@ -13,6 +13,8 @@ from .models import (
     CastingMessage,
     CastingMessageReport,
     CastingProject,
+    CastingProjectReport,
+    HirerVerification,
     ArtistProfile,
     HirerProfile,
     PhotoVerification,
@@ -30,6 +32,8 @@ class AdminOverviewResponse(BaseModel):
     active_users: int
     pending_message_reports: int
     pending_photo_verifications: int
+    pending_hirer_verifications: int = 0
+    pending_project_reports: int = 0
 
 
 class AdminMessageReportResponse(BaseModel):
@@ -70,6 +74,8 @@ def admin_overview(
         .filter(CastingMessageReport.status == "pending").scalar() or 0,
         pending_photo_verifications=db.query(func.count(PhotoVerification.id))
         .filter(PhotoVerification.status == "pending").scalar() or 0,
+        pending_hirer_verifications=db.query(func.count(HirerVerification.id)).filter(HirerVerification.status == "pending").scalar() or 0,
+        pending_project_reports=db.query(func.count(CastingProjectReport.id)).filter(CastingProjectReport.status == "pending").scalar() or 0,
     )
 
 
