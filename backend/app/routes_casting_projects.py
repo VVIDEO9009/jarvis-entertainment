@@ -287,8 +287,9 @@ def withdraw_my_application(
             title="Casting application withdrawn",
             body=f"{user.full_name} withdrew their application for {project.title}.",
             kind="application_status",
-            related_type="casting_application",
-            related_id=application.id,
+            # Hirer-facing deep links target the project so the applicants screen can open.
+            related_type="casting_project",
+            related_id=project.id,
         )
     db.commit()
     db.refresh(application)
