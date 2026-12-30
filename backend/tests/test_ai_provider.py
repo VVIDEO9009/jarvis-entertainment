@@ -1,6 +1,7 @@
 import json
+from types import SimpleNamespace
 
-from app import ai_provider
+from app import ai_provider, routes_ai
 
 
 class FakeResponse:
@@ -86,3 +87,43 @@ def test_provider_failure_returns_none_without_leaking_error(monkeypatch):
         role="hirer", category=None, city=None, portfolio_count=0,
         organization_name="Studio",
     ) is None
+
+
+class _FakeQuery:
+    def filter_by(self, **kwargs):
+        return self
+
+    def first(self):
+        return None
+
+    def count(self):
+        return 0
+
+
+class _FakeDB:
+    def query(self, *args):
+        return _FakeQuery()
+
+
+def test_external_profile_coach_requires_explicit_per_request_opt_in(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        routes_ai,
+        "enhance_profile_coaching",
+        lambda **facts: calls.append(facts) or ["Provider suggestion."],
+    )
+    user = SimpleNamespace(role="hirer", id=42)
+
+    local_result = routes_ai.get_profile_coaching(
+        use_external_ai=False, user=user, db=_FakeDB()
+    )
+    assert local_result["provider_enhanced"] is False
+    assert local_result["engine"] == "jarvis-local-coach-v1"
+    assert calls == []
+
+    provider_result = routes_ai.get_profile_coaching(
+        use_external_ai=True, user=user, db=_FakeDB()
+    )
+    assert provider_result["provider_enhanced"] is True
+    assert provider_result["tips"] == ["Provider suggestion."]
+    assert len(calls) == 1
