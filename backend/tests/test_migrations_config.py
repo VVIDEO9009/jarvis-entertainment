@@ -10,7 +10,7 @@ def test_alembic_configuration_loads_with_only_an_additive_migration():
     scripts = ScriptDirectory.from_config(config)
 
     assert Path(scripts.dir).resolve() == (backend_dir / "migrations").resolve()
-    # Keep the legacy create_all schema intact; this first revision is only an
-    # additive table migration, not a generated baseline for the existing schema.
-    assert scripts.get_heads() == ["20261229_in_app_notifications"]
+    # Keep the legacy create_all schema intact; the trust-safety revision is
+    # additive and chains after the in-app notification migration.
+    assert scripts.get_heads() == ["20261230_trust_safety"]
 
