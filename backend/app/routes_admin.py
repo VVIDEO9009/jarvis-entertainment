@@ -299,3 +299,137 @@ def get_managed_user_details(
             }
 
     return result
+
+
+
+class AdminProjectReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    project_title: str
+    hirer_user_id: int
+    reporter_name: str
+    reason: str
+    details: str | None
+    status: str
+    created_at: datetime
+
+
+@router.get("/project-reports", response_model=list[AdminProjectReportResponse])
+def list_project_reports(
+    report_status: str = Query(default="pending", alias="status", pattern="^(pending|reviewed|dismissed|all)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    query = (
+        db.query(CastingProjectReport, CastingProject, User.full_name.label("reporter_name"))
+        .join(CastingProject, CastingProjectReport.project_id == CastingProject.id)
+        .join(User, CastingProjectReport.reporter_user_id == User.id)
+    )
+    if report_status != "all":
+        query = query.filter(CastingProjectReport.status == report_status)
+    rows = query.order_by(CastingProjectReport.created_at.asc()).offset(offset).limit(limit).all()
+    return [
+        AdminProjectReportResponse(
+            id=report.id,
+            project_id=project.id,
+            project_title=project.title,
+            hirer_user_id=project.hirer_user_id,
+            reporter_name=reporter_name,
+            reason=report.reason,
+            details=report.details,
+            status=report.status,
+            created_at=report.created_at,
+        )
+        for report, project, reporter_name in rows
+    ]
+
+
+@router.patch("/project-reports/{report_id}", response_model=AdminProjectReportResponse)
+def review_project_report(
+    report_id: int,
+    payload: AdminReportReview,
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    report = db.get(CastingProjectReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Project report not found.")
+    if report.status != "pending":
+        raise HTTPException(status_code=409, detail="Only pending project reports can be reviewed.")
+    report.status = payload.decision
+    db.commit()
+    db.refresh(report)
+    project = db.get(CastingProject, report.project_id)
+    reporter = db.get(User, report.reporter_user_id)
+    return AdminProjectReportResponse(
+        id=report.id,
+        project_id=project.id,
+        project_title=project.title,
+        hirer_user_id=project.hirer_user_id,
+        reporter_name=reporter.full_name if reporter else "Unavailable account",
+        reason=report.reason,
+        details=report.details,
+        status=report.status,
+        created_at=report.created_at,
+    )
+
+
+@router.get("/risk-signals")
+def list_admin_risk_signals(
+    limit: int = Query(default=50, ge=1, le=100),
+    admin: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    """Surface repeated reports and heuristic listing flags for human review only."""
+    clusters = (
+        db.query(
+            CastingMessage.sender_user_id.label("reported_user_id"),
+            func.count(func.distinct(CastingMessageReport.reporter_user_id)).label("distinct_reporters"),
+            func.count(func.distinct(CastingMessage.id)).label("distinct_messages"),
+        )
+        .join(CastingMessage, CastingMessageReport.message_id == CastingMessage.id)
+        .filter(
+            CastingMessageReport.reason.in_(["scam", "contact_sharing"]),
+            CastingMessageReport.status != "dismissed",
+        )
+        .group_by(CastingMessage.sender_user_id)
+        .having(
+            func.count(func.distinct(CastingMessageReport.reporter_user_id)) >= 2,
+            func.count(func.distinct(CastingMessage.id)) >= 2,
+        )
+        .limit(limit)
+        .all()
+    )
+    flagged_projects = (
+        db.query(CastingProject)
+        .filter(CastingProject.safety_risk_flags.is_not(None))
+        .order_by(CastingProject.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "message_report_clusters": [
+            {
+                "reported_user_id": row.reported_user_id,
+                "distinct_reporters": row.distinct_reporters,
+                "distinct_messages": row.distinct_messages,
+                "review_required": True,
+            }
+            for row in clusters
+        ],
+        "flagged_projects": [
+            {
+                "project_id": project.id,
+                "hirer_user_id": project.hirer_user_id,
+                "title": project.title,
+                "risk_flags": project.safety_risk_flags.split(",") if project.safety_risk_flags else [],
+                "review_required": True,
+            }
+            for project in flagged_projects
+        ],
+        "notice": "Signals are advisory only. They do not automatically restrict accounts or make hiring decisions.",
+    }
