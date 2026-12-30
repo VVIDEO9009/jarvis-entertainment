@@ -16,8 +16,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    if sa.inspect(op.get_bind()).has_table("push_notification_outbox"):
-        return
     op.create_table(
         "push_notification_outbox",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -41,7 +39,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    if sa.inspect(op.get_bind()).has_table("push_notification_outbox"):
-        op.drop_index("ix_push_outbox_due", table_name="push_notification_outbox")
-        op.drop_index("ix_push_notification_outbox_id", table_name="push_notification_outbox")
-        op.drop_table("push_notification_outbox")
+    op.drop_index("ix_push_outbox_due", table_name="push_notification_outbox")
+    op.drop_index("ix_push_notification_outbox_id", table_name="push_notification_outbox")
+    op.drop_table("push_notification_outbox")
