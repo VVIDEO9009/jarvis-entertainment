@@ -55,11 +55,11 @@ def _hirer(user: User) -> None:
         raise HTTPException(status_code=403, detail="Hirer account required.")
 
 
-@router.get("/api/v1/hirer-verification/me", response_model=VerificationStatus | None)
+@router.get("/api/v1/hirer-verification/me")
 def get_my_hirer_verification(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _hirer(user)
     row = db.query(HirerOrganizationVerification).filter_by(hirer_user_id=user.id).first()
-    return row
+    return row if row is not None else {"status": "not_submitted"}
 
 
 @router.get("/api/v1/hirer-verification/{hirer_user_id}/public")
