@@ -2,9 +2,39 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
+import 'push_notification_service.dart';
+
+
+final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+
+void _openNotificationInbox([RemoteMessage? message]) {
+  final navigator = jarvisNavigatorKey.currentState;
+  if (navigator == null) return;
+  navigator.push(
+    MaterialPageRoute(builder: (_) => const NotificationScreen()),
+  );
+}
+
+void _showForegroundNotification(RemoteMessage message) {
+  final context = jarvisNavigatorKey.currentContext;
+  if (context == null) return;
+  final notification = message.notification;
+  final title = notification?.title ?? 'JARVIS ENTERTAINMENT';
+  final body = notification?.body ?? 'Aapke liye nayi notification hai.';
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text('$title\\n$body'),
+      action: SnackBarAction(
+        label: 'DEKHEIN',
+        onPressed: _openNotificationInbox,
+      ),
+    ),
+  );
+}
 
 void main() => runApp(const JarvisEntertainmentApp());
 
@@ -13,6 +43,7 @@ class JarvisEntertainmentApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: jarvisNavigatorKey,
     title: 'JARVIS ENTERTAINMENT',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
@@ -396,6 +427,10 @@ Future<void> _resendVerification() async {
         throw ApiException('Server response incomplete. Please try again.');
       }
       await _storage.saveToken(token);
+      unawaited(PushNotificationService.instance.start(
+        onNotificationTap: _openNotificationInbox,
+        onForegroundMessage: _showForegroundNotification,
+      ));
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -968,6 +1003,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
+              await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
@@ -1519,6 +1555,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _logout() async {
+    await PushNotificationService.instance.stop();
     await _storage.clearToken();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(context,
