@@ -90,6 +90,7 @@ def create_casting_project(
         compensation=payload.compensation.strip() if payload.compensation else None,
         audition_details=payload.audition_details.strip() if payload.audition_details else None,
         deadline=payload.deadline,
+        safety_risk_flags=",".join(detect_project_risk_flags(payload.title, payload.description, payload.compensation, payload.audition_details)) or None,
     )
     db.add(project)
     db.commit()
@@ -157,6 +158,7 @@ def update_casting_project(
     project.audition_details = payload.audition_details.strip() if payload.audition_details else None
     project.deadline = payload.deadline
     project.status = payload.status
+    project.safety_risk_flags = ",".join(detect_project_risk_flags(payload.title, payload.description, payload.compensation, payload.audition_details)) or None
     db.commit()
     db.refresh(project)
     return project
