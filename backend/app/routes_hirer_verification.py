@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -28,6 +29,16 @@ class HirerVerificationSubmit(BaseModel):
         if parsed.scheme != "https" or not parsed.netloc:
             raise ValueError("Organization website must be a valid HTTPS URL.")
         return value.strip()
+
+    @field_validator("public_registration_reference")
+    @classmethod
+    def reject_private_identity_numbers(cls, value):
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if re.fullmatch(r"\d{12}", cleaned) or re.fullmatch(r"[A-Za-z]{5}\d{4}[A-Za-z]", cleaned):
+            raise ValueError("Do not submit Aadhaar or PAN numbers. Use only a public organization registration reference.")
+        return cleaned or None
 
 
 class HirerVerificationResponse(BaseModel):
