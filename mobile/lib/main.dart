@@ -55,6 +55,17 @@ class JarvisEntertainmentApp extends StatelessWidget {
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: const Color(0xFF17142A),
       useMaterial3: true,
+      textTheme: const TextTheme(
+        titleLarge: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        titleSmall: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        bodyLarge: TextStyle(fontSize: 15),
+        bodyMedium: TextStyle(fontSize: 14),
+        bodySmall: TextStyle(fontSize: 12),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        labelMedium: TextStyle(fontSize: 13),
+        labelSmall: TextStyle(fontSize: 12),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
