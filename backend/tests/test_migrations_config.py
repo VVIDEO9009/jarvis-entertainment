@@ -10,7 +10,8 @@ def test_alembic_configuration_loads_with_only_an_additive_migration():
     scripts = ScriptDirectory.from_config(config)
 
     assert Path(scripts.dir).resolve() == (backend_dir / "migrations").resolve()
-    # Keep the legacy create_all schema intact; revisions remain additive and
-    # the current head adds only the durable push outbox table.
-    assert scripts.get_heads() == ["20261230_push_notification_outbox"]
+    # Keep the legacy create_all schema intact; the trust-safety revision is
+    # additive and chains directly after the durable push outbox migration.
+    assert scripts.get_heads() == ["20261230_trust_safety"]
+    assert scripts.get_revision("20261230_trust_safety").down_revision == "20261230_push_notification_outbox"
 
