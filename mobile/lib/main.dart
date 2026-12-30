@@ -1465,6 +1465,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (_trustSafetyLoadWarning != null) ...[
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.warning_amber_rounded),
+                      title: const Text('Some trust-safety panels could not load'),
+                      subtitle: Text(_trustSafetyLoadWarning!),
+                      trailing: IconButton(
+                        tooltip: 'Retry',
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text('Platform Overview', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Row(children: [
