@@ -8,6 +8,7 @@ from .database import get_db
 from .dependencies import get_current_user
 from .models import AuditionInvitation, CastingApplication, CastingProject, User
 from .routes_messages import contains_contact_details
+from .notification_service import create_notification
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
 
@@ -245,6 +246,15 @@ def apply_to_casting_project(
         project_id=project_id, artist_user_id=user.id, message=payload.message.strip()
     )
     db.add(application)
+    create_notification(
+        db,
+        user_id=project.hirer_user_id,
+        title="New casting application",
+        body=f"{user.full_name} applied to {project.title}.",
+        kind="application",
+        related_type="casting_project",
+        related_id=project.id,
+    )
     db.commit()
     db.refresh(application)
     return application
@@ -269,6 +279,17 @@ def withdraw_my_application(
             detail="Only submitted or shortlisted applications can be withdrawn.",
         )
     application.status = "withdrawn"
+    project = db.get(CastingProject, application.project_id)
+    if project is not None:
+        create_notification(
+            db,
+            user_id=project.hirer_user_id,
+            title="Casting application withdrawn",
+            body=f"{user.full_name} withdrew their application for {project.title}.",
+            kind="application_status",
+            related_type="casting_application",
+            related_id=application.id,
+        )
     db.commit()
     db.refresh(application)
     return application
@@ -338,6 +359,15 @@ def update_application_status(
             detail=f"Application status cannot change from {current_status} to {payload.status}.",
         )
     application.status = payload.status
+    create_notification(
+        db,
+        user_id=application.artist_user_id,
+        title="Casting application update",
+        body=f"Your application for {project.title} was {payload.status}.",
+        kind="application_status",
+        related_type="casting_application",
+        related_id=application.id,
+    )
     db.commit()
     db.refresh(application)
     return application
@@ -435,6 +465,15 @@ def schedule_or_reschedule_audition(
     invitation.meeting_url = meeting_url
     invitation.instructions = payload.instructions.strip() if payload.instructions and payload.instructions.strip() else None
     invitation.status = "scheduled"
+    create_notification(
+        db,
+        user_id=application.artist_user_id,
+        title="Audition scheduled",
+        body=f"Your audition for {project.title} has been scheduled. Open the application for details.",
+        kind="audition",
+        related_type="casting_application",
+        related_id=application.id,
+    )
     db.commit()
     db.refresh(invitation)
     return invitation
@@ -462,6 +501,15 @@ def cancel_audition(
         raise HTTPException(status_code=404, detail="Audition invitation not found.")
     if invitation.status != "cancelled":
         invitation.status = "cancelled"
+        create_notification(
+            db,
+            user_id=application.artist_user_id,
+            title="Audition cancelled",
+            body=f"The audition for {project.title} has been cancelled.",
+            kind="audition",
+            related_type="casting_application",
+            related_id=application.id,
+        )
         db.commit()
         db.refresh(invitation)
     return invitation
