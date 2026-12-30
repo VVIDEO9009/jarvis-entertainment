@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -602,6 +603,10 @@ def report_casting_project(
         details=payload.details.strip() if payload.details and payload.details.strip() else None,
     )
     db.add(report)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already reported this casting project.") from exc
     db.refresh(report)
     return report
