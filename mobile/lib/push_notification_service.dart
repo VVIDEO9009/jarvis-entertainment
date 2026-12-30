@@ -24,7 +24,7 @@ class PushNotificationService {
   bool _ready = false;
 
   Future<void> start({
-    required void Function() onNotificationTap,
+    required void Function(RemoteMessage message) onNotificationTap,
     required void Function(RemoteMessage message) onForegroundMessage,
   }) async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
@@ -79,13 +79,11 @@ class PushNotificationService {
       });
 
       await _tapSubscription?.cancel();
-      _tapSubscription = FirebaseMessaging.onMessageOpenedApp.listen((_) {
-        onNotificationTap();
-      });
+      _tapSubscription = FirebaseMessaging.onMessageOpenedApp.listen(onNotificationTap);
 
       final initialMessage = await messaging.getInitialMessage();
       if (initialMessage != null) {
-        onNotificationTap();
+        onNotificationTap(initialMessage);
       }
     } catch (_) {
       // Firebase platform files and credentials are configured separately.
