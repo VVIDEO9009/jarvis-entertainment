@@ -297,8 +297,9 @@ def withdraw_my_application(
             title="Casting application withdrawn",
             body=f"{user.full_name} withdrew their application for {project.title}.",
             kind="application_status",
-            related_type="casting_application",
-            related_id=application.id,
+            # Hirer-facing deep links open this project's applicant list.
+            related_type="casting_project",
+            related_id=project.id,
         )
     db.commit()
     db.refresh(application)
@@ -488,8 +489,9 @@ def schedule_or_reschedule_audition(
         title="Audition scheduled",
         body=f"Your audition for {project.title} has been scheduled. Open the application for details.",
         kind="audition",
-        related_type="casting_application",
-        related_id=application.id,
+        # The hirer needs the project applicants view for this response.
+        related_type="casting_project",
+        related_id=project.id,
     )
     db.commit()
     db.refresh(invitation)
