@@ -152,6 +152,79 @@ class ApiService {
     token: token, body: {'decision': decision},
   );
 
+  Future<Map<String, dynamic>> submitHirerVerification({
+    required String token,
+    required String organizationName,
+    required String organizationType,
+    String? websiteUrl,
+    String? publicRegistrationReference,
+  }) => _send(
+    'POST',
+    '/api/v1/hirer-verification',
+    token: token,
+    body: {
+      'organization_name': organizationName.trim(),
+      'organization_type': organizationType.trim(),
+      'website_url': _emptyToNull(websiteUrl),
+      'public_registration_reference': _emptyToNull(publicRegistrationReference),
+    },
+  );
+
+  Future<Map<String, dynamic>> getMyHirerVerification(String token) =>
+      _send('GET', '/api/v1/hirer-verification/me', token: token);
+
+  Future<List<Map<String, dynamic>>> getPendingHirerVerifications(String token) async {
+    final result = await _send('GET', '/api/v1/hirer-verification/admin/pending', token: token);
+    final rows = result['items'] as List? ?? (result is List ? result : []);
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> reviewHirerVerification({
+    required String token,
+    required int verificationId,
+    required String decision,
+    String? reviewNote,
+  }) => _send(
+    'PATCH',
+    '/api/v1/hirer-verification/admin/$verificationId',
+    token: token,
+    body: {'decision': decision, 'review_note': _emptyToNull(reviewNote)},
+  );
+
+  Future<Map<String, dynamic>> reportCastingProject({
+    required String token,
+    required int projectId,
+    required String reason,
+    String? details,
+  }) => _send(
+    'POST',
+    '/api/v1/casting-projects/$projectId/report',
+    token: token,
+    body: {'reason': reason, 'details': _emptyToNull(details)},
+  );
+
+  Future<List<Map<String, dynamic>>> getAdminProjectReports(
+    String token, {String status = 'pending'}
+  ) async {
+    final result = await _send(
+      'GET', '/api/v1/admin/project-reports?status=$status', token: token,
+    );
+    final rows = result['items'] as List? ?? (result is List ? result : []);
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> reviewAdminProjectReport({
+    required String token,
+    required int reportId,
+    required String decision,
+  }) => _send(
+    'PATCH', '/api/v1/admin/project-reports/$reportId',
+    token: token, body: {'decision': decision},
+  );
+
+  Future<Map<String, dynamic>> getAdminRiskSignals(String token) =>
+      _send('GET', '/api/v1/admin/risk-signals', token: token);
+
   Future<List<Map<String, dynamic>>> getPendingPhotoVerifications(
     String token,
   ) async {
