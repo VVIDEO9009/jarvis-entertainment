@@ -18,7 +18,7 @@ from .database import get_db
 from .dependencies import get_current_user
 from .models import (
     ArtistProfile, ArtistProfileBio, ArtistProfileDetails, CastingApplication,
-    AuthLoginAttempt, CastingProject, HirerProfile, PortfolioItem, ArtistProfileVisibility, User,
+    AIRequestBucket, CastingProject, HirerProfile, PortfolioItem, ArtistProfileVisibility, User,
 )
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
@@ -41,7 +41,7 @@ def _enforce_ai_rate_limit(user: User, db: Session) -> None:
         "failed_attempts": 0,
         "blocked_until": None,
     }
-    table = AuthLoginAttempt.__table__
+    table = AIRequestBucket.__table__
     dialect = db.get_bind().dialect.name
     if dialect == "postgresql":
         statement = pg_insert(table).values(**values).on_conflict_do_nothing(
@@ -55,8 +55,8 @@ def _enforce_ai_rate_limit(user: User, db: Session) -> None:
         raise RuntimeError("AI rate limiting requires PostgreSQL or SQLite.")
     db.execute(statement)
     bucket = db.scalar(
-        select(AuthLoginAttempt)
-        .where(AuthLoginAttempt.bucket_key == bucket_key)
+        select(AIRequestBucket)
+        .where(AIRequestBucket.bucket_key == bucket_key)
         .with_for_update()
     )
     if bucket is None:
