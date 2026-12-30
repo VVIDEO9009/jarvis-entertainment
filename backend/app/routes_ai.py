@@ -106,6 +106,10 @@ def hirer_artist_matches(
 
 @router.get("/profile-coach")
 def get_profile_coaching(
+    use_external_ai: bool = Query(
+        default=False,
+        description="Send minimized profile facts to the configured external AI provider for this request only.",
+    ),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -132,17 +136,19 @@ def get_profile_coaching(
         }
 
     local_tips = profile_coaching(**facts)
-    provider_tips = enhance_profile_coaching(**facts)
+    # External processing is strictly per-request opt-in. Local coaching is the
+    # default even when provider credentials are present in the server environment.
+    provider_tips = enhance_profile_coaching(**facts) if use_external_ai else None
     if provider_tips:
         return {
             "engine": "jarvis-provider-assisted-coach-v1",
             "provider_enhanced": True,
             "tips": provider_tips,
-            "notice": "AI suggestions are optional guidance. Review them before acting.",
+            "notice": "External AI was used for this request with your explicit choice. Review suggestions before acting.",
         }
     return {
         "engine": "jarvis-local-coach-v1",
         "provider_enhanced": False,
         "tips": local_tips,
-        "notice": "Local coaching is available; configure an AI provider to enable enhanced suggestions.",
+        "notice": "Local coaching was used. External AI is only used when explicitly enabled for a request.",
     }
