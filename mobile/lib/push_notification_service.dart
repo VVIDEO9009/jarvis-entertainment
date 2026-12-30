@@ -28,7 +28,11 @@ class PushNotificationService {
   }) async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
 
-    _authToken = await _storage.readToken();
+    try {
+      _authToken = await _storage.readToken();
+    } catch (_) {
+      return;
+    }
     if (_authToken == null || _authToken!.isEmpty) return;
 
     try {
@@ -89,7 +93,12 @@ class PushNotificationService {
   }
 
   Future<void> _register(String deviceToken) async {
-    final authToken = _authToken ?? await _storage.readToken();
+    String? authToken;
+    try {
+      authToken = _authToken ?? await _storage.readToken();
+    } catch (_) {
+      return;
+    }
     if (authToken == null || authToken.isEmpty) return;
     try {
       await _api.registerPushDevice(
@@ -104,7 +113,12 @@ class PushNotificationService {
   }
 
   Future<void> stop() async {
-    final authToken = _authToken ?? await _storage.readToken();
+    String? authToken;
+    try {
+      authToken = _authToken ?? await _storage.readToken();
+    } catch (_) {
+      authToken = _authToken;
+    }
     // Do not rely on _ready: it resets on process restart and permission denial.
     if (authToken != null &&
         authToken.isNotEmpty &&
