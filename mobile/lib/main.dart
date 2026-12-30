@@ -2359,12 +2359,61 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     if (value is! Map) return '';
     final audition = Map<String, dynamic>.from(value);
     if (audition['status'] == 'cancelled') return '\nAudition: CANCELLED';
+    final responseStatus = audition['status'] == 'accepted'
+      ? 'ACCEPTED' : audition['status'] == 'declined' ? 'DECLINED' : 'AWAITING RESPONSE';
     final date = DateTime.tryParse(audition['scheduled_at'] as String? ?? '');
     final dateText = date == null ? '' : MaterialLocalizations.of(context).formatFullDate(date.toLocal());
     final mode = (audition['mode'] ?? '').toString().toUpperCase();
     final place = audition['mode'] == 'online' ? (audition['meeting_url'] ?? '').toString() : (audition['location'] ?? '').toString();
     final instructions = (audition['instructions'] ?? '').toString();
-    return '\nAUDITION INVITATION\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+    return '\nAUDITION INVITATION • $responseStatus\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+  }
+
+  Future<void> _respondToAudition(
+    Map<String, dynamic> item, String response,
+  ) async {
+    final accepted = response == 'accepted';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(accepted ? 'Accept audition invitation?' : 'Decline audition invitation?'),
+        content: Text(accepted
+          ? 'Confirm that you can attend this audition. The hirer will be notified.'
+          : 'Confirm that you cannot attend this audition. The hirer will be notified.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(accepted ? 'ACCEPT' : 'DECLINE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.respondToAudition(
+        token: token,
+        projectId: item['project_id'] as int,
+        applicationId: item['id'] as int,
+        response: response,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(accepted
+          ? 'Audition accepted. Hirer ko notify kar diya gaya hai.'
+          : 'Audition declined. Hirer ko notify kar diya gaya hai.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        final message = e is ApiException ? e.message : 'Audition response submit nahi ho paaya.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
   }
 
   Future<void> _withdraw(Map<String, dynamic> item) async {
@@ -2428,6 +2477,8 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
               itemBuilder: (context, index) {
                 final item = _applications[index];
                 final status = item['status'] as String? ?? 'submitted';
+                final audition = item['audition'];
+                final auditionPending = audition is Map && audition['status'] == 'scheduled';
                 return JarvisGlassCard(
                   child: ListTile(
                     leading: const Icon(Icons.assignment_outlined),
@@ -2443,6 +2494,18 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                     trailing: Wrap(
                       spacing: 4,
                       children: [
+                        if (auditionPending)
+                          IconButton(
+                            tooltip: 'Accept audition invitation',
+                            icon: const Icon(Icons.check_circle_outline),
+                            onPressed: () => _respondToAudition(item, 'accepted'),
+                          ),
+                        if (auditionPending)
+                          IconButton(
+                            tooltip: 'Decline audition invitation',
+                            icon: const Icon(Icons.cancel_outlined),
+                            onPressed: () => _respondToAudition(item, 'declined'),
+                          ),
                         if (status == 'selected')
                           IconButton(
                             tooltip: 'Confirm completion and review',
