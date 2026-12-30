@@ -10,18 +10,27 @@ import 'glass_ui.dart';
 import 'push_notification_service.dart';
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool? _currentUserIsArtist;
 bool _notificationDashboardReady = false;
 bool _pendingNotificationTap = false;
+int? _pendingNotificationId;
 
-void _openNotificationInbox() {
+void _openNotificationInbox([RemoteMessage? message]) {
+  final notificationId = int.tryParse(
+    message?.data['notification_id']?.toString() ?? '',
+  );
   final navigator = jarvisNavigatorKey.currentState;
   if (!_notificationDashboardReady || navigator == null) {
     _pendingNotificationTap = true;
+    _pendingNotificationId = notificationId;
     return;
   }
-  navigator.push(
-    MaterialPageRoute(builder: (_) => const NotificationScreen()),
-  );
+  navigator.push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(
+      isArtist: _currentUserIsArtist,
+      notificationId: notificationId,
+    ),
+  ));
 }
 
 void _showForegroundNotification(RemoteMessage message) {
@@ -692,7 +701,9 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key});
+  const NotificationScreen({super.key, this.isArtist, this.notificationId});
+  final bool? isArtist;
+  final int? notificationId;
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -704,6 +715,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
   String? _error;
+  bool _initialNotificationOpened = false;
 
   @override
   void initState() {
@@ -719,6 +731,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final rows = await _api.getNotifications(token);
       if (!mounted) return;
       setState(() => _notifications = rows);
+      final targetId = widget.notificationId;
+      if (targetId != null && !_initialNotificationOpened) {
+        Map<String, dynamic>? target;
+        for (final row in rows) {
+          if (int.tryParse(row['id']?.toString() ?? '') == targetId) {
+            target = row;
+            break;
+          }
+        }
+        _initialNotificationOpened = true;
+        if (target != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openNotification(target!);
+          });
+        }
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -738,6 +766,41 @@ class _NotificationScreenState extends State<NotificationScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> notification) async {
+    await _markRead(notification);
+    if (!mounted) return;
+
+    final relatedId = int.tryParse(notification['related_id']?.toString() ?? '');
+    final relatedType = notification['related_type']?.toString();
+    final kind = notification['kind']?.toString();
+    Widget? destination;
+
+    if (kind == 'message' && relatedId != null) {
+      destination = CastingChatScreen(
+        applicationId: relatedId,
+        title: notification['title']?.toString() ?? 'Casting chat',
+      );
+    } else if (relatedType == 'casting_project' &&
+        relatedId != null && widget.isArtist == false) {
+      destination = CastingApplicantsScreen(
+        projectId: relatedId,
+        projectTitle: notification['title']?.toString() ?? 'Casting project',
+      );
+    } else if (relatedType == 'casting_application' && widget.isArtist == true) {
+      destination = const MyApplicationsScreen();
+    } else if (relatedType == 'casting_application' && widget.isArtist == false) {
+      destination = const CastingProjectsScreen(isArtist: false);
+    }
+
+    if (destination != null) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destination!));
+    } else if (relatedId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Related section dashboard se open karein.')),
+      );
     }
   }
 
@@ -797,7 +860,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
                       subtitle: Text(item['body']?.toString() ?? ''),
                       trailing: Text(_formatDate(item['created_at'])),
-                      onTap: () => _markRead(item),
+                      onTap: () => _openNotification(item),
                     );
                   },
                 ),
@@ -820,13 +883,23 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _currentUserIsArtist = widget.user['role'] == 'artist';
     _notificationDashboardReady = true;
     _checkAdmin();
     _loadUnreadNotifications();
     if (_pendingNotificationTap) {
       _pendingNotificationTap = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openNotificationInbox();
+        if (mounted) {
+          final pendingId = _pendingNotificationId;
+          _pendingNotificationId = null;
+          jarvisNavigatorKey.currentState?.push(MaterialPageRoute(
+            builder: (_) => NotificationScreen(
+              isArtist: _currentUserIsArtist,
+              notificationId: pendingId,
+            ),
+          ));
+        }
       });
     }
   }
@@ -845,7 +918,9 @@ class _RoleDashboardState extends State<RoleDashboard> {
   Future<void> _openNotifications() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const NotificationScreen()),
+      MaterialPageRoute(builder: (_) => NotificationScreen(
+        isArtist: widget.user['role'] == 'artist',
+      )),
     );
     await _loadUnreadNotifications();
   }
@@ -900,6 +975,8 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onPressed: () async {
               _notificationDashboardReady = false;
               _pendingNotificationTap = false;
+              _pendingNotificationId = null;
+              _currentUserIsArtist = null;
               await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
