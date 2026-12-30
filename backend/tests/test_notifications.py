@@ -213,6 +213,11 @@ def test_casting_events_create_notifications_for_other_participant():
             }
             assert {"application_status", "audition"}.issubset(artist_kinds)
             assert {"message", "application", "application_status"}.issubset(hirer_kinds)
+            withdrawn_notice = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="application_status"
+            ).one()
+            assert withdrawn_notice.related_type == "casting_project"
+            assert withdrawn_notice.related_id == ids["project"]
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
         finally:
             db.close()
