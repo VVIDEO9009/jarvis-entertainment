@@ -2067,7 +2067,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       '${p['category'] ?? 'Talent'} • ${p['city'] ?? ''}'
                       '\n${p['description'] ?? ''}'
                       '${(p['compensation'] as String?)?.isNotEmpty == true ? '\nCompensation: ${p['compensation']}' : ''}'
-                      '${deadline == null ? '' : '\nDeadline: $deadline'}',
+                      '${deadline == null ? '' : '\nDeadline: $deadline'}'
                       '${p['hirer_verified'] == true ? '\n✓ Verified hirer' : ''}',
                       maxLines: 5, overflow: TextOverflow.ellipsis),
                     isThreeLine: true,
