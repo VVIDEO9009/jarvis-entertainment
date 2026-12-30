@@ -40,6 +40,7 @@ class HirerVerificationResponse(BaseModel):
     public_registration_reference: str | None
     status: str
     review_note: str | None
+    reviewed_by: int | None
     created_at: datetime
     updated_at: datetime
 
