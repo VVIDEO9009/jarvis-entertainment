@@ -60,7 +60,6 @@ jobs:
   flutter:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java for Android builds
@@ -80,21 +79,6 @@ jobs:
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
-      - name: Generate Android platform scaffold
-        working-directory: mobile
-        run: flutter create --platforms=android .
-      - name: Generate iOS platform scaffold
-        working-directory: mobile
-        run: flutter create --platforms=ios .
-      - name: Upload generated mobile platform files
-        uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-entertainment-mobile-scaffolds
-          path: |
-            mobile/android/
-            mobile/ios/
-          if-no-files-found: error
-          retention-days: 7
       - name: Build Android debug APK
         working-directory: mobile
         timeout-minutes: 20
