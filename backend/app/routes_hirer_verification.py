@@ -36,7 +36,10 @@ class HirerVerificationSubmit(BaseModel):
         if value is None:
             return None
         cleaned = value.strip()
-        if re.fullmatch(r"\d{12}", cleaned) or re.fullmatch(r"[A-Za-z]{5}\d{4}[A-Za-z]", cleaned):
+        # Reject common spaced/hyphenated Aadhaar and PAN formats too; do not
+        # let formatting turn private identity data into an accepted reference.
+        compact = re.sub(r"[\s-]+", "", cleaned)
+        if re.fullmatch(r"\d{12}", compact) or re.fullmatch(r"[A-Za-z]{5}\d{4}[A-Za-z]", compact):
             raise ValueError("Do not submit Aadhaar or PAN numbers. Use only a public organization registration reference.")
         return cleaned or None
 
