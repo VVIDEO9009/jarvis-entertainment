@@ -2229,6 +2229,9 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
               itemBuilder: (context, index) {
                 final a = _applications[index];
                 final current = a['status'] as String? ?? 'submitted';
+                final audition = a['audition'] is Map
+                    ? Map<String, dynamic>.from(a['audition'] as Map) : null;
+                final auditionStatus = audition?['status'] as String?;
                 final matchingRows = _aiMatches.where((m) => m['application_id'] == a['id']).toList();
                 final match = matchingRows.isEmpty ? null : matchingRows.first;
                 return JarvisGlassCard(
@@ -2253,14 +2256,29 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                         ],
                         Text('STATUS: ' + current.toUpperCase(),
                           style: Theme.of(context).textTheme.labelLarge),
-                        const SizedBox(height: 8),
-                        if (current == 'submitted' || current == 'shortlisted')
-                          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                            icon: const Icon(Icons.event_available),
-                            label: Text(a['audition'] is Map && (a['audition'] as Map)['status'] == 'scheduled'
-                                ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
-                            onPressed: () => _manageAudition(a),
-                          )),
+                        if (auditionStatus == 'accepted' || auditionStatus == 'declined')
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Chip(
+                              avatar: Icon(
+                                auditionStatus == 'accepted'
+                                  ? Icons.check_circle_outline : Icons.cancel_outlined,
+                                size: 18,
+                              ),
+                              label: Text('ARTIST ' + auditionStatus!.toUpperCase() + ' AUDITION'),
+                            ),
+                          ),
+                        if ((current == 'submitted' || current == 'shortlisted') &&
+                            (auditionStatus == null || auditionStatus == 'scheduled' || auditionStatus == 'cancelled'))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                              icon: const Icon(Icons.event_available),
+                              label: Text(auditionStatus == 'scheduled'
+                                  ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
+                              onPressed: () => _manageAudition(a),
+                            )),
+                          ),
                         if (current == 'selected')
                           Align(
                             alignment: Alignment.centerLeft,
