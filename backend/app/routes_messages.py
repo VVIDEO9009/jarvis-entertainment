@@ -1,9 +1,10 @@
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -41,6 +42,50 @@ class CastingMessageResponse(BaseModel):
     sender_user_id: int
     body: str
     created_at: datetime
+
+
+MESSAGE_RATE_LIMIT_COUNT = 15
+MESSAGE_RATE_LIMIT_WINDOW_SECONDS = 60
+
+
+def enforce_message_rate_limit(user: User, db: Session) -> None:
+    """Limit accepted messages per user using a database transaction lock.
+
+    PostgreSQL's row-level lock serializes concurrent sends by the same user
+    across API workers. SQLite ignores SELECT FOR UPDATE and is intended only
+    for local development and tests, not concurrent production traffic.
+    """
+    db.query(User.id).filter(User.id == user.id).with_for_update().one()
+
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(seconds=MESSAGE_RATE_LIMIT_WINDOW_SECONDS)
+    recent_messages = db.query(func.count(CastingMessage.id)).filter(
+        CastingMessage.sender_user_id == user.id,
+        CastingMessage.created_at >= window_start,
+    ).scalar() or 0
+
+    if recent_messages < MESSAGE_RATE_LIMIT_COUNT:
+        return
+
+    oldest_message = db.query(func.min(CastingMessage.created_at)).filter(
+        CastingMessage.sender_user_id == user.id,
+        CastingMessage.created_at >= window_start,
+    ).scalar()
+    retry_after = MESSAGE_RATE_LIMIT_WINDOW_SECONDS
+    if oldest_message is not None:
+        if oldest_message.tzinfo is None:
+            oldest_message = oldest_message.replace(tzinfo=timezone.utc)
+        retry_after = max(
+            1,
+            int((oldest_message + timedelta(seconds=MESSAGE_RATE_LIMIT_WINDOW_SECONDS) - now).total_seconds()) + 1,
+        )
+
+    db.rollback()
+    raise HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="You are sending messages too quickly. Please wait before sending another message.",
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 def get_participating_application(application_id: int, user: User, db: Session):
@@ -106,6 +151,7 @@ def send_casting_message(
             status_code=422,
             detail="For everyone's safety, phone numbers, email addresses, links and social/contact handles cannot be shared. Keep communication inside JARVIS ENTERTAINMENT.",
         )
+    enforce_message_rate_limit(user, db)
     message = CastingMessage(
         application_id=application.id,
         sender_user_id=user.id,
