@@ -721,6 +721,68 @@ class _NotificationScreenState extends State<NotificationScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadTrustSafety();
+  }
+
+  Future<void> _loadTrustSafety() async {
+    try {
+      final token = await _token();
+      final results = await Future.wait([
+        _api.getAdminHirerVerifications(token),
+        _api.getAdminCastingProjectReports(token),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _hirerVerifications = results[0] as List<Map<String, dynamic>>;
+        _projectReports = results[1] as List<Map<String, dynamic>>;
+        _trustError = null;
+        _trustLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _trustError = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
+        _trustLoading = false;
+      });
+    }
+  }
+
+  Future<void> _reviewTrustItem({required int id, required bool verification, required String decision}) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(verification
+          ? (decision == 'approved' ? 'Approve hirer organization' : 'Reject hirer verification')
+          : (decision == 'resolved' ? 'Resolve project report' : 'Dismiss project report')),
+        content: TextField(
+          controller: noteController, maxLength: 500, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()), child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (verification) {
+        await _api.reviewAdminHirerVerification(
+          token: await _token(), verificationId: id, decision: decision, reviewNote: note);
+      } else {
+        await _api.reviewAdminCastingProjectReport(
+          token: await _token(), reportId: id, decision: decision, reviewNote: note);
+      }
+      await _loadTrustSafety();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
   }
 
   Future<void> _load() async {
@@ -1259,6 +1321,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
   List<Map<String, dynamic>> _accountActions = [];
+  List<Map<String, dynamic>> _hirerVerifications = [];
+  List<Map<String, dynamic>> _projectReports = [];
+  bool _trustLoading = true;
+  String? _trustError;
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -1770,6 +1836,84 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                       ],
                     ),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Hirer Organization Verification',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    title: Text('Loading trust and safety reviews...'),
+                  ))
+                else if (_trustError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Trust review unavailable'),
+                    subtitle: Text(_trustError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_hirerVerifications.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.verified_user_outlined),
+                    title: Text('No pending hirer verifications'),
+                  )),
+                ..._hirerVerifications.map((verification) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(verification['organization_name']?.toString() ?? 'Organization',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('${verification['organization_type']} • Hirer #${verification['hirer_user_id']}'),
+                      Text(verification['website_url']?.toString() ?? ''),
+                      Text('Public reference: ${verification['public_reference'] ?? ''}'),
+                      if ((verification['review_note'] as String? ?? '').isNotEmpty)
+                        Text('Previous note: ${verification['review_note']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'rejected'),
+                          child: const Text('REJECT')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'approved'),
+                          child: const Text('APPROVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Project Safety Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (!_trustLoading && _trustError == null && _projectReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('No pending casting project reports'),
+                  )),
+                ..._projectReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(report['project_title']?.toString() ?? 'Casting project',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('Reporter: ${report['reporter_name']} • ${report['reason']}'),
+                      if ((report['details'] as String? ?? '').isNotEmpty)
+                        Text('Details: ${report['details']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'dismissed'),
+                          child: const Text('DISMISS')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'resolved'),
+                          child: const Text('RESOLVE')),
+                      ]),
+                    ]),
                   ),
                 )),
                 const SizedBox(height: 20),
