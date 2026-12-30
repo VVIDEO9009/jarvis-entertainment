@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import AuditionInvitation, CastingApplication, CastingProject, User
+from .models import AuditionInvitation, CastingApplication, CastingProject, CastingProjectReport, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
 
@@ -40,6 +40,22 @@ class CastingProjectResponse(BaseModel):
     deadline: datetime | None
     status: str
     created_at: datetime
+
+
+def detect_project_risk_flags(*values: str | None) -> list[str]:
+    """Return review hints only; these never automatically reject or suspend a project."""
+    text = " ".join(value or "" for value in values).casefold()
+    checks = {
+        "upfront_fee_request": (
+            "registration fee", "application fee", "security deposit",
+            "processing fee", "pay to apply", "payment to apply", "advance payment",
+        ),
+        "guaranteed_selection_claim": (
+            "guaranteed selection", "guaranteed role", "100% selection",
+            "confirmed role after payment",
+        ),
+    }
+    return [flag for flag, phrases in checks.items() if any(phrase in text for phrase in phrases)]
 
 
 def require_hirer(user: User) -> None:
@@ -513,3 +529,57 @@ def cancel_audition(
         db.commit()
         db.refresh(invitation)
     return invitation
+
+
+
+class CastingProjectReportCreate(BaseModel):
+    reason: str = Field(min_length=3, max_length=40)
+    details: str | None = Field(default=None, max_length=1000)
+
+
+class CastingProjectReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    reason: str
+    details: str | None
+    status: str
+    created_at: datetime
+
+
+@router.post("/{project_id}/report", response_model=CastingProjectReportResponse,
+             status_code=status.HTTP_201_CREATED)
+def report_casting_project(
+    project_id: int,
+    payload: CastingProjectReportCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    project = db.get(CastingProject, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    reason = payload.reason.strip().lower()
+    allowed_reasons = {
+        "scam", "upfront_fee", "off_platform_contact",
+        "misleading_listing", "harassment", "other",
+    }
+    if reason not in allowed_reasons:
+        raise HTTPException(status_code=422, detail="Choose a valid project report reason.")
+    existing = db.query(CastingProjectReport).filter_by(
+        project_id=project.id, reporter_user_id=user.id
+    ).first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="You have already reported this casting project.")
+    report = CastingProjectReport(
+        project_id=project.id,
+        reporter_user_id=user.id,
+        reason=reason,
+        details=payload.details.strip() if payload.details and payload.details.strip() else None,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+    return report
