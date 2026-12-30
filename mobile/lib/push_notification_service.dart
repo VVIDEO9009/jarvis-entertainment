@@ -21,24 +21,26 @@ class PushNotificationService {
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   String? _authToken;
   bool _ready = false;
+  int _generation = 0;
 
   Future<void> start({
     required void Function(RemoteMessage message) onNotificationTap,
     required void Function(RemoteMessage message) onForegroundMessage,
   }) async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    final generation = ++_generation;
 
     try {
-      _authToken = await _storage.readToken();
-    } catch (_) {
-      return;
-    }
-    if (_authToken == null || _authToken!.isEmpty) return;
+      final authToken = await _storage.readToken();
+      if (generation != _generation || authToken == null || authToken.isEmpty) {
+        return;
+      }
+      _authToken = authToken;
 
-    try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+      if (generation != _generation) return;
 
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission(
@@ -47,6 +49,7 @@ class PushNotificationService {
         sound: true,
         provisional: false,
       );
+      if (generation != _generation) return;
 
       _ready = settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
@@ -58,54 +61,78 @@ class PushNotificationService {
           badge: true,
           sound: true,
         );
+        if (generation != _generation) return;
       }
 
       await _tokenSubscription?.cancel();
+      await _tapSubscription?.cancel();
+      await _foregroundSubscription?.cancel();
+      if (generation != _generation) return;
+
       _tokenSubscription = messaging.onTokenRefresh.listen((newToken) {
-        _register(newToken);
+        if (generation == _generation) {
+          unawaited(_register(newToken, generation));
+        }
       });
 
       try {
         final token = await messaging.getToken();
+        if (generation != _generation) return;
         if (token != null && token.isNotEmpty) {
-          await _register(token);
+          await _register(token, generation);
         }
       } catch (_) {
         // A later token-refresh event may succeed once APNs is ready.
       }
+      if (generation != _generation) return;
 
-      await _foregroundSubscription?.cancel();
       _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
-        if (Platform.isAndroid) onForegroundMessage(message);
+        if (generation == _generation && Platform.isAndroid) {
+          onForegroundMessage(message);
+        }
       });
 
-      await _tapSubscription?.cancel();
-      _tapSubscription = FirebaseMessaging.onMessageOpenedApp.listen(onNotificationTap);
+      _tapSubscription = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        if (generation == _generation) onNotificationTap(message);
+      });
 
       final initialMessage = await messaging.getInitialMessage();
-      if (initialMessage != null) {
+      if (generation == _generation && initialMessage != null) {
         onNotificationTap(initialMessage);
       }
     } catch (_) {
-      // Native Firebase configuration is added separately; keep login usable.
-      _ready = false;
+      // Native Firebase configuration is separate; login must remain usable.
+      if (generation == _generation) _ready = false;
     }
   }
 
-  Future<void> _register(String deviceToken) async {
+  Future<void> _register(String deviceToken, int generation) async {
+    if (generation != _generation) return;
     String? authToken;
     try {
-      authToken = _authToken ?? await _storage.readToken();
+      authToken = await _storage.readToken();
     } catch (_) {
       return;
     }
-    if (authToken == null || authToken.isEmpty) return;
+    if (generation != _generation || authToken == null || authToken.isEmpty) {
+      return;
+    }
+
     try {
       await _api.registerPushDevice(
         authToken: authToken,
         deviceToken: deviceToken,
         platform: Platform.isIOS ? 'ios' : 'android',
       );
+      if (generation != _generation) {
+        // Logout may have raced an in-flight registration. Undo it best-effort.
+        await _api.unregisterPushDevice(
+          authToken: authToken,
+          deviceToken: deviceToken,
+          platform: Platform.isIOS ? 'ios' : 'android',
+        );
+        return;
+      }
       _authToken = authToken;
     } catch (_) {
       // Registration is best-effort; the in-app inbox remains available.
@@ -113,12 +140,16 @@ class PushNotificationService {
   }
 
   Future<void> stop() async {
+    ++_generation;
+    _ready = false;
+
     String? authToken;
     try {
       authToken = _authToken ?? await _storage.readToken();
     } catch (_) {
       authToken = _authToken;
     }
+
     // Do not rely on _ready: it resets on process restart and permission denial.
     if (authToken != null &&
         authToken.isNotEmpty &&
@@ -148,6 +179,5 @@ class PushNotificationService {
     _tapSubscription = null;
     _foregroundSubscription = null;
     _authToken = null;
-    _ready = false;
   }
 }
