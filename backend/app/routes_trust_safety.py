@@ -32,6 +32,12 @@ class VerificationStatus(BaseModel):
     reviewed_at: datetime | None
 
 
+class AdminVerificationStatus(VerificationStatus):
+    public_reference: str
+    hirer_user_id: int
+    reviewed_by: int | None
+
+
 class ProjectReportSubmission(BaseModel):
     reason: str = Field(pattern="^(suspicious_payment|fake_listing|misleading_details|off_platform_contact|other)$")
     details: str | None = Field(default=None, max_length=1000)
@@ -116,7 +122,7 @@ def report_casting_project(project_id: int, payload: ProjectReportSubmission, us
     return {"id": report.id, "status": report.status, "message": "Report submitted privately for Admin review."}
 
 
-@router.get("/api/v1/admin/hirer-verifications", response_model=list[VerificationStatus])
+@router.get("/api/v1/admin/hirer-verifications", response_model=list[AdminVerificationStatus])
 def admin_list_hirer_verifications(report_status: str = Query(default="pending", alias="status", pattern="^(pending|approved|rejected|all)$"), limit: int = Query(default=50, ge=1, le=100), offset: int = Query(default=0, ge=0), admin: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     query = db.query(HirerOrganizationVerification)
     if report_status != "all":
