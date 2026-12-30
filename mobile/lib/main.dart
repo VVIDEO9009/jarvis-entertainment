@@ -10,10 +10,15 @@ import 'glass_ui.dart';
 import 'push_notification_service.dart';
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool _notificationDashboardReady = false;
+bool _pendingNotificationTap = false;
 
 void _openNotificationInbox() {
   final navigator = jarvisNavigatorKey.currentState;
-  if (navigator == null) return;
+  if (!_notificationDashboardReady || navigator == null) {
+    _pendingNotificationTap = true;
+    return;
+  }
   navigator.push(
     MaterialPageRoute(builder: (_) => const NotificationScreen()),
   );
@@ -815,8 +820,15 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _notificationDashboardReady = true;
     _checkAdmin();
     _loadUnreadNotifications();
+    if (_pendingNotificationTap) {
+      _pendingNotificationTap = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openNotificationInbox();
+      });
+    }
   }
 
   Future<void> _loadUnreadNotifications() async {
@@ -886,6 +898,8 @@ class _RoleDashboardState extends State<RoleDashboard> {
           IconButton(
             tooltip: 'Logout',
             onPressed: () async {
+              _notificationDashboardReady = false;
+              _pendingNotificationTap = false;
               await PushNotificationService.instance.stop();
               await AuthStorage().clearToken();
               if (!context.mounted) return;
@@ -1438,6 +1452,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _logout() async {
+    _notificationDashboardReady = false;
+    _pendingNotificationTap = false;
     await PushNotificationService.instance.stop();
     await _storage.clearToken();
     if (!mounted) return;
