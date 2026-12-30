@@ -56,9 +56,10 @@ def send_fcm_message(
     title: str,
     body: str,
     data: dict[str, str],
+    _config: tuple[str, str] | None = None,
 ) -> str:
     """Return sent, disabled, invalid_token, or failed; never log device tokens."""
-    config = _fcm_configuration()
+    config = _config if _config is not None else _fcm_configuration()
     if config is None:
         return "disabled"
     project_id, access_token = config
@@ -135,7 +136,8 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
         return "failed"
 
     # No provider credentials is an intentional disabled state, not a retry storm.
-    if _fcm_configuration() is None:
+    fcm_config = _fcm_configuration()
+    if fcm_config is None:
         item.status = "disabled"
         item.locked_at = None
         item.last_error = "fcm_not_configured"
@@ -168,6 +170,7 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
             title=notification.title,
             body=notification.body,
             data=data,
+            _config=fcm_config,
         )
         if result in {"sent", "invalid_token"}:
             if result == "invalid_token":
