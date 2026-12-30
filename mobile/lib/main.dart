@@ -869,6 +869,14 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => ProfileScreen(isArtist: isArtist))),
           ),
+          if (!isArtist)
+            _DashboardTile(
+              icon: Icons.verified_user_outlined,
+              title: 'Verify Organization',
+              subtitle: 'Official organization details submit karein aur manual verification status dekhein',
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => const HirerVerificationScreen())),
+            ),
           _DashboardTile(
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
             title: isArtist ? 'My Portfolio' : 'Post a Casting Project',
