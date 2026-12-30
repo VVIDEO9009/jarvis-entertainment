@@ -1,0 +1,156 @@
+import os
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.models import CastingProject, User
+from app.security import create_access_token
+
+
+def _setup(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = testing_session()
+    artist = User(full_name="Artist", email="artist-trust@example.test", password_hash="x", role="artist", is_active=True, email_verified=True, token_version=0)
+    hirer = User(full_name="Hirer", email="hirer-trust@example.test", password_hash="x", role="hirer", is_active=True, email_verified=True, token_version=0)
+    other_hirer = User(full_name="Other Hirer", email="other-hirer-trust@example.test", password_hash="x", role="hirer", is_active=True, email_verified=True, token_version=0)
+    admin = User(full_name="Admin", email="admin-trust@example.test", password_hash="x", role="admin", is_active=True, email_verified=True, token_version=0)
+    db.add_all([artist, hirer, other_hirer, admin])
+    db.flush()
+    project = CastingProject(hirer_user_id=hirer.id, title="Feature Film", category="Actor", description="Casting details for a feature film project.", city="Ayodhya", status="open")
+    own_project = CastingProject(hirer_user_id=other_hirer.id, title="Second Film", category="Actor", description="Casting details for another feature film.", city="Lucknow", status="open")
+    db.add_all([project, own_project])
+    db.commit()
+    ids = {"artist": artist.id, "hirer": hirer.id, "other_hirer": other_hirer.id, "admin": admin.id, "project": project.id, "own_project": own_project.id}
+    tokens = {key: create_access_token(str(user.id), user.role, user.token_version) for key, user in [("artist", artist), ("hirer", hirer), ("other_hirer", other_hirer), ("admin", admin)]}
+    db.close()
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_db
+    monkeypatch.setenv("ADMIN_USER_IDS", str(ids["admin"]))
+    return TestClient(app), engine, ids, {key: {"Authorization": f"Bearer {value}"} for key, value in tokens.items()}
+
+
+def _cleanup(client, engine):
+    app.dependency_overrides.clear()
+    client.close()
+    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+
+
+def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch):
+    client, engine, ids, headers = _setup(monkeypatch)
+    payload = {
+        "organization_name": "JARVIS Casting Studio",
+        "organization_type": "Production company",
+        "website_url": "https://studio.example.test",
+        "public_reference": "Public company registration listing",
+    }
+    try:
+        denied = client.post("/api/v1/hirer-verification", headers=headers["artist"], json=payload)
+        assert denied.status_code == 403
+
+        submitted = client.post("/api/v1/hirer-verification", headers=headers["hirer"], json=payload)
+        assert submitted.status_code == 201
+        verification_id = submitted.json()["id"]
+        assert submitted.json()["status"] == "pending"
+        assert "public_reference" not in submitted.json()
+
+        duplicate = client.post("/api/v1/hirer-verification", headers=headers["hirer"], json=payload)
+        assert duplicate.status_code == 409
+
+        http_website = dict(payload, website_url="http://studio.example.test")
+        invalid_url = client.post("/api/v1/hirer-verification", headers=headers["other_hirer"], json=http_website)
+        assert invalid_url.status_code == 422
+
+        pending = client.get("/api/v1/admin/hirer-verifications", headers=headers["admin"])
+        assert pending.status_code == 200
+        assert pending.json()[0]["public_reference"] == payload["public_reference"]
+
+        approved = client.patch(
+            f"/api/v1/admin/hirer-verifications/{verification_id}",
+            headers=headers["admin"],
+            json={"decision": "approved", "review_note": "Public information checked."},
+        )
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "approved"
+        assert approved.json()["reviewed_at"] is not None
+
+        repeat = client.patch(
+            f"/api/v1/admin/hirer-verifications/{verification_id}",
+            headers=headers["admin"],
+            json={"decision": "rejected"},
+        )
+        assert repeat.status_code == 409
+    finally:
+        _cleanup(client, engine)
+
+
+def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch):
+    client, engine, ids, headers = _setup(monkeypatch)
+    payload = {"reason": "suspicious_payment", "details": "Listing requests an advance fee."}
+    try:
+        forbidden = client.post(
+            f"/api/v1/casting-projects/{ids['project']}/reports",
+            headers=headers["hirer"],
+            json=payload,
+        )
+        assert forbidden.status_code == 403
+
+        own_listing = client.post(
+            f"/api/v1/casting-projects/{ids['own_project']}/reports",
+            headers=headers["artist"],
+            json=payload,
+        )
+        assert own_listing.status_code == 409
+
+        submitted = client.post(
+            f"/api/v1/casting-projects/{ids['project']}/reports",
+            headers=headers["artist"],
+            json=payload,
+        )
+        assert submitted.status_code == 201
+        report_id = submitted.json()["id"]
+
+        duplicate = client.post(
+            f"/api/v1/casting-projects/{ids['project']}/reports",
+            headers=headers["artist"],
+            json=payload,
+        )
+        assert duplicate.status_code == 409
+
+        # A non-admin cannot inspect private reports.
+        denied = client.get("/api/v1/admin/casting-project-reports", headers=headers["hirer"])
+        assert denied.status_code == 403
+
+        listing = client.get("/api/v1/admin/casting-project-reports", headers=headers["admin"])
+        assert listing.status_code == 200
+        assert listing.json()[0]["details"] == payload["details"]
+
+        resolved = client.patch(
+            f"/api/v1/admin/casting-project-reports/{report_id}",
+            headers=headers["admin"],
+            json={"decision": "resolved", "review_note": "Reviewed manually."},
+        )
+        assert resolved.status_code == 200
+        assert resolved.json()["status"] == "resolved"
+
+        repeat = client.patch(
+            f"/api/v1/admin/casting-project-reports/{report_id}",
+            headers=headers["admin"],
+            json={"decision": "dismissed"},
+        )
+        assert repeat.status_code == 409
+    finally:
+        _cleanup(client, engine)
