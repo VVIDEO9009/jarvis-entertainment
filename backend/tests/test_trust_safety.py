@@ -87,6 +87,16 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         assert approved.json()["status"] == "approved"
         assert approved.json()["reviewed_at"] is not None
 
+        public_badge = client.get(
+            f"/api/v1/hirer-verification/{ids['hirer']}/public",
+            headers=headers["artist"],
+        )
+        assert public_badge.status_code == 200
+        assert public_badge.json()["verified"] is True
+        assert public_badge.json()["organization_name"] == payload["organization_name"]
+        assert "public_reference" not in public_badge.json()
+        assert "review_note" not in public_badge.json()
+
         repeat = client.patch(
             f"/api/v1/admin/hirer-verifications/{verification_id}",
             headers=headers["admin"],
