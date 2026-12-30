@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -19,18 +20,67 @@ class JarvisEntertainmentApp extends StatelessWidget {
         seedColor: const Color(0xFF8055FF),
         brightness: Brightness.dark,
       ),
-      scaffoldBackgroundColor: const Color(0xFF10101A),
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: const Color(0xFF17142A),
+      dividerColor: Colors.white24,
       useMaterial3: true,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white.withOpacity(.085),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withOpacity(.18),
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white24),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: Colors.white70,
+        textColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFF875BFF),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1B1B29),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+        fillColor: Colors.white.withOpacity(.08),
+        hintStyle: TextStyle(color: Colors.white60),
+        labelStyle: TextStyle(color: Colors.white70),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.white24),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Color(0xFFFF8CCF), width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.redAccent),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          borderSide: BorderSide(color: Colors.redAccent),
         ),
       ),
     ),
-    home: const WelcomeScreen(),
+    builder: (context, child) => _GlobalFrostedBackdrop(
+      child: child ?? const SizedBox.shrink(),
+    ),
+    home: const AuthEntryScreen(),
   );
 }
 
@@ -38,50 +88,71 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.movie_creation_outlined, size: 76),
-              const SizedBox(height: 24),
-              Text(
-                'JARVIS ENTERTAINMENT',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Icon(Icons.person_add_alt_1_rounded, size: 46, color: Color(0xFFFF8BCF)),
+                  const SizedBox(height: 14),
+                  const Text('Create Your Account',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+                  const SizedBox(height: 8),
+                  Text('Choose how you want to use JARVIS ENTERTAINMENT',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withOpacity(.75))),
+                  const SizedBox(height: 30),
+                  _GradientAuthButton(
+                    label: 'I AM AN ARTIST',
+                    onPressed: () => _openRegistration(context, 'artist'),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity, height: 54,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withOpacity(.5)),
+                        backgroundColor: Colors.white.withOpacity(.07),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: () => _openRegistration(context, 'hirer'),
+                      child: const Text('I WANT TO HIRE ARTISTS',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      Text('Already have an account? ',
+                        style: TextStyle(color: Colors.white.withOpacity(.75))),
+                      GestureDetector(
+                        onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const LoginScreen())),
+                        child: const Text('Sign In',
+                          style: TextStyle(color: Color(0xFFFFA4D9), fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text('Talent meets opportunity.',
-                style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 36),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => _openRegistration(context, 'artist'),
-                  child: const Text('I AM AN ARTIST'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => _openRegistration(context, 'hirer'),
-                  child: const Text('I WANT TO HIRE ARTISTS'),
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen())),
-                child: const Text('Already have an account? Login'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -268,7 +339,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -280,6 +350,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   bool _loading = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -324,37 +395,113 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Login')),
-    body: Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Welcome back',
-            style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            validator: (v) => v == null || v.trim().isEmpty
-              ? 'Email zaroori hai' : null,
-            decoration: const InputDecoration(labelText: 'Email address'),
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Icon(Icons.movie_filter_rounded, size: 46, color: Color(0xFFFF79C8)),
+                    const SizedBox(height: 12),
+                    const Text('Welcome Back',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: Colors.white)),
+                    const SizedBox(height: 7),
+                    Text('Sign in to continue your journey',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white.withOpacity(.76))),
+                    const SizedBox(height: 30),
+                    const _AuthLabel('Email Address'),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(color: Colors.white),
+                      validator: (v) => v == null || !v.contains('@')
+                        ? 'Valid email address enter karein' : null,
+                      decoration: _glassInput('Enter your email', Icons.mail_outline),
+                    ),
+                    const SizedBox(height: 18),
+                    const _AuthLabel('Password'),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: _obscurePassword,
+                      style: const TextStyle(color: Colors.white),
+                      validator: (v) => v == null || v.isEmpty
+                        ? 'Password zaroori hai' : null,
+                      decoration: _glassInput('Enter your password', Icons.lock_outline).copyWith(
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                          icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility,
+                            color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Password recovery flow abhi available nahi hai.')),
+                        ),
+                        child: const Text('Forgot Password?', style: TextStyle(color: Color(0xFFFFA4D9))),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _GradientAuthButton(
+                      label: _loading ? 'PLEASE WAIT...' : 'SIGN IN',
+                      onPressed: _loading ? null : _login,
+                    ),
+                    const SizedBox(height: 24),
+                    Row(children: [
+                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('OR', style: TextStyle(color: Colors.white.withOpacity(.65))),
+                      ),
+                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
+                    ]),
+                    const SizedBox(height: 18),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      _SocialStub(icon: Icons.g_mobiledata, label: 'Google'),
+                      const SizedBox(width: 12),
+                      _SocialStub(icon: Icons.facebook, label: 'Facebook'),
+                      const SizedBox(width: 12),
+                      _SocialStub(icon: Icons.camera_alt_outlined, label: 'Instagram'),
+                    ]),
+                    const SizedBox(height: 22),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withOpacity(.75))),
+                        GestureDetector(
+                          onTap: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const WelcomeScreen())),
+                          child: const Text('Sign Up', style: TextStyle(
+                            color: Color(0xFFFFA4D9), fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _password,
-            obscureText: true,
-            validator: (v) => v == null || v.isEmpty
-              ? 'Password zaroori hai' : null,
-            decoration: const InputDecoration(labelText: 'Password'),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _loading ? null : _login,
-            child: Text(_loading ? 'PLEASE WAIT...' : 'LOGIN'),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -414,12 +561,62 @@ class _RoleDashboardState extends State<RoleDashboard> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Namaste, $name', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(isArtist
-            ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
-            : 'Artists discover karein aur apne casting projects manage karein.'),
-          const SizedBox(height: 24),
+          _FrostedPanel(
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFB86BFF), Color(0xFF6657FF)],
+                    ),
+                    border: Border.all(color: Colors.white38),
+                  ),
+                  child: Icon(
+                    isArtist ? Icons.person : Icons.business_center_outlined,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('NAMASTE',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: const Color(0xFFFFA5DA),
+                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(name,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white, fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(isArtist ? 'Artist workspace' : 'Hirer workspace',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.auto_awesome, color: Color(0xFFFFA5DA)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            isArtist
+              ? 'Apni talent profile ko taiyar karein aur naye opportunities dekhein.'
+              : 'Artists discover karein aur apne casting projects manage karein.',
+            style: const TextStyle(color: Colors.white70, height: 1.4),
+          ),
+          const SizedBox(height: 20),
           _DashboardTile(
             icon: Icons.person_outline,
             title: isArtist ? 'My Artist Profile' : 'Organization Profile',
@@ -1895,12 +2092,53 @@ class _DashboardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(icon, size: 28),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(20),
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF9C63FF), Color(0xFF5D56D9)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                    style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(subtitle,
+                    style: const TextStyle(
+                      color: Colors.white70, fontSize: 12, height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_ios_rounded,
+              color: Color(0xFFFFA5DA), size: 16),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -2031,6 +2269,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Widget _sectionTitle(IconData icon, String label) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 10),
+    child: Row(children: [
+      Icon(icon, color: const Color(0xFFFFA5DA), size: 19),
+      const SizedBox(width: 9),
+      Text(label, style: const TextStyle(color: Colors.white,
+        fontWeight: FontWeight.w700, letterSpacing: .4)),
+    ]),
+  );
+
+  Widget _field(TextEditingController controller, String label, {
+    String? hint, int minLines = 1, int maxLines = 1,
+    TextInputType? keyboardType, String? helperText, int? maxLength,
+    String? Function(String?)? validator,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: TextFormField(
+      controller: controller, minLines: minLines, maxLines: maxLines,
+      keyboardType: keyboardType, maxLength: maxLength, validator: validator,
+      style: const TextStyle(color: Colors.white),
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(labelText: label, hintText: hint,
+        helperText: helperText, alignLabelWithHint: maxLines > 1,
+        counterStyle: const TextStyle(color: Colors.white54)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
@@ -2041,124 +2306,116 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : _error != null
           ? Center(child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(_error!, textAlign: TextAlign.center),
+              child: Text(_error!, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white)),
             ))
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _name,
-                    decoration: const InputDecoration(labelText: 'Full name *'),
-                    validator: (v) => v == null || v.trim().length < 2
-                      ? 'Kam se kam 2 characters likhein' : null,
+                  _FrostedPanel(
+                    child: Row(children: [
+                      Container(
+                        width: 56, height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
+                          border: Border.all(color: Colors.white38)),
+                        child: Icon(widget.isArtist ? Icons.person_rounded
+                          : Icons.business_rounded, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.isArtist ? 'ARTIST ACCOUNT' : 'HIRER ACCOUNT',
+                            style: const TextStyle(color: Color(0xFFFFA5DA),
+                              fontSize: 11, letterSpacing: 1.2,
+                              fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(title, style: const TextStyle(color: Colors.white,
+                            fontSize: 19, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 3),
+                          const Text('Keep your details up to date',
+                            style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        ],
+                      )),
+                    ]),
                   ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    initialValue: _email,
-                    readOnly: true,
-                    decoration: const InputDecoration(labelText: 'Email (read only)'),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone number'),
-                  ),
-                  const SizedBox(height: 14),
-                  if (widget.isArtist) ...[
-                    TextFormField(
-                      controller: _category,
-                      decoration: const InputDecoration(labelText: 'Artist category'),
+                  _FrostedPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _sectionTitle(Icons.person_outline_rounded, 'PERSONAL DETAILS'),
+                        _field(_name, 'Full name *', validator: (v) =>
+                          v == null || v.trim().length < 2
+                            ? 'Kam se kam 2 characters likhein' : null),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 13),
+                          child: TextFormField(initialValue: _email, readOnly: true,
+                            style: const TextStyle(color: Colors.white70),
+                            decoration: const InputDecoration(
+                              labelText: 'Email address',
+                              helperText: 'Email address yahan change nahi ho sakta',
+                              prefixIcon: Icon(Icons.mail_outline_rounded))),
+                        ),
+                        _field(_phone, 'Phone number', keyboardType: TextInputType.phone),
+                        if (widget.isArtist) ...[
+                          _sectionTitle(Icons.stars_rounded, 'ARTIST INFORMATION'),
+                          _field(_category, 'Artist category', hint: 'Actor, Singer, Dancer...'),
+                          _field(_city, 'City', hint: 'Your current city'),
+                          _field(_experienceYears, 'Professional experience (years)',
+                            keyboardType: TextInputType.number,
+                            helperText: '0 se 60 saal tak',
+                            validator: (value) {
+                              final years = int.tryParse(value?.trim() ?? '');
+                              if (years == null || years < 0 || years > 60) {
+                                return '0 se 60 ke beech valid years likhein';
+                              }
+                              return null;
+                            }),
+                          _field(_skills, 'Skills',
+                            hint: 'Acting, Singing, Dance, Voice-over...',
+                            minLines: 2, maxLines: 4, maxLength: 1200,
+                            helperText: 'Apni skills comma se alag karke likhein'),
+                          _field(_bio, 'Artist bio',
+                            hint: 'Apne talent, training aur experience ke baare mein batayein...',
+                            minLines: 3, maxLines: 5, maxLength: 1500),
+                          _field(_languages, 'Languages',
+                            hint: 'Hindi, English, Awadhi...', maxLength: 500),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(.055),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white24)),
+                            child: SwitchListTile.adaptive(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                              value: _profilePublic,
+                              activeColor: const Color(0xFFFF8CCF),
+                              onChanged: (value) => setState(() => _profilePublic = value),
+                              title: const Text('Public artist profile',
+                                style: TextStyle(color: Colors.white)),
+                              subtitle: Text(_profilePublic
+                                ? 'Hirers Discover Artists mein aapki profile dekh sakte hain.'
+                                : 'Profile Hirers se hidden rahegi. Save Profile dabakar badlav save karein.',
+                                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                              secondary: const Icon(Icons.visibility_outlined,
+                                color: Color(0xFFFFA5DA)),
+                            ),
+                          ),
+                        ] else ...[
+                          _sectionTitle(Icons.business_center_outlined, 'ORGANIZATION DETAILS'),
+                          _field(_organization, 'Organization name'),
+                          _field(_organizationType, 'Organization type'),
+                        ],
+                        const SizedBox(height: 20),
+                        _GradientAuthButton(
+                          label: _saving ? 'SAVING...' : 'SAVE PROFILE',
+                          onPressed: _saving ? null : _save),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _city,
-                      decoration: const InputDecoration(labelText: 'City'),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _experienceYears,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Professional experience (years)',
-                        helperText: '0 se 60 saal tak',
-                      ),
-                      validator: (value) {
-                        final years = int.tryParse(value?.trim() ?? '');
-                        if (years == null || years < 0 || years > 60) {
-                          return '0 se 60 ke beech valid years likhein';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _skills,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 1200,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Skills',
-                        hintText: 'Acting, Singing, Dance, Voice-over...',
-                        helperText: 'Apni skills comma se alag karke likhein',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _bio,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 1500,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Artist bio',
-                        hintText: 'Apne talent, training aur experience ke baare mein batayein...',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _languages,
-                      maxLength: 500,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Languages',
-                        hintText: 'Hindi, English, Awadhi...',
-                        helperText: 'Woh languages likhein jinmein aap kaam kar sakte hain',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      value: _profilePublic,
-                      onChanged: (value) => setState(() => _profilePublic = value),
-                      title: const Text('Public artist profile'),
-                      subtitle: Text(_profilePublic
-                        ? 'Hirers Discover Artists mein aapki profile dekh sakte hain.'
-                        : 'Profile Hirers se hidden rahegi. Save Profile dabakar badlav save karein.'),
-                      secondary: const Icon(Icons.visibility_outlined),
-                    ),
-                  ] else ...[
-                    TextFormField(
-                      controller: _organization,
-                      decoration: const InputDecoration(labelText: 'Organization name'),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _organizationType,
-                      decoration: const InputDecoration(labelText: 'Organization type'),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'SAVING...' : 'SAVE PROFILE'),
                   ),
                 ],
               ),
@@ -2270,93 +2527,121 @@ class _PublicArtistPortfolioScreenState
     body: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(
-            children: [
-              TextField(
-                controller: _name,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  labelText: 'Artist name',
-                  prefixIcon: Icon(Icons.person_search),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.travel_explore_rounded, color: Color(0xFFFFA4D9)),
+                    SizedBox(width: 10),
+                    Text('Find your next talent',
+                      style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+                  ],
                 ),
-                onSubmitted: (_) => _load(),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _category,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        hintText: 'Actor, Singer...',
-                        prefixIcon: Icon(Icons.category_outlined),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _name,
+                  style: const TextStyle(color: Colors.white),
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    labelText: 'Artist name',
+                    prefixIcon: Icon(Icons.person_search),
+                  ),
+                  onSubmitted: (_) => _load(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _category,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                          hintText: 'Actor, Singer...',
+                          prefixIcon: Icon(Icons.category_outlined),
+                        ),
+                        onSubmitted: (_) => _load(),
                       ),
-                      onSubmitted: (_) => _load(),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _city,
-                      decoration: const InputDecoration(
-                        labelText: 'City',
-                        prefixIcon: Icon(Icons.location_city),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _city,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'City',
+                          prefixIcon: Icon(Icons.location_city),
+                        ),
+                        onSubmitted: (_) => _load(),
                       ),
-                      onSubmitted: (_) => _load(),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.search),
-                      label: const Text('SEARCH ARTISTS'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.search),
+                        label: const Text('SEARCH ARTISTS'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Clear filters',
-                    onPressed: _loading ? null : () {
-                      _name.clear();
-                      _category.clear();
-                      _city.clear();
-                      _load();
-                    },
-                    icon: const Icon(Icons.filter_alt_off),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Clear filters',
+                      onPressed: _loading ? null : () {
+                        _name.clear();
+                        _category.clear();
+                        _city.clear();
+                        _load();
+                      },
+                      icon: const Icon(Icons.filter_alt_off, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const Divider(height: 1),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Column(
+                  child: _FrostedPanel(child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(_error!, textAlign: TextAlign.center),
+                      const Icon(Icons.cloud_off_rounded, size: 36, color: Color(0xFFFFA4D9)),
+                      const SizedBox(height: 10),
+                      Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                       const SizedBox(height: 12),
                       FilledButton(onPressed: _load, child: const Text('RETRY')),
                     ],
-                  ),
+                  )),
                 ))
               : _items.isEmpty
-                ? const Center(
-                    child: Text('Koi public artist result nahi mila. Filters badal kar dekhein.'),
-                  )
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: _FrostedPanel(child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.person_search_rounded, size: 42, color: Color(0xFFFFA4D9)),
+                        SizedBox(height: 12),
+                        Text('No artists found yet',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
+                        SizedBox(height: 6),
+                        Text('Try changing your filters to discover more talent.',
+                          textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                      ],
+                    )),
+                  ))
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
                       final item = _items[index];
@@ -2368,35 +2653,57 @@ class _PublicArtistPortfolioScreenState
                       final skills = item['skills'] as String? ?? '';
                       final bio = item['bio'] as String? ?? '';
                       final languages = item['languages'] as String? ?? '';
-                      return Card(
-                        child: ListTile(
-                          leading: _thumbnail(item),
-                          title: Text(item['title'] as String? ?? 'Portfolio work'),
-                          subtitle: Text(
-                            '$artist • $category' +
-                            (city.isEmpty ? '' : ' • $city') +
-                            (experience == 0 ? '' : '\nExperience: $experience years') +
-                            (skills.isEmpty ? '' : '\nSkills: $skills') +
-                            (languages.isEmpty ? '' : '\nLanguages: $languages') +
-                            (bio.isEmpty ? '' : '\n$bio') +
-                            (description.isEmpty ? '' : '\n$description'),
-                            maxLines: 7,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          isThreeLine: description.isNotEmpty,
-                          onTap: () {
-                            final artistId =
-                                (item['artist_user_id'] as num?)?.toInt() ?? 0;
-                            if (artistId > 0) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => PublicArtistProfileScreen(
-                                    artistUserId: artistId,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _FrostedPanel(
+                          padding: const EdgeInsets.all(13),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () {
+                              final artistId = (item['artist_user_id'] as num?)?.toInt() ?? 0;
+                              if (artistId > 0) {
+                                Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => PublicArtistProfileScreen(artistUserId: artistId),
+                                ));
+                              }
+                            },
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _thumbnail(item),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(item['title'] as String? ?? 'Portfolio work',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                                      const SizedBox(height: 4),
+                                      Text(artist, style: const TextStyle(color: Color(0xFFFFA4D9), fontWeight: FontWeight.w600)),
+                                      const SizedBox(height: 5),
+                                      Wrap(spacing: 6, runSpacing: 5, children: [
+                                        _profileTag(category),
+                                        if (city.isNotEmpty) _profileTag(city),
+                                        if (experience > 0) _profileTag('$experience yrs'),
+                                      ]),
+                                      if (skills.isNotEmpty || languages.isNotEmpty || bio.isNotEmpty || description.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Text([
+                                          if (skills.isNotEmpty) 'Skills: $skills',
+                                          if (languages.isNotEmpty) 'Languages: $languages',
+                                          if (bio.isNotEmpty) bio,
+                                          if (description.isNotEmpty) description,
+                                        ].join(' • '),
+                                          maxLines: 3, overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white70, height: 1.35)),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                              );
-                            }
-                          },
+                                const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -2405,8 +2712,8 @@ class _PublicArtistPortfolioScreenState
       ],
     ),
   );
-}
 
+}
 
 class PublicArtistProfileScreen extends StatefulWidget {
   const PublicArtistProfileScreen({super.key, required this.artistUserId});
@@ -2416,6 +2723,17 @@ class PublicArtistProfileScreen extends StatefulWidget {
   State<PublicArtistProfileScreen> createState() =>
       _PublicArtistProfileScreenState();
 }
+
+Widget _profileTag(String label) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(.09),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: Colors.white24),
+  ),
+  child: Text(label,
+    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+);
 
 class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _api = ApiService();
@@ -2467,6 +2785,43 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     return {'Authorization': 'Bearer ' + token};
   }
 
+  // ignore: unused_element
+  Widget _profileTag(String label) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+  decoration: BoxDecoration(
+    color: Colors.white.withOpacity(.09),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: Colors.white24),
+  ),
+  child: Text(label,
+    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+);
+
+Widget _profileMetric(String label, String value, {IconData? icon}) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: const Color(0xFFFFC66D)),
+              const SizedBox(width: 3),
+            ],
+            Text(value,
+              style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(label,
+          style: const TextStyle(color: Colors.white70, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
   Widget _section(String title, String value, IconData icon) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
     return Card(
@@ -2492,6 +2847,10 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
     final category = profile?['category'] as String? ?? 'Talent';
     final city = profile?['city'] as String? ?? '';
     final experience = profile?['experience_years'] as int? ?? 0;
+    final photoUrl = profile?['profile_photo_url'] as String? ?? '';
+    final followers = profile?['followers_count']?.toString() ?? '—';
+    final fans = profile?['fans_count']?.toString() ?? '—';
+    final rating = profile?['rating']?.toString() ?? '—';
 
     return Scaffold(
       appBar: AppBar(title: Text(name)),
@@ -2525,19 +2884,76 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const CircleAvatar(
-                                  radius: 30,
-                                  child: Icon(Icons.person, size: 34),
+                                Container(
+                                  width: 76,
+                                  height: 76,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFFB86BFF), Color(0xFF6657FF)],
+                                    ),
+                                    border: Border.all(color: Colors.white54, width: 2),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: photoUrl.isNotEmpty
+                                      ? Image.network(
+                                          photoUrl,
+                                          fit: BoxFit.cover,
+                                          headers: _imageHeaders(photoUrl),
+                                          errorBuilder: (_, __, ___) => const Icon(
+                                            Icons.person, size: 38, color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.person, size: 38, color: Colors.white),
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  name,
-                                  style: Theme.of(context).textTheme.headlineSmall,
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: Theme.of(context).textTheme.headlineSmall,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF9A62FF).withOpacity(.22),
+                                        borderRadius: BorderRadius.circular(30),
+                                        border: Border.all(color: Colors.white30),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.verified_outlined,
+                                            size: 14, color: Color(0xFFFFA5DA)),
+                                          SizedBox(width: 5),
+                                          Text('ARTIST',
+                                            style: TextStyle(
+                                              fontSize: 10, letterSpacing: 1,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 5),
                                 Text(category + (city.isEmpty ? '' : ' • ' + city)),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(child: _profileMetric('Followers', followers)),
+                                    Expanded(child: _profileMetric('Fans', fans)),
+                                    Expanded(child: _profileMetric('Rating', rating,
+                                      icon: Icons.star_rounded)),
+                                  ],
+                                ),
                                 if (experience > 0) ...[
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
                                   Text('Experience: $experience years'),
                                 ],
                               ],
@@ -2883,6 +3299,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _add,
+      backgroundColor: const Color(0xFF875BFF),
+      foregroundColor: Colors.white,
       icon: const Icon(Icons.add),
       label: const Text('Add work'),
     ),
@@ -2891,58 +3309,87 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       : _error != null
         ? Center(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
+            child: _FrostedPanel(child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error!, textAlign: TextAlign.center),
+                Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 12),
                 FilledButton(onPressed: _load, child: const Text('RETRY')),
               ],
-            ),
+            )),
           ))
         : _items.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Text(
-                  'Abhi portfolio khaali hai. Add work dabakar apne photo, video ya showreel ka link jodein.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: _FrostedPanel(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.collections_outlined, size: 46, color: Color(0xFFFFA4D9)),
+                  SizedBox(height: 12),
+                  Text('Your portfolio starts here',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 7),
+                  Text('Add photos, videos or a showreel link to showcase your best work.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                ],
+              )),
+            ))
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
               itemCount: _items.length,
               itemBuilder: (context, index) {
                 final item = _items[index];
                 final type = item['media_type'] as String? ?? 'photo';
                 final title = item['title'] as String? ?? 'Untitled';
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      type == 'video' || type == 'showreel'
-                        ? Icons.play_circle_outline
-                        : Icons.image_outlined,
-                    ),
-                    title: Text(title),
-                    subtitle: Text(
-                      type.toUpperCase() +
-                      (item['is_public'] == true ? ' • Public' : ' • Private') +
-                      '\n' + (item['media_url'] as String? ?? ''),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    isThreeLine: true,
-                    trailing: IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () => _delete(item),
-                      icon: const Icon(Icons.delete_outline),
+                final isPublic = item['is_public'] == true;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _FrostedPanel(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 52, height: 52,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            gradient: const LinearGradient(colors: [Color(0xFFB86BFF), Color(0xFF6657FF)]),
+                            border: Border.all(color: Colors.white30),
+                          ),
+                          child: Icon(
+                            type == 'video' || type == 'showreel'
+                              ? Icons.play_circle_outline_rounded : Icons.image_outlined,
+                            color: Colors.white, size: 27,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 5),
+                            Wrap(spacing: 6, runSpacing: 5, children: [
+                              _profileTag(type.toUpperCase()),
+                              _profileTag(isPublic ? 'PUBLIC' : 'PRIVATE'),
+                            ]),
+                            const SizedBox(height: 5),
+                            Text(item['media_url'] as String? ?? '',
+                              maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                          ],
+                        )),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () => _delete(item),
+                          icon: const Icon(Icons.delete_outline, color: Color(0xFFFF9DBB)),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
             ),
   );
+
 }
 
 class AddPortfolioItemScreen extends StatefulWidget {
@@ -3034,94 +3481,147 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
     body: Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
-          ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: _title,
-            decoration: const InputDecoration(labelText: 'Title *'),
-            validator: (v) => v == null || v.trim().length < 2
-              ? 'Title kam se kam 2 characters ka ho' : null,
-          ),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            value: _type,
-            decoration: const InputDecoration(labelText: 'Media type'),
-            items: const [
-              DropdownMenuItem(value: 'photo', child: Text('Photo')),
-              DropdownMenuItem(value: 'video', child: Text('Video')),
-              DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  _type = value;
-                  if (value != 'photo') _selectedImage = null;
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: _saving ? null : _chooseImage,
-            icon: const Icon(Icons.photo_library_outlined),
-            label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
-          ),
-          if (_selectedImage != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Selected: ${_selectedImage!.name}', maxLines: 2, overflow: TextOverflow.ellipsis),
+          _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFA4D9)),
+                    SizedBox(width: 10),
+                    Expanded(child: Text('Showcase your talent',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
+                  style: TextStyle(color: Colors.white70, height: 1.4),
+                ),
+              ],
             ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
-            validator: (v) {
-              if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
-              final uri = Uri.tryParse((v ?? '').trim());
-              if (uri == null || !uri.hasScheme ||
-                  (uri.scheme != 'https' && uri.scheme != 'http') ||
-                  uri.host.isEmpty) {
-                return 'Valid http/https link likhein';
-              }
-              return null;
-            },
           ),
           const SizedBox(height: 14),
-          TextFormField(
-            controller: _description,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Description (optional)'),
+          _FrostedPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _AuthLabel('Work Title'),
+                TextFormField(
+                  controller: _title,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Title *'),
+                  validator: (v) => v == null || v.trim().length < 2
+                    ? 'Title kam se kam 2 characters ka ho' : null,
+                ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Media Type'),
+                DropdownButtonFormField<String>(
+                  value: _type,
+                  dropdownColor: const Color(0xFF292344),
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Media type'),
+                  items: const [
+                    DropdownMenuItem(value: 'photo', child: Text('Photo')),
+                    DropdownMenuItem(value: 'video', child: Text('Video')),
+                    DropdownMenuItem(value: 'showreel', child: Text('Showreel')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _type = value;
+                        if (value != 'photo') _selectedImage = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _chooseImage,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                    backgroundColor: Colors.white.withOpacity(.06),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  ),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
+                ),
+                if (_selectedImage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Selected: ${_selectedImage!.name}', maxLines: 2,
+                      overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFA4D9))),
+                  ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Media Link'),
+                TextFormField(
+                  controller: _url,
+                  style: const TextStyle(color: Colors.white),
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
+                  validator: (v) {
+                    if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
+                    final uri = Uri.tryParse((v ?? '').trim());
+                    if (uri == null || !uri.hasScheme ||
+                        (uri.scheme != 'https' && uri.scheme != 'http') ||
+                        uri.host.isEmpty) {
+                      return 'Valid http/https link likhein';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                const _AuthLabel('Description'),
+                TextFormField(
+                  controller: _description,
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Description (optional)'),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Public portfolio item'),
-            subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.'),
-            value: _public,
-            onChanged: (value) => setState(() => _public = value),
+          const SizedBox(height: 14),
+          _FrostedPanel(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: const Color(0xFFFF8BCF),
+              title: const Text('Public portfolio item', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.',
+                style: TextStyle(color: Colors.white70)),
+              value: _public,
+              onChanged: (value) => setState(() => _public = value),
+            ),
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cloud_upload_outlined),
+              label: Text(_saving ? 'SAVING...' : 'SAVE PORTFOLIO ITEM'),
+            ),
           ),
+          const SizedBox(height: 24),
         ],
       ),
     ),
   );
 }
 
-
-
 class CastingChatScreen extends StatefulWidget {
   const CastingChatScreen({
-    super.key, required this.applicationId, required this.title,
+    super.key,
+    required this.applicationId,
+    required this.title,
   });
+
   final int applicationId;
   final String title;
 
@@ -3644,3 +4144,247 @@ class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
         ),
   );
 }
+
+class AuthEntryScreen extends StatelessWidget {
+  const AuthEntryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _AuthBackdrop(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _FrostedPanel(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 18),
+                  Container(
+                    width: 82, height: 82,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(colors: [Color(0xFFFF75C8), Color(0xFF875BFF)]),
+                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withOpacity(.35), blurRadius: 28)],
+                    ),
+                    child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 42),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text('JARVIS ENTERTAINMENT',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 23, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Colors.white)),
+                  const SizedBox(height: 10),
+                  Text('Talent meets opportunity.',
+                    style: TextStyle(color: Colors.white.withOpacity(.75), fontSize: 15)),
+                  const SizedBox(height: 34),
+                  _GradientAuthButton(
+                    label: 'CREATE ACCOUNT',
+                    onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const WelcomeScreen())),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity, height: 54,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withOpacity(.55)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        backgroundColor: Colors.white.withOpacity(.07),
+                      ),
+                      onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const LoginScreen())),
+                      child: const Text('SIGN IN', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('A creative space for artists and hirers',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withOpacity(.58), fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GlobalFrostedBackdrop extends StatelessWidget {
+  const _GlobalFrostedBackdrop({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
+          ),
+        ),
+      ),
+      const Positioned(
+        top: -105,
+        right: -85,
+        child: _GlowOrb(size: 280, color: Color(0xFF8C4DFF)),
+      ),
+      const Positioned(
+        bottom: 20,
+        left: -105,
+        child: _GlowOrb(size: 270, color: Color(0xFFE34DAF)),
+      ),
+      const Positioned(
+        top: 270,
+        left: 65,
+        child: _GlowOrb(size: 110, color: Color(0xFF4F9CFF)),
+      ),
+      child,
+    ],
+  );
+}
+
+class _AuthBackdrop extends StatelessWidget {
+  const _AuthBackdrop({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
+          ),
+        )),
+        Positioned(top: -100, right: -75, child: _GlowOrb(size: 270, color: Color(0xFF8C4DFF))),
+        Positioned(bottom: 35, left: -100, child: _GlowOrb(size: 260, color: Color(0xFFE34DAF))),
+        Positioned(top: 260, left: 80, child: _GlowOrb(size: 100, color: Color(0xFF4F9CFF))),
+        child,
+      ],
+    ),
+  );
+}
+
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.size, required this.color});
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size, height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: color.withOpacity(.32), blurRadius: 85, spreadRadius: 18)]),
+    ),
+  );
+}
+
+class _FrostedPanel extends StatelessWidget {
+  const _FrostedPanel({required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(28),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+      child: Container(
+        padding: padding ?? const EdgeInsets.fromLTRB(22, 18, 22, 26),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.105),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Colors.white.withOpacity(.23)),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 35, offset: const Offset(0, 18))],
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _AuthLabel extends StatelessWidget {
+  const _AuthLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+  );
+}
+
+InputDecoration _glassInput(String hint, IconData icon) => InputDecoration(
+  hintText: hint,
+  hintStyle: TextStyle(color: Colors.white.withOpacity(.55)),
+  prefixIcon: Icon(icon, color: Colors.white70),
+  filled: true,
+  fillColor: Colors.white.withOpacity(.09),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: BorderSide(color: Colors.white.withOpacity(.20)),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Color(0xFFFF8CCF), width: 1.4),
+  ),
+  errorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Colors.redAccent),
+  ),
+  focusedErrorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(15),
+    borderSide: const BorderSide(color: Colors.redAccent),
+  ),
+);
+
+class _GradientAuthButton extends StatelessWidget {
+  const _GradientAuthButton({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity, height: 54,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withOpacity(.3), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent, disabledBackgroundColor: Colors.white24,
+          shadowColor: Colors.transparent, foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+      ),
+    ),
+  );
+}
+
+class _SocialStub extends StatelessWidget {
+  const _SocialStub({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: '$label sign-in integration coming later',
+    child: Container(
+      width: 48, height: 48,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withOpacity(.18)),
+      ),
+      child: Icon(icon, color: Colors.white, size: 27),
+    ),
+  );
+}
+
