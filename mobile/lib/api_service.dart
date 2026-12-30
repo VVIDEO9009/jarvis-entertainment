@@ -92,8 +92,13 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> getAiProfileCoaching(String token) =>
-      _send('GET', '/api/v1/ai/profile-coach', token: token);
+  Future<Map<String, dynamic>> getAiProfileCoaching(
+    String token, {bool useExternalAi = false}
+  ) => _send(
+    'GET',
+    '/api/v1/ai/profile-coach${useExternalAi ? '?use_external_ai=true' : ''}',
+    token: token,
+  );
 
   Future<List<Map<String, dynamic>>> getAiRecommendations(String token) async {
     final result = await _send('GET', '/api/v1/ai/recommendations', token: token);
