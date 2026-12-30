@@ -96,7 +96,7 @@ This is an initial development implementation, not a production-ready system. Em
 
 Authenticated users can list their own notifications at `GET /api/v1/notifications`, read the unread count at `GET /api/v1/notifications/unread-count`, mark one item read at `POST /api/v1/notifications/{id}/read`, or mark all read at `POST /api/v1/notifications/read-all`. Notifications are generated for new casting applications, application status changes, auditions, and casting messages. Every query is scoped to the authenticated user.
 
-This is an in-app notification inbox. Mobile push delivery through FCM/APNs is not enabled yet; it requires provider credentials, device-token registration, and platform-specific delivery configuration.
+This is an in-app notification inbox. Durable FCM push delivery is implemented through the outbox worker described below, but it is not active in production until the reviewed database migration, FCM credentials, device-token registration, and a separate worker service are configured. APNs-specific delivery still requires platform-specific provider configuration.
 
 ### Database migrations
 
@@ -140,7 +140,7 @@ Keep the API key in the hosting provider's secret/environment manager. Never com
 
 ### Reliable push delivery (durable outbox)
 
-Every new in-app notification now creates a push-outbox row in the same database transaction. A separate worker claims due rows using a lease, sends to active FCM devices, records successful device IDs, deactivates unregistered tokens, and retries transient failures with exponential backoff (30 seconds up to 6 hours, maximum 8 attempts). Expired worker leases are reclaimable after a process crash. Delivery is at-least-once: a crash during an in-flight FCM request can cause that one device to receive a duplicate; clients should deduplicate using the stable `notification_id` in the FCM data payload.
+Every new in-app notification now creates a push-outbox row in the same database transaction. A separate worker claims due rows using a lease, sends to active FCM devices, records successful device IDs, deactivates unregistered tokens, marks notifications with no active devices as `no_devices`, and retries transient failures with exponential backoff (30 seconds up to 6 hours, maximum 8 attempts). Expired worker leases are reclaimable after a process crash. Delivery is at-least-once: a crash during an in-flight FCM request can cause that one device to receive a duplicate; clients should deduplicate using the stable `notification_id` in the FCM data payload.
 
 Apply the additive migration after reviewing the target database and taking a restorable backup:
 
