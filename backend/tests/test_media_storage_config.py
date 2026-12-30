@@ -3,7 +3,20 @@ import importlib
 import os
 from pathlib import Path
 
+import pytest
+
 from app import routes_portfolio
+
+
+@pytest.fixture(autouse=True)
+def restore_upload_storage_module():
+    original = os.environ.get("UPLOAD_STORAGE_DIR")
+    yield
+    if original is None:
+        os.environ.pop("UPLOAD_STORAGE_DIR", None)
+    else:
+        os.environ["UPLOAD_STORAGE_DIR"] = original
+    importlib.reload(routes_portfolio)
 
 
 def test_upload_storage_dir_uses_configured_absolute_path(monkeypatch, tmp_path):
