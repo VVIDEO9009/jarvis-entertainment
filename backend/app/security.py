@@ -18,9 +18,9 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return password_hash.verify(password, stored_hash)
 
 
-def create_access_token(subject: str, role: str) -> str:
+def create_access_token(subject: str, role: str, token_version: int = 0) -> str:
     if not JWT_SECRET:
         raise RuntimeError("JWT_SECRET must be configured before issuing tokens.")
     expires = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES)
-    payload = {"sub": subject, "role": role, "exp": expires}
+    payload = {"sub": subject, "role": role, "ver": token_version, "exp": expires}
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
