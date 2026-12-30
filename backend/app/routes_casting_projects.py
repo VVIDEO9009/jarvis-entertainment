@@ -188,6 +188,10 @@ class AuditionInvitationUpsert(BaseModel):
     instructions: str | None = Field(default=None, max_length=1500)
 
 
+class AuditionInvitationResponseUpdate(BaseModel):
+    response: str = Field(pattern="^(accepted|declined)$")
+
+
 class CastingApplicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -531,4 +535,53 @@ def cancel_audition(
         db.refresh(invitation)
         db.refresh(notification)
         background_tasks.add_task(dispatch_notification, notification.id)
+    return invitation
+
+
+@router.patch(
+    "/{project_id}/applications/{application_id}/audition/response",
+    response_model=AuditionInvitationResponse,
+)
+def respond_to_audition_invitation(
+    project_id: int,
+    application_id: int,
+    payload: AuditionInvitationResponseUpdate,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    project = db.query(CastingProject).filter_by(id=project_id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id, artist_user_id=user.id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    if invitation.status == payload.response:
+        return invitation
+    if invitation.status != "scheduled":
+        raise HTTPException(
+            status_code=409,
+            detail="This audition invitation has already been responded to or cancelled.",
+        )
+    invitation.status = payload.response
+    notification = create_notification(
+        db,
+        user_id=project.hirer_user_id,
+        title=f"Artist {payload.response} the audition",
+        body=f"{user.full_name} {payload.response} the audition invitation for {project.title}.",
+        kind="audition",
+        related_type="casting_application",
+        related_id=application.id,
+    )
+    db.commit()
+    db.refresh(invitation)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
