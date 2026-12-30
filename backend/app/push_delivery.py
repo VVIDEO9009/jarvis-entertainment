@@ -7,6 +7,7 @@ devices already accepted by FCM. FCM credentials are optional and never logged.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -19,6 +20,8 @@ from sqlalchemy.orm import Session
 
 from .database import SessionLocal
 from .models import Notification, PushDeviceToken, PushNotificationOutbox
+
+logger = logging.getLogger(__name__)
 
 FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 MAX_ATTEMPTS = 8
@@ -249,6 +252,8 @@ def process_outbox_batch(limit: int = 25) -> dict[str, int]:
                 counts[result] += 1
         except Exception:
             db.rollback()
+            # Keep the lease for crash recovery, but make operational failures visible.
+            logger.exception("Push outbox item processing failed")
         finally:
             db.close()
     return counts
@@ -268,5 +273,6 @@ def dispatch_notification(notification_id: int) -> None:
             _deliver_claimed_item(db, outbox_id)
     except Exception:
         db.rollback()
+        logger.exception("Immediate push dispatch failed; durable worker will retry")
     finally:
         db.close()
