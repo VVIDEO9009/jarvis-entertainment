@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -92,6 +93,9 @@ def confirm_casting_completion(
     db: Session = Depends(get_db),
 ):
     application, project = _get_participation(application_id, user, db)
+    # Serialize both participants' first confirmations on the parent application row.
+    # Locking only an existing completion row cannot protect the first insert race.
+    application = db.query(CastingApplication).filter_by(id=application.id).with_for_update().one()
     if application.status != "selected":
         raise HTTPException(status_code=409, detail="Only a selected casting engagement can be marked complete.")
 
@@ -225,7 +229,11 @@ def create_casting_review(
         related_id=application.id,
     )
     db.add(notification)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already reviewed this casting engagement.")
     db.refresh(review)
     db.refresh(notification)
     background_tasks.add_task(dispatch_notification, notification.id)
@@ -260,7 +268,11 @@ def report_casting_review(
         details=payload.details.strip() if payload.details and payload.details.strip() else None,
     )
     db.add(report)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already reported this review.")
     db.refresh(report)
     return CastingReviewReportResponse(id=report.id, review_id=review.id, status=report.status)
 
