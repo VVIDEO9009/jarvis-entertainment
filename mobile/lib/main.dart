@@ -27,7 +27,7 @@ void _showForegroundNotification(RemoteMessage message) {
   final body = notification?.body ?? 'Aapke liye nayi notification hai.';
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(
-      content: Text('$title\\n$body'),
+      content: Text('$title\n$body'),
       action: SnackBarAction(
         label: 'DEKHEIN',
         onPressed: _openNotificationInbox,
