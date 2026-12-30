@@ -117,10 +117,15 @@ class PushNotificationService {
     // previously registered server token must still be unregistered on logout.
     if (authToken != null &&
         authToken.isNotEmpty &&
-        Firebase.apps.isNotEmpty &&
         !kIsWeb &&
         (Platform.isAndroid || Platform.isIOS)) {
       try {
+        // Firebase may not have been initialized in this process when the
+        // user logs out after an app restart. Initialize lazily so the
+        // previously registered installation token can still be unregistered.
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp();
+        }
         final deviceToken = await FirebaseMessaging.instance.getToken();
         if (deviceToken != null && deviceToken.isNotEmpty) {
           await _api.unregisterPushDevice(
