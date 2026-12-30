@@ -120,3 +120,14 @@ Report review records a moderation decision; it does not automatically suspend a
 - `PATCH /api/v1/admin/users/{user_id}/status` — set `is_active` and provide a required reason (minimum 3 characters); every status change is recorded.
 - `GET /api/v1/admin/account-actions` — view the account suspension/reactivation audit log.
 - Only allowlisted admins can use these endpoints. Admin accounts cannot be changed through this workflow.
+
+
+### Hirer verification and casting trust safety
+
+- Hirers can submit organization details at `POST /api/v1/hirer-verification` and check their private request at `GET /api/v1/hirer-verification/me`.
+- Only an allowlisted admin can review requests through `GET /api/v1/hirer-verification/admin/pending` and `PATCH /api/v1/hirer-verification/admin/{verification_id}`.
+- Verification is a manual review workflow. A submitted request is not a verified badge; approval must be recorded by an authorized admin. The request stores an organization website and optional public registration reference, not identity-document images or Aadhaar/PAN data.
+- Artists can report a casting listing at `POST /api/v1/casting-projects/{project_id}/report`. Duplicate reports by the same account are rejected. Admins review them through `GET /api/v1/admin/project-reports` and `PATCH /api/v1/admin/project-reports/{report_id}`.
+- Listing text is checked for a small set of upfront-fee and guaranteed-selection phrases. Matches are stored as private admin review hints; they do not automatically reject a listing, suspend an account, or decide whether a person is trustworthy.
+- `GET /api/v1/admin/risk-signals` groups scam/contact-sharing message reports only when at least two distinct reporters have reported at least two distinct messages from the same sender. It also returns flagged listings for human review. Signals are advisory and require human assessment.
+- The existing project-scoped in-app messaging, message reporting, and participant block/unblock endpoints remain in place. Contact-data filtering is a first layer, not a guarantee against every evasion.
