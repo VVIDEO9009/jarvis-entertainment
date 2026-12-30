@@ -28,6 +28,12 @@ def _fcm_configuration() -> tuple[str, str] | None:
         return None
     try:
         info = json.loads(raw_credentials)
+        # Fail closed when the runtime target and service-account project differ.
+        # This prevents accidentally sending through credentials for another Firebase project.
+        credential_project_id = info.get("project_id") if isinstance(info, dict) else None
+        project_id = project_id.strip()
+        if not project_id or credential_project_id != project_id:
+            return None
         credentials = service_account.Credentials.from_service_account_info(
             info, scopes=[FCM_SCOPE]
         )
@@ -35,7 +41,7 @@ def _fcm_configuration() -> tuple[str, str] | None:
         if not credentials.token:
             return None
         return project_id, credentials.token
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, AttributeError):
         return None
     except Exception:
         # A temporary OAuth/credential failure must not break in-app notifications.
