@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from .dependencies import get_current_user
 from .models import AuditionInvitation, CastingApplication, CastingProject, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
+from .push_delivery import dispatch_notification
 
 router = APIRouter(prefix="/api/v1/casting-projects", tags=["casting projects"])
 
@@ -185,8 +186,6 @@ class AuditionInvitationUpsert(BaseModel):
     location: str | None = Field(default=None, max_length=500)
     meeting_url: str | None = Field(default=None, max_length=1000)
     instructions: str | None = Field(default=None, max_length=1500)
-
-
 
 
 class AuditionInvitationResponseUpdate(BaseModel):
@@ -483,6 +482,8 @@ def schedule_or_reschedule_audition(
     )
     db.commit()
     db.refresh(invitation)
+    db.refresh(notification)
+    background_tasks.add_task(dispatch_notification, notification.id)
     return invitation
 
 
@@ -530,6 +531,7 @@ def respond_to_audition_invitation(
     project_id: int,
     application_id: int,
     payload: AuditionInvitationResponseUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -559,7 +561,7 @@ def respond_to_audition_invitation(
             detail="This audition invitation has already been responded to or cancelled.",
         )
     invitation.status = payload.response
-    create_notification(
+    notification = create_notification(
         db,
         user_id=project.hirer_user_id,
         title=f"Artist {payload.response} the audition",
