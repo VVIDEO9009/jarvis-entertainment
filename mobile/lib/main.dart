@@ -3481,6 +3481,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       controller: _organizationType,
                       decoration: const InputDecoration(labelText: 'Organization type'),
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const HirerVerificationScreen(),
+                      )),
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: const Text('HIRER ORGANIZATION VERIFICATION'),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   FilledButton(
@@ -3494,6 +3502,188 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+
+
+class HirerVerificationScreen extends StatefulWidget {
+  const HirerVerificationScreen({super.key});
+
+  @override
+  State<HirerVerificationScreen> createState() => _HirerVerificationScreenState();
+}
+
+class _HirerVerificationScreenState extends State<HirerVerificationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _formKey = GlobalKey<FormState>();
+  final _organization = TextEditingController();
+  final _type = TextEditingController();
+  final _website = TextEditingController();
+  final _reference = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String _status = 'not_submitted';
+  String? _reviewNote;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _organization.dispose();
+    _type.dispose();
+    _website.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await _api.getMyHirerVerification(await _token());
+      if (!mounted) return;
+      setState(() {
+        _status = data['status'] as String? ?? 'not_submitted';
+        _organization.text = data['organization_name'] as String? ?? '';
+        _type.text = data['organization_type'] as String? ?? '';
+        _website.text = data['website_url'] as String? ?? '';
+        _reviewNote = data['review_note'] as String?;
+      });
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Verification status load nahi hua.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await _api.submitHirerVerification(
+        token: await _token(),
+        organizationName: _organization.text,
+        organizationType: _type.text,
+        websiteUrl: _website.text,
+        publicReference: _reference.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _status = 'pending';
+        _reviewNote = null;
+        _reference.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification request Admin review ke liye submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label, {String? Function(String?)? validator}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: controller,
+          decoration: InputDecoration(labelText: label),
+          validator: validator,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Organization verification')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ))
+        : ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              JarvisGlassCard(
+                padding: const EdgeInsets.all(18),
+                child: Row(children: [
+                  Icon(
+                    _status == 'approved' ? Icons.verified : Icons.shield_outlined,
+                    color: _status == 'approved' ? const Color(0xFF55D6B0) : Colors.white70,
+                    size: 30,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _status == 'approved' ? 'Verified hirer'
+                          : _status == 'pending' ? 'Under Admin review'
+                          : _status == 'rejected' ? 'More information required'
+                          : 'Build trust with artists',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _status == 'approved' ? 'Your organization verification is approved.'
+                          : _status == 'pending' ? 'Your request is pending. The verified badge appears only after approval.'
+                          : _status == 'rejected' ? (_reviewNote ?? 'You can update the details and submit again.')
+                          : 'Submit public organization details for a manual review.',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  )),
+                ]),
+              ),
+              if (_status != 'approved' && _status != 'pending') ...[
+                const SizedBox(height: 18),
+                Form(
+                  key: _formKey,
+                  child: JarvisGlassCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(children: [
+                      _field(_organization, 'Organization name *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization name likhein' : null),
+                      _field(_type, 'Organization type *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization type likhein' : null),
+                      _field(_website, 'Public website (HTTPS) *', validator: (v) {
+                        final uri = Uri.tryParse(v?.trim() ?? '');
+                        return uri == null || uri.scheme != 'https' || uri.host.isEmpty
+                          ? 'Valid HTTPS website link dein' : null;
+                      }),
+                      _field(_reference, 'Public business reference *', validator: (v) =>
+                        v == null || v.trim().length < 5 ? 'Public reference detail likhein' : null),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Aadhaar, PAN, passwords, bank/payment details ya private identity documents submit na karein.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _submit,
+                          child: Text(_saving ? 'SUBMITTING...' : 'SUBMIT FOR REVIEW'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+  );
+}
 
 
 class PublicArtistPortfolioScreen extends StatefulWidget {
