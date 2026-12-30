@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# New commits supersede older CI runs for the same branch/PR.
+concurrency:
+  group: jarvis-entertainment-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -38,9 +43,16 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Java for Android builds
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Configure Gradle cache
+        uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -74,8 +86,13 @@ jobs:
             mobile/ios/
           if-no-files-found: error
           retention-days: 7
+      - name: Disable Gradle VFS watching on CI
+        run: |
+          printf '\n# Avoid duplicate filesystem watcher registration on hosted CI runners\norg.gradle.vfs.watch=false\n' >> mobile/android/gradle.properties
+      # Build both APK variants for every PR so both build configurations are validated.
       - name: Build Android debug APK
         working-directory: mobile
+        timeout-minutes: 20
         run: flutter build apk --debug
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
@@ -86,6 +103,7 @@ jobs:
           retention-days: 7
       - name: Build Android release APK
         working-directory: mobile
+        timeout-minutes: 20
         run: flutter build apk --release
       - name: Upload Android release APK
         uses: actions/upload-artifact@v4
