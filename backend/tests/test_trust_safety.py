@@ -97,6 +97,11 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         assert "public_reference" not in public_badge.json()
         assert "review_note" not in public_badge.json()
 
+        discovery = client.get("/api/v1/casting-projects/open", headers=headers["artist"])
+        assert discovery.status_code == 200
+        matching = next(item for item in discovery.json() if item["id"] == ids["project"])
+        assert matching["hirer_verified"] is True
+
         repeat = client.patch(
             f"/api/v1/admin/hirer-verifications/{verification_id}",
             headers=headers["admin"],
