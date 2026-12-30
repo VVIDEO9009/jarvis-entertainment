@@ -38,7 +38,7 @@ def _setup():
     db.refresh(admin)
     ids = {"hirer": hirer.id, "artist": artist.id, "admin": admin.id}
     db.close()
-    current = {"user": hirer, "admin": admin}
+    current = {"user": hirer, "hirer": hirer, "admin": admin}
 
     def override_db():
         session = TestingSession()
