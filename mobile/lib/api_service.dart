@@ -732,6 +732,18 @@ class ApiService {
     );
   }
 
+  Future<Map<String, dynamic>> respondToAudition({
+    required String token,
+    required int projectId,
+    required int applicationId,
+    required String response,
+  }) => _send(
+    'PATCH',
+    '/api/v1/casting-projects/$projectId/applications/$applicationId/audition/response',
+    token: token,
+    body: {'response': response},
+  );
+
   Future<List<Map<String, dynamic>>> getMyApplications(String token) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/v1/casting-projects/my-applications'),
