@@ -300,6 +300,46 @@ def test_artist_audition_response_notifies_hirer_once_and_is_idempotent(monkeypa
         _cleanup(client, engine)
 
 
+def test_artist_can_decline_audition_and_hirer_receives_notice(monkeypatch):
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    dispatched = []
+    from app import routes_casting_projects
+    monkeypatch.setattr(routes_casting_projects, "dispatch_notification", dispatched.append)
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={
+                "scheduled_at": (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(),
+                "mode": "online",
+                "meeting_url": "https://meet.example.test/audition",
+            },
+        )
+        assert scheduled.status_code == 200
+
+        declined = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers,
+            json={"response": "declined"},
+        )
+        assert declined.status_code == 200
+        assert declined.json()["status"] == "declined"
+
+        db = testing_session()
+        try:
+            hirer_notice = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="audition"
+            ).one()
+            assert "declined" in hirer_notice.body
+            assert len(dispatched) == 2
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+
 def test_push_device_registration_is_authenticated_idempotent_and_user_scoped():
     client, testing_session, engine, artist_token, hirer_token, ids = _setup()
     token = "fcm-test-device-token-0123456789"
