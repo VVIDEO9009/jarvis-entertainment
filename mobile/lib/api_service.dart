@@ -53,19 +53,35 @@ class ApiService {
   });
 
   Future<List<Map<String, dynamic>>> getNotifications(
-    String token, {int limit = 30, int offset = 0}
+    String token, {int limit = 30, int offset = 0, bool unreadOnly = false}
   ) async {
-    final uri = Uri.parse('$baseUrl/api/v1/notifications')
-        .replace(queryParameters: {'limit': '$limit', 'offset': '$offset'});
-    final response = await http.get(
-      uri, headers: {'Authorization': 'Bearer $token'},
-    ).timeout(const Duration(seconds: 20));
-    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
-    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
-      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    try {
+      final query = <String, String>{
+        'limit': '$limit',
+        'offset': '$offset',
+        if (unreadOnly) 'unread_only': 'true',
+      };
+      final uri = Uri.parse('$baseUrl/api/v1/notifications')
+          .replace(queryParameters: query);
+      final response = await http.get(
+        uri, headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 20));
+      final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+        return decoded.map((item) {
+          if (item is! Map) {
+            throw ApiException('Notification response invalid hai.');
+          }
+          return Map<String, dynamic>.from(item);
+        }).toList();
+      }
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Notifications load nahi ho paayi.');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Notifications server se load nahi ho paayi. Connection check karein.');
     }
-    final detail = decoded is Map ? decoded['detail'] : null;
-    throw ApiException(detail is String ? detail : 'Notifications load nahi ho paayi.');
   }
 
   Future<int> getUnreadNotificationCount(String token) async {
