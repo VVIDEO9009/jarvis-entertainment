@@ -723,67 +723,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     _load();
   }
 
-  Future<void> _loadTrustSafety() async {
-    try {
-      final token = await _token();
-      final results = await Future.wait([
-        _api.getAdminHirerVerifications(token),
-        _api.getAdminCastingProjectReports(token),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _hirerVerifications = results[0] as List<Map<String, dynamic>>;
-        _projectReports = results[1] as List<Map<String, dynamic>>;
-        _trustError = null;
-        _trustLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _trustError = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
-        _trustLoading = false;
-      });
-    }
-  }
-
-  Future<void> _reviewTrustItem({required int id, required bool verification, required String decision}) async {
-    if (_actionBusy) return;
-    final noteController = TextEditingController();
-    final note = await showDialog<String?>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(verification
-          ? (decision == 'approved' ? 'Approve hirer organization' : 'Reject hirer verification')
-          : (decision == 'resolved' ? 'Resolve project report' : 'Dismiss project report')),
-        content: TextField(
-          controller: noteController, maxLength: 500, maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Admin review note (optional)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()), child: const Text('CONFIRM')),
-        ],
-      ),
-    );
-    noteController.dispose();
-    if (note == null || !mounted) return;
-    setState(() => _actionBusy = true);
-    try {
-      if (verification) {
-        await _api.reviewAdminHirerVerification(
-          token: await _token(), verificationId: id, decision: decision, reviewNote: note);
-      } else {
-        await _api.reviewAdminCastingProjectReport(
-          token: await _token(), reportId: id, decision: decision, reviewNote: note);
-      }
-      await _loadTrustSafety();
-    } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _actionBusy = false);
-    }
-  }
-
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
@@ -1350,6 +1289,67 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _loadTrustSafety() async {
+    try {
+      final token = await _token();
+      final results = await Future.wait([
+        _api.getAdminHirerVerifications(token),
+        _api.getAdminCastingProjectReports(token),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _hirerVerifications = results[0] as List<Map<String, dynamic>>;
+        _projectReports = results[1] as List<Map<String, dynamic>>;
+        _trustError = null;
+        _trustLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _trustError = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
+        _trustLoading = false;
+      });
+    }
+  }
+
+  Future<void> _reviewTrustItem({required int id, required bool verification, required String decision}) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(verification
+          ? (decision == 'approved' ? 'Approve hirer organization' : 'Reject hirer verification')
+          : (decision == 'resolved' ? 'Resolve project report' : 'Dismiss project report')),
+        content: TextField(
+          controller: noteController, maxLength: 500, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()), child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (verification) {
+        await _api.reviewAdminHirerVerification(
+          token: await _token(), verificationId: id, decision: decision, reviewNote: note);
+      } else {
+        await _api.reviewAdminCastingProjectReport(
+          token: await _token(), reportId: id, decision: decision, reviewNote: note);
+      }
+      await _loadTrustSafety();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
   }
 
   Future<void> _load() async {
