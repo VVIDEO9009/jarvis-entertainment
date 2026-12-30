@@ -560,7 +560,12 @@ def respond_to_audition_invitation(
     ).first()
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found.")
-    invitation = db.query(AuditionInvitation).filter_by(application_id=application_id).first()
+    invitation = (
+        db.query(AuditionInvitation)
+        .filter_by(application_id=application_id)
+        .with_for_update()
+        .first()
+    )
     if invitation is None:
         raise HTTPException(status_code=404, detail="Audition invitation not found.")
     if invitation.status == payload.response:
