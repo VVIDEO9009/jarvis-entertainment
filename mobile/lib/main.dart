@@ -2018,6 +2018,15 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
     floatingActionButton: widget.isArtist ? null : FloatingActionButton.extended(
       onPressed: _create, icon: const Icon(Icons.add), label: const Text('Post project')),
     body: Column(children: [
+      if (widget.isArtist)
+        const Card(
+          margin: EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: ListTile(
+            leading: Icon(Icons.shield_outlined),
+            title: Text('Casting safety reminder'),
+            subtitle: Text('Role paane ke liye registration fee, security deposit ya guaranteed-selection payment na dein. Chat JARVIS ke andar rakhein aur suspicious listing ko REPORT karein.'),
+          ),
+        ),
       if (widget.isArtist) Padding(
         padding: const EdgeInsets.all(12),
         child: Column(children: [
