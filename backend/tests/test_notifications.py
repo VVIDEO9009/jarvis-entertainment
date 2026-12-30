@@ -144,8 +144,12 @@ def test_notification_inbox_is_private_and_supports_read_actions():
         _cleanup(client, engine)
 
 
-def test_casting_events_create_notifications_for_other_participant():
+def test_casting_events_create_notifications_for_other_participant(monkeypatch):
     client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    dispatched = []
+    from app import routes_casting_projects, routes_messages
+    monkeypatch.setattr(routes_casting_projects, "dispatch_notification", dispatched.append)
+    monkeypatch.setattr(routes_messages, "dispatch_notification", dispatched.append)
     try:
         artist_headers = {"Authorization": f"Bearer {artist_token}"}
         hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
@@ -197,6 +201,13 @@ def test_casting_events_create_notifications_for_other_participant():
         )
         assert audition.status_code == 200
 
+        cancelled = client.delete(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+        )
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+
         withdrawn = client.patch(
             f"/api/v1/casting-projects/{ids['project']}/applications/withdraw",
             headers=artist_headers,
@@ -214,6 +225,7 @@ def test_casting_events_create_notifications_for_other_participant():
             assert {"application_status", "audition"}.issubset(artist_kinds)
             assert {"message", "application", "application_status"}.issubset(hirer_kinds)
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
+            assert len(dispatched) == 6
         finally:
             db.close()
     finally:
