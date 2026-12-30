@@ -320,7 +320,7 @@ def test_audition_preparation_provider_rejects_malformed_response_envelope(monke
 
 
 
-def test_profile_coach_rejects_malformed_tip_items(monkeypatch):
+def test_profile_coach_discards_malformed_tip_items(monkeypatch):
     monkeypatch.setenv("AI_API_KEY", "test-secret")
     monkeypatch.setenv("AI_MODEL", "test-model")
 
@@ -334,7 +334,7 @@ def test_profile_coach_rejects_malformed_tip_items(monkeypatch):
     monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
     assert ai_provider.enhance_profile_coaching(
         role="artist", category="Actor", city="Ayodhya", portfolio_count=1
-    ) is None
+    ) == ["Add a showreel."]
 
 
 def test_audition_preparation_provider_rejects_unexpected_output_keys(monkeypatch):
