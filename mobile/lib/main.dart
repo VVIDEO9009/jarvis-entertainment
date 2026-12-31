@@ -3523,6 +3523,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
+    final ImageProvider<Object>? profilePhotoImage =
+        _selectedProfilePhotoBytes != null
+            ? MemoryImage(_selectedProfilePhotoBytes!)
+            : (_profilePhotoUrl != null && _profilePhotoToken != null
+                ? NetworkImage(
+                    '${ApiService.baseUrl}$_profilePhotoUrl',
+                    headers: {'Authorization': 'Bearer $_profilePhotoToken'},
+                  )
+                : null);
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _loading
@@ -3543,14 +3552,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       CircleAvatar(
                         radius: 30,
                         backgroundColor: const Color(0xFF875BFF),
-                        backgroundImage: _selectedProfilePhotoBytes != null
-                            ? MemoryImage(_selectedProfilePhotoBytes!)
-                            : (_profilePhotoUrl != null && _profilePhotoToken != null
-                                ? NetworkImage(
-                                    '${ApiService.baseUrl}$_profilePhotoUrl',
-                                    headers: {'Authorization': 'Bearer $_profilePhotoToken'},
-                                  )
-                                : null),
+                        backgroundImage: profilePhotoImage,
                         child: _selectedProfilePhotoBytes == null && _profilePhotoUrl == null
                             ? Icon(widget.isArtist ? Icons.person_rounded
                                 : Icons.business_rounded, color: Colors.white, size: 28)
