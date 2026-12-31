@@ -92,8 +92,9 @@ For a deployment, add `AI_API_KEY`, `AI_MODEL`, and optionally `AI_API_BASE_URL`
 
 ## Artist portfolio
 
-- `POST /api/v1/portfolio/upload` — authenticated artist image upload (multipart field: `file`).
-- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated image retrieval; the owner can view their own upload, and hirers can view it only while it is attached to a public portfolio item.
+- `POST /api/v1/portfolio/upload` — authenticated artist or hirer image upload (multipart field: `file`; JPEG/PNG/WEBP, max 8 MB).
+- `POST /api/v1/portfolio/upload-video` — authenticated artist video upload (multipart field: `file`; MP4/MOV/WebM signature-checked, max 100 MB).
+- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated media retrieval; the owner can view their own upload, and hirers can view it only while it is attached to a public portfolio item. Supports HTTP byte-range responses (`206 Partial Content`) for video seeking/streaming.
 - `GET /api/v1/portfolio/public` — list public portfolio entries for authenticated hirers; supports optional `q` (artist name), `category`, `city`, `offset`, and `limit` query parameters (maximum 100 entries per page).
 - `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
 
@@ -132,7 +133,7 @@ Database rows store opaque object names only. Keep the bucket private, restrict 
 
 Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Project-scoped communication is available only to the artist who applied and the hirer who owns that casting project. It does not provide global direct messages. Message endpoints: `GET /api/v1/casting-applications/{application_id}/messages` and `POST /api/v1/casting-applications/{application_id}/messages` (JSON body: `{\"body\": \"...\"}`). The first-layer text filter blocks common phone-number, email, URL, and social/contact-handle patterns. This filter is not foolproof; image/video OCR, QR-code detection, stronger moderation, reporting, rate limits, and admin enforcement are still required before production.
 
-Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are written to a private S3-compatible bucket in production (or a private local directory for development). Returned media URLs are API endpoints, not public bucket links; every read requires the existing Bearer-token authorization checks. Media retrieval rejects unsafe object names. Video/showreel upload is not yet enabled by this image endpoint.
+Image uploads accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. Video uploads accept MP4, MOV, and WebM containers, validate the container signature instead of trusting only the filename, and enforce a 100 MB server-side limit. The mobile picker limits selected clips to five minutes. Videos and images use random storage names and are written to a private S3-compatible bucket in production (or private local storage for development). Returned media URLs are API endpoints, not public bucket links; every read requires the existing Bearer-token authorization checks. Video retrieval supports HTTP byte ranges so native Android/iOS players can stream and seek without downloading the entire object. Public hirers can play videos only while the artist has attached them to a public portfolio item; private items remain owner-only.
 
 Configure bucket quotas/usage alerts, backup/export and retention/deletion policy before public launch. Never put private uploads in Git, mobile assets, or a public bucket.
 
