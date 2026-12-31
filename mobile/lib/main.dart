@@ -1108,7 +1108,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationScreen(isArtist: widget.user['role'] == 'artist')));
     await _loadUnreadNotifications();
   }
 
