@@ -9,13 +9,14 @@ import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
 import 'wallet_screen.dart';
+import 'glass_ui.dart';
+import 'video_preview.dart';
+
 part 'screens/notification_screen.dart';
 part 'screens/casting_projects_screen.dart';
 part 'screens/profile_screen.dart';
 part 'screens/portfolio_screen.dart';
 part 'screens/casting_chat_screen.dart';
-import 'glass_ui.dart';
-import 'video_preview.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
