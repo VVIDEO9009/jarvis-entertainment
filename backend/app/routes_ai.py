@@ -283,6 +283,10 @@ class CastingBriefCoachInput(BaseModel):
 @router.post("/casting-brief-coach")
 def coach_casting_brief(
     payload: CastingBriefCoachInput,
+    use_external_ai: bool = Query(
+        default=False,
+        description="Explicitly opt in to sending redacted draft fields to the configured external AI provider.",
+    ),
     user: User = Depends(get_current_user),
 ):
     """Hirer-invoked drafting help; it never publishes or changes a casting."""
@@ -290,7 +294,7 @@ def coach_casting_brief(
         raise HTTPException(status_code=403, detail="Hirer account required.")
 
     facts = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
-    enhanced = enhance_casting_brief(**facts)
+    enhanced = enhance_casting_brief(**facts) if use_external_ai else None
     if enhanced:
         return {
             "engine": "jarvis-provider-casting-coach-v1",
