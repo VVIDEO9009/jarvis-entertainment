@@ -79,26 +79,26 @@ class JarvisGlassCard extends StatelessWidget {
     required this.child,
     this.padding = EdgeInsets.zero,
     this.margin = const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-    this.borderRadius = 20,
+    this.borderRadius,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
-  final double borderRadius;
+  final BorderRadiusGeometry? borderRadius;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: margin,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(borderRadius),
+          borderRadius: borderRadius ?? BorderRadius.circular(18),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
               padding: padding,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: .085),
-                borderRadius: BorderRadius.circular(borderRadius),
+                borderRadius: borderRadius ?? BorderRadius.circular(18),
                 border: Border.all(color: Colors.white.withValues(alpha: .20)),
                 boxShadow: [
                   BoxShadow(
