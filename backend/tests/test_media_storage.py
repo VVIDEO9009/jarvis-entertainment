@@ -88,3 +88,36 @@ def test_s3_storage_rejects_traversal():
     storage = S3MediaStorage(FakeS3(), "private-bucket")
     with pytest.raises(ValueError):
         storage.read("../secret")
+
+
+def test_render_local_backend_is_read_only(monkeypatch, tmp_path):
+    from app.media_storage import get_media_storage
+
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("MEDIA_STORAGE_BACKEND", "local")
+    monkeypatch.setenv("UPLOAD_STORAGE_DIR", str(tmp_path / "uploads"))
+    get_media_storage.cache_clear()
+    try:
+        storage = get_media_storage()
+        assert storage.writes_enabled is False
+        with pytest.raises(RuntimeError):
+            storage.save("new.jpg", b"x", "image/jpeg")
+    finally:
+        get_media_storage.cache_clear()
+
+
+def test_s3_backend_requires_all_private_credentials(monkeypatch):
+    from app.media_storage import MediaStorageError, get_media_storage
+
+    monkeypatch.setenv("MEDIA_STORAGE_BACKEND", "s3")
+    for key in (
+        "MEDIA_STORAGE_BUCKET", "MEDIA_STORAGE_ENDPOINT_URL",
+        "MEDIA_STORAGE_ACCESS_KEY_ID", "MEDIA_STORAGE_SECRET_ACCESS_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    get_media_storage.cache_clear()
+    try:
+        with pytest.raises(MediaStorageError):
+            get_media_storage()
+    finally:
+        get_media_storage.cache_clear()
