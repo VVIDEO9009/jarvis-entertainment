@@ -419,7 +419,12 @@ class ApiService {
       ).timeout(const Duration(seconds: 20));
       final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
       if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map) {
-        return Map<String, dynamic>.from(decoded);
+        final profile = Map<String, dynamic>.from(decoded);
+        final photoUrl = profile['profile_photo_url'];
+        if (photoUrl is String && photoUrl.startsWith('/')) {
+          profile['profile_photo_url'] = Uri.parse(baseUrl).resolve(photoUrl).toString();
+        }
+        return profile;
       }
       final detail = decoded is Map ? decoded['detail'] : null;
       throw ApiException(detail is String ? detail : 'Artist profile load nahi ho paayi.');
