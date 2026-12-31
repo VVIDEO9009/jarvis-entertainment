@@ -19,7 +19,7 @@ def test_safe_media_path_resolves_file_inside_private_storage(monkeypatch, tmp_p
 
 @pytest.mark.parametrize(
     "storage_name",
-    ["../outside.jpg", "/etc/passwd", "nested/image.jpg", "..", ""],
+    ["../outside.jpg", "/etc/passwd", "nested/image.jpg", ".", "..", ""],
 )
 def test_safe_media_path_rejects_path_traversal(monkeypatch, tmp_path, storage_name):
     storage = tmp_path / "private"
