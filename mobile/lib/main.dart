@@ -10,13 +10,26 @@ import 'push_notification_service.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool? _currentUserIsArtist;
+bool _pendingNotificationTap = false;
+int? _pendingNotificationId;
 
 void _openNotificationInbox([RemoteMessage? message]) {
-  final navigator = jarvisNavigatorKey.currentState;
-  if (navigator == null) return;
-  navigator.push(
-    MaterialPageRoute(builder: (_) => const NotificationScreen()),
+  final notificationId = int.tryParse(
+    message?.data['notification_id']?.toString() ?? '',
   );
+  final navigator = jarvisNavigatorKey.currentState;
+  if (_currentUserIsArtist == null || navigator == null) {
+    _pendingNotificationTap = true;
+    _pendingNotificationId = notificationId;
+    return;
+  }
+  navigator.push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(
+      isArtist: _currentUserIsArtist,
+      notificationId: notificationId,
+    ),
+  ));
 }
 
 void _showForegroundNotification(RemoteMessage message) {
@@ -30,7 +43,7 @@ void _showForegroundNotification(RemoteMessage message) {
       content: Text('$title\n$body'),
       action: SnackBarAction(
         label: 'DEKHEIN',
-        onPressed: _openNotificationInbox,
+        onPressed: () => _openNotificationInbox(message),
       ),
     ),
   );
@@ -331,6 +344,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 _field(_organization, 'Company / Organization name'),
                 const SizedBox(height: 14),
                 _field(_organizationType, 'Organization type'),
+
               ],
               const SizedBox(height: 24),
               FilledButton(
@@ -806,7 +820,9 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 }
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key});
+  const NotificationScreen({super.key, this.isArtist, this.notificationId});
+  final bool? isArtist;
+  final int? notificationId;
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -817,8 +833,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final _storage = AuthStorage();
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
-  bool _actionInProgress = false;
   String? _error;
+  bool _initialNotificationOpened = false;
 
   @override
   void initState() {
@@ -834,61 +850,89 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final rows = await _api.getNotifications(token);
       if (!mounted) return;
       setState(() => _notifications = rows);
+      final targetId = widget.notificationId;
+      if (targetId != null && !_initialNotificationOpened) {
+        Map<String, dynamic>? target;
+        for (final row in rows) {
+          if (int.tryParse(row['id']?.toString() ?? '') == targetId) {
+            target = row;
+            break;
+          }
+        }
+        _initialNotificationOpened = true;
+        if (target != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openNotification(target!);
+          });
+        }
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error = 'Notifications load nahi ho paayi. Dobara koshish karein.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _markRead(Map<String, dynamic> notification) async {
-    if (_actionInProgress || notification['is_read'] == true) return;
-    final notificationId = notification['id'];
-    if (notificationId is! int) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Notification ID invalid hai.')),
-      );
-      return;
-    }
-    setState(() => _actionInProgress = true);
+    if (notification['is_read'] == true) return;
+    final token = await _storage.readToken();
+    if (token == null) return;
     try {
-      final token = await _storage.readToken();
-      if (token == null) throw ApiException('Please login again.');
-      await _api.markNotificationRead(token, notificationId);
+      await _api.markNotificationRead(token, notification['id'] as int);
       if (!mounted) return;
       await _load();
-    } catch (error) {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      final message = error is ApiException
-          ? error.message
-          : 'Notification update nahi ho paayi. Dobara koshish karein.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) setState(() => _actionInProgress = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
   Future<void> _markAllRead() async {
-    if (_actionInProgress || _notifications.every((item) => item['is_read'] == true)) return;
-    setState(() => _actionInProgress = true);
+    final token = await _storage.readToken();
+    if (token == null) return;
     try {
-      final token = await _storage.readToken();
-      if (token == null) throw ApiException('Please login again.');
       await _api.markAllNotificationsRead(token);
       if (!mounted) return;
       await _load();
-    } catch (error) {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      final message = error is ApiException
-          ? error.message
-          : 'Notifications update nahi ho paayi. Dobara koshish karein.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) setState(() => _actionInProgress = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> notification) async {
+    await _markRead(notification);
+    if (!mounted) return;
+
+    final relatedId = notification['related_id'] as int?;
+    final relatedType = notification['related_type']?.toString();
+    final kind = notification['kind']?.toString();
+    Widget? destination;
+
+    if (kind == 'message' && relatedId != null) {
+      destination = CastingChatScreen(
+        applicationId: relatedId,
+        title: notification['title']?.toString() ?? 'Casting chat',
+      );
+    } else if (relatedType == 'casting_project' &&
+        relatedId != null && widget.isArtist == false) {
+      destination = CastingApplicantsScreen(
+        projectId: relatedId,
+        projectTitle: notification['title']?.toString() ?? 'Casting project',
+      );
+    } else if (relatedType == 'casting_application' && widget.isArtist == true) {
+      destination = const MyApplicationsScreen();
+    } else if (relatedType == 'casting_application' && widget.isArtist == false) {
+      destination = const CastingProjectsScreen(isArtist: false);
+    }
+
+    if (destination != null) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destination!));
+    } else if (relatedId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Related section dashboard se open karein.')),
+      );
     }
   }
 
@@ -906,42 +950,117 @@ class _NotificationScreenState extends State<NotificationScreen> {
     appBar: AppBar(
       title: const Text('Notifications'),
       actions: [
-        TextButton(onPressed: _loading || _actionInProgress ? null : _markAllRead, child: const Text('Mark all read')),
+        TextButton(onPressed: _loading ? null : _markAllRead, child: const Text('Mark all read')),
       ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!))
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: _notifications.isEmpty
-              ? ListView(children: const [
-                  SizedBox(height: 180),
-                  Center(child: Text('Abhi koi notification nahi hai.')),
-                ])
-              : ListView.separated(
-                  itemCount: _notifications.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = _notifications[index];
-                    final isRead = item['is_read'] == true;
-                    return ListTile(
-                      leading: Icon(
-                        isRead ? Icons.notifications_none : Icons.notifications_active,
-                        color: isRead ? null : Theme.of(context).colorScheme.primary,
+    body: JarvisGlassBackdrop(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: JarvisGlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 34, color: Colors.orangeAccent),
+                          const SizedBox(height: 10),
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('RETRY'),
+                          ),
+                        ],
                       ),
-                      title: Text(item['title']?.toString() ?? 'Notification',
-                        style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
-                      subtitle: Text(item['body']?.toString() ?? ''),
-                      trailing: Text(_formatDate(item['created_at'])),
-                      onTap: _actionInProgress ? null : () => _markRead(item),
-                    );
-                  },
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: _notifications.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: const [
+                            SizedBox(height: 110),
+                            JarvisGlassCard(
+                              padding: EdgeInsets.all(24),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.notifications_none, size: 42, color: Color(0xFFD8C5FF)),
+                                  SizedBox(height: 12),
+                                  Text('Abhi koi notification nahi hai.'),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Naye updates yahan dikhai denge.',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _notifications.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final item = _notifications[index];
+                            final isRead = item['is_read'] == true;
+                            return JarvisGlassCard(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: isRead
+                                      ? Colors.white12
+                                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.22),
+                                  child: Icon(
+                                    isRead ? Icons.notifications_none : Icons.notifications_active,
+                                    color: isRead ? Colors.white70 : const Color(0xFFD8C5FF),
+                                  ),
+                                ),
+                                title: Text(
+                                  item['title']?.toString() ?? 'Notification',
+                                  style: TextStyle(
+                                    fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(item['body']?.toString() ?? ''),
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(_formatDate(item['created_at']),
+                                      style: Theme.of(context).textTheme.labelSmall),
+                                    if (!isRead) ...[
+                                      const SizedBox(height: 5),
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFD8C5FF),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                onTap: () => _openNotification(item),
+                              ),
+                            );
+                          },
+                        ),
                 ),
-          ),
+    ),
   );
 }
+
 
 class RoleDashboard extends StatefulWidget {
   const RoleDashboard({super.key, required this.user});
@@ -957,6 +1076,22 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _currentUserIsArtist = widget.user['role'] == 'artist';
+    if (_pendingNotificationTap) {
+      _pendingNotificationTap = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final pendingId = _pendingNotificationId;
+          _pendingNotificationId = null;
+          jarvisNavigatorKey.currentState?.push(MaterialPageRoute(
+            builder: (_) => NotificationScreen(
+              isArtist: _currentUserIsArtist,
+              notificationId: pendingId,
+            ),
+          ));
+        }
+      });
+    }
     _checkAdmin();
     _loadUnreadNotifications();
   }
@@ -973,7 +1108,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationScreen(isArtist: widget.user['role'] == 'artist')));
     await _loadUnreadNotifications();
   }
 
@@ -1008,6 +1143,9 @@ class _RoleDashboardState extends State<RoleDashboard> {
             tooltip: 'Logout',
             onPressed: () async {
               await PushNotificationService.instance.stop();
+              _currentUserIsArtist = null;
+              _pendingNotificationTap = false;
+              _pendingNotificationId = null;
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
@@ -1238,10 +1376,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _castingReviewReports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
   List<Map<String, dynamic>> _accountActions = [];
+  List<Map<String, dynamic>> _hirerVerifications = [];
+  List<Map<String, dynamic>> _projectReports = [];
+  bool _trustLoading = true;
+  String? _hirerVerificationError;
+  String? _projectReportsError;
+  String? _castingReviewReportsError;
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -1270,7 +1415,89 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _load();
   }
 
+  Future<void> _loadTrustSafety() async {
+    if (mounted) {
+      setState(() {
+        _trustLoading = true;
+        _hirerVerificationError = null;
+        _projectReportsError = null;
+        _castingReviewReportsError = null;
+      });
+    }
+    try {
+      final token = await _token();
+      // Load each moderation queue independently. A single unavailable endpoint
+      // must not hide the other Trust & Safety queues.
+      try {
+        final rows = await _api.getAdminHirerVerifications(token);
+        if (mounted) setState(() => _hirerVerifications = rows);
+      } catch (_) {
+        if (mounted) setState(() => _hirerVerificationError = 'Hirer verification queue unavailable.');
+      }
+      try {
+        final rows = await _api.getAdminCastingProjectReports(token);
+        if (mounted) setState(() => _projectReports = rows);
+      } catch (_) {
+        if (mounted) setState(() => _projectReportsError = 'Casting project reports unavailable.');
+      }
+      try {
+        final rows = await _api.getAdminCastingReviewReports(token);
+        if (mounted) setState(() => _castingReviewReports = rows);
+      } catch (_) {
+        if (mounted) setState(() => _castingReviewReportsError = 'Casting review reports unavailable.');
+      }
+    } catch (e) {
+      final message = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
+      if (mounted) setState(() {
+        _hirerVerificationError = message;
+        _projectReportsError = message;
+        _castingReviewReportsError = message;
+      });
+    } finally {
+      if (mounted) setState(() => _trustLoading = false);
+    }
+  }
+
+  Future<void> _reviewTrustItem({required int id, required bool verification, required String decision}) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(verification
+          ? (decision == 'approved' ? 'Approve hirer organization' : 'Reject hirer verification')
+          : (decision == 'resolved' ? 'Resolve project report' : 'Dismiss project report')),
+        content: TextField(
+          controller: noteController, maxLength: 500, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()), child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (verification) {
+        await _api.reviewAdminHirerVerification(
+          token: await _token(), verificationId: id, decision: decision, reviewNote: note);
+      } else {
+        await _api.reviewAdminCastingProjectReport(
+          token: await _token(), reportId: id, decision: decision, reviewNote: note);
+      }
+      await _loadTrustSafety();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
   Future<void> _load() async {
+    _loadTrustSafety();
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final token = await _token();
@@ -1281,6 +1508,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _api.getAdminImageReviews(token, status: 'all'),
         _api.getAdminUsers(token),
         _api.getAdminAccountActions(token),
+        _api.getAdminCastingReviewReports(token),
       ]);
       final overview = results[0] as Map<String, dynamic>;
       final reports = results[1] as List<Map<String, dynamic>>;
@@ -1288,10 +1516,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final imageReviews = results[3] as List<Map<String, dynamic>>;
       final managedUsers = results[4] as List<Map<String, dynamic>>;
       final accountActions = results[5] as List<Map<String, dynamic>>;
+      final castingReviewReports = results[6] as List<Map<String, dynamic>>;
       if (!mounted) return;
       setState(() {
         _overview = overview;
         _reports = reports;
+        _castingReviewReports = castingReviewReports;
         _photoVerifications = photoVerifications;
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
@@ -1318,6 +1548,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         content: Text(decision == 'reviewed' ? 'Report reviewed mark ho gayi.' : 'Report dismiss kar di gayi.')));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _decideCastingReviewReport(
+    Map<String, dynamic> report,
+    String decision,
+  ) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'hide' ? 'Hide casting review' : 'Dismiss review report'),
+        content: TextField(
+          controller: noteController,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin note (optional)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()),
+            child: const Text('CONFIRM'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.decideAdminCastingReviewReport(
+        token: await _token(),
+        reportId: report['id'] as int,
+        decision: decision,
+        adminNote: note,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(decision == 'hide'
+            ? 'Casting review public profile se hide kar di gayi.'
+            : 'Review report dismiss kar di gayi.'),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -1654,6 +1939,153 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 )),
                 const SizedBox(height: 20),
+                Text('Hirer Organization Verification',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    title: Text('Loading trust and safety reviews...'),
+                  ))
+                else if (_hirerVerificationError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Hirer verification queue unavailable'),
+                    subtitle: Text(_hirerVerificationError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_hirerVerifications.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.verified_user_outlined),
+                    title: Text('No pending hirer verifications'),
+                  )),
+                ..._hirerVerifications.map((verification) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(verification['organization_name']?.toString() ?? 'Organization',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('${verification['organization_type']} • Hirer #${verification['hirer_user_id']}'),
+                      Text(verification['website_url']?.toString() ?? ''),
+                      Text('Public reference: ${verification['public_reference'] ?? ''}'),
+                      if ((verification['review_note'] as String? ?? '').isNotEmpty)
+                        Text('Previous note: ${verification['review_note']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'rejected'),
+                          child: const Text('REJECT')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'approved'),
+                          child: const Text('APPROVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Project Safety Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(title: Text('Loading project reports...')))
+                else if (_projectReportsError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Project reports unavailable'),
+                    subtitle: Text(_projectReportsError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_projectReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('No pending casting project reports'),
+                  )),
+                ..._projectReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(report['project_title']?.toString() ?? 'Casting project',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('Reporter: ${report['reporter_name']} • ${report['reason']}'),
+                      if ((report['details'] as String? ?? '').isNotEmpty)
+                        Text('Details: ${report['details']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'dismissed'),
+                          child: const Text('DISMISS')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'resolved'),
+                          child: const Text('RESOLVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Review Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(title: Text('Loading casting review reports...')))
+                else if (_castingReviewReportsError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Casting review reports unavailable'),
+                    subtitle: Text(_castingReviewReportsError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_castingReviewReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.rate_review_outlined),
+                    title: Text('No pending casting review reports'),
+                    subtitle: Text('Reported casting reviews yahan Admin review ke liye aayenge.'),
+                  )),
+                ..._castingReviewReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Review #${report['review_id']} • ${report['reason']}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Rating: ${report['rating']} / 5 • Reporter #${report['reporter_user_id']}'),
+                        if ((report['comment'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text('"${report['comment']}"'),
+                        ],
+                        if ((report['details'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text('Report details: ${report['details']}'),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _actionBusy ? null
+                                : () => _decideCastingReviewReport(report, 'dismiss'),
+                              child: const Text('DISMISS REPORT'),
+                            ),
+                            FilledButton(
+                              onPressed: _actionBusy || report['review_status'] == 'hidden'
+                                ? null
+                                : () => _decideCastingReviewReport(report, 'hide'),
+                              child: const Text('HIDE REVIEW'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+                const SizedBox(height: 20),
                 Text('Pending Photo Verifications',
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
@@ -1880,6 +2312,103 @@ class AdminUserDetailsScreen extends StatelessWidget {
 }
 
 
+Future<void> _confirmCastingAndReview(
+  BuildContext context,
+  ApiService api,
+  AuthStorage storage,
+  int applicationId,
+) async {
+  try {
+    final token = await storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    final completion = await api.confirmCastingCompletion(
+      token: token,
+      applicationId: applicationId,
+    );
+    if (completion['reviewed_by_current_user'] == true) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('You have already reviewed this engagement.')),
+        );
+      }
+      return;
+    }
+    if (completion['completed'] != true) {
+      final message = completion['hirer_confirmed'] == true
+          ? 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ka intezar hai.'
+          : 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ke baad review de sakenge.';
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
+
+    final comment = TextEditingController();
+    var rating = 5;
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Rate this casting engagement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$rating / 5 stars', style: Theme.of(context).textTheme.titleMedium),
+              Slider(
+                value: rating.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                label: '$rating',
+                onChanged: (value) => setDialogState(() => rating = value.round()),
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Review (optional)',
+                  hintText: 'Share your experience',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('LATER'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'rating': rating,
+                'comment': comment.text,
+              }),
+              child: const Text('SUBMIT REVIEW'),
+            ),
+          ],
+        ),
+      ),
+    );
+    comment.dispose();
+    if (payload == null) return;
+    await api.createCastingReview(
+      token: token,
+      applicationId: applicationId,
+      rating: payload['rating'] as int,
+      comment: payload['comment'] as String,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your review has been submitted.')),
+      );
+    }
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
 class CastingProjectsScreen extends StatefulWidget {
   const CastingProjectsScreen({super.key, required this.isArtist});
   final bool isArtist;
@@ -1951,6 +2480,79 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
     }
   }
 
+
+  Future<void> _reportProject(Map<String, dynamic> project) async {
+    const reasons = <String, String>{
+      'suspicious_payment': 'Suspicious payment request',
+      'fake_listing': 'Fake or misleading casting',
+      'misleading_details': 'Misleading project details',
+      'off_platform_contact': 'Requests contact outside JARVIS',
+      'other': 'Other safety concern',
+    };
+    String reason = reasons.keys.first;
+    final details = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report casting project'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: reason,
+              decoration: const InputDecoration(labelText: 'Reason'),
+              items: reasons.entries.map((entry) => DropdownMenuItem(
+                value: entry.key, child: Text(entry.value),
+              )).toList(),
+              onChanged: (value) {
+                if (value != null) setDialogState(() => reason = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: details,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Additional details (optional)',
+              ),
+            ),
+            const Text('Reports are private and reviewed by the JARVIS team.'),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('SUBMIT REPORT'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      details.dispose();
+      return;
+    }
+    try {
+      await _api.reportCastingProject(
+        token: await _token(),
+        projectId: project['id'] as int,
+        reason: reason,
+        details: details.text,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report privately submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      details.dispose();
+    }
+  }
 
   Future<void> _apply(Map<String, dynamic> project) async {
     final controller = TextEditingController();
@@ -2051,10 +2653,21 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       '${deadline == null ? '' : '\nDeadline: $deadline'}',
                       maxLines: 5, overflow: TextOverflow.ellipsis),
                     isThreeLine: true,
+                    leading: widget.isArtist && p['hirer_verified'] == true
+                      ? const Icon(Icons.verified, color: Colors.lightBlueAccent)
+                      : null,
                     trailing: widget.isArtist
-                      ? FilledButton(
-                          onPressed: () => _apply(p),
-                          child: const Text('APPLY'))
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton(
+                              onPressed: () => _apply(p),
+                              child: const Text('APPLY')),
+                            TextButton(
+                              onPressed: () => _reportProject(p),
+                              child: const Text('REPORT')),
+                          ],
+                        )
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2274,6 +2887,17 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                                 ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
                             onPressed: () => _manageAudition(a),
                           )),
+                        if (current == 'selected')
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.task_alt),
+                              label: const Text('CONFIRM COMPLETION / REVIEW'),
+                              onPressed: () => _confirmCastingAndReview(
+                                context, ApiService(), AuthStorage(), a['id'] as int,
+                              ),
+                            ),
+                          ),
                         if (current == 'submitted' || current == 'shortlisted')
                           Wrap(
                             spacing: 8,
@@ -2361,12 +2985,61 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     if (value is! Map) return '';
     final audition = Map<String, dynamic>.from(value);
     if (audition['status'] == 'cancelled') return '\nAudition: CANCELLED';
+    final responseStatus = audition['status'] == 'accepted'
+      ? 'ACCEPTED' : audition['status'] == 'declined' ? 'DECLINED' : 'AWAITING RESPONSE';
     final date = DateTime.tryParse(audition['scheduled_at'] as String? ?? '');
     final dateText = date == null ? '' : MaterialLocalizations.of(context).formatFullDate(date.toLocal());
     final mode = (audition['mode'] ?? '').toString().toUpperCase();
     final place = audition['mode'] == 'online' ? (audition['meeting_url'] ?? '').toString() : (audition['location'] ?? '').toString();
     final instructions = (audition['instructions'] ?? '').toString();
-    return '\nAUDITION INVITATION\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+    return '\nAUDITION INVITATION • $responseStatus\n$dateText • $mode\n$place' + (instructions.isEmpty ? '' : '\nInstructions: $instructions');
+  }
+
+  Future<void> _respondToAudition(
+    Map<String, dynamic> item, String response,
+  ) async {
+    final accepted = response == 'accepted';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(accepted ? 'Accept audition invitation?' : 'Decline audition invitation?'),
+        content: Text(accepted
+          ? 'Confirm that you can attend this audition. The hirer will be notified.'
+          : 'Confirm that you cannot attend this audition. The hirer will be notified.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(accepted ? 'ACCEPT' : 'DECLINE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+      await _api.respondToAudition(
+        token: token,
+        projectId: item['project_id'] as int,
+        applicationId: item['id'] as int,
+        response: response,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(accepted
+          ? 'Audition accepted. Hirer ko notify kar diya gaya hai.'
+          : 'Audition declined. Hirer ko notify kar diya gaya hai.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        final message = e is ApiException ? e.message : 'Audition response submit nahi ho paaya.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
   }
 
   Future<void> _withdraw(Map<String, dynamic> item) async {
@@ -2430,6 +3103,8 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
               itemBuilder: (context, index) {
                 final item = _applications[index];
                 final status = item['status'] as String? ?? 'submitted';
+                final audition = item['audition'];
+                final auditionPending = audition is Map && audition['status'] == 'scheduled';
                 return Card(
                   child: ListTile(
                     leading: const Icon(Icons.assignment_outlined),
@@ -2445,6 +3120,26 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                     trailing: Wrap(
                       spacing: 4,
                       children: [
+                        if (auditionPending)
+                          IconButton(
+                            tooltip: 'Accept audition invitation',
+                            icon: const Icon(Icons.check_circle_outline),
+                            onPressed: () => _respondToAudition(item, 'accepted'),
+                          ),
+                        if (auditionPending)
+                          IconButton(
+                            tooltip: 'Decline audition invitation',
+                            icon: const Icon(Icons.cancel_outlined),
+                            onPressed: () => _respondToAudition(item, 'declined'),
+                          ),
+                        if (status == 'selected')
+                          IconButton(
+                            tooltip: 'Confirm completion and review',
+                            icon: const Icon(Icons.task_alt),
+                            onPressed: () => _confirmCastingAndReview(
+                              context, _api, _storage, item['id'] as int,
+                            ),
+                          ),
                         if (status == 'submitted' || status == 'shortlisted')
                           IconButton(
                             tooltip: 'Withdraw application',
@@ -2637,6 +3332,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
+  double? _averageRating;
+  int _reviewCount = 0;
   String? _email;
   String? _error;
 
@@ -2687,6 +3384,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       } else {
         _organization.text = data['organization_name'] as String? ?? '';
         _organizationType.text = data['organization_type'] as String? ?? '';
+      }
+      try {
+        final ratings = await _api.getUserRatingSummary(user['id'] as int);
+        _averageRating = (ratings['average_rating'] as num?)?.toDouble();
+        _reviewCount = ratings['review_count'] as int? ?? 0;
+      } on ApiException {
+        // Keep profile editing available if the optional rating summary fails.
       }
     } catch (e) {
       _error = e is ApiException ? e.message : 'Profile load nahi ho paaya.';
@@ -2834,6 +3538,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               prefixIcon: Icon(Icons.mail_outline_rounded))),
                         ),
                         _field(_phone, 'Phone number', keyboardType: TextInputType.phone),
+                        const SizedBox(height: 12),
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _averageRating == null ? 'No ratings yet' : _averageRating!.toStringAsFixed(1),
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$_reviewCount completed engagement review${_reviewCount == 1 ? '' : 's'}',
+                                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         if (widget.isArtist) ...[
                           _sectionTitle(Icons.stars_rounded, 'ARTIST INFORMATION'),
                           _field(_category, 'Artist category', hint: 'Actor, Singer, Dancer...'),
@@ -2881,6 +3611,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _sectionTitle(Icons.business_center_outlined, 'ORGANIZATION DETAILS'),
                           _field(_organization, 'Organization name'),
                           _field(_organizationType, 'Organization type'),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const HirerVerificationScreen(),
+                            )),
+                            icon: const Icon(Icons.verified_user_outlined),
+                            label: const Text('HIRER ORGANIZATION VERIFICATION'),
+                          ),
                         ],
                         const SizedBox(height: 20),
                         _GradientAuthButton(
@@ -2896,6 +3634,228 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+
+
+class JarvisGlassBackdrop extends StatelessWidget {
+  const JarvisGlassBackdrop({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF111827), Color(0xFF172554), Color(0xFF0F172A)],
+      ),
+    ),
+    child: SizedBox(
+      width: double.infinity,
+      height: double.infinity,
+      child: child,
+    ),
+  );
+}
+
+class JarvisGlassCard extends StatelessWidget {
+  const JarvisGlassCard({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding ?? const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .075),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white24),
+      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))],
+    ),
+    child: child,
+  );
+}
+
+class HirerVerificationScreen extends StatefulWidget {
+  const HirerVerificationScreen({super.key});
+
+  @override
+  State<HirerVerificationScreen> createState() => _HirerVerificationScreenState();
+}
+
+class _HirerVerificationScreenState extends State<HirerVerificationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _formKey = GlobalKey<FormState>();
+  final _organization = TextEditingController();
+  final _type = TextEditingController();
+  final _website = TextEditingController();
+  final _reference = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String _status = 'not_submitted';
+  String? _reviewNote;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _organization.dispose();
+    _type.dispose();
+    _website.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await _api.getMyHirerVerification(await _token());
+      if (!mounted) return;
+      setState(() {
+        _status = data['status'] as String? ?? 'not_submitted';
+        _organization.text = data['organization_name'] as String? ?? '';
+        _type.text = data['organization_type'] as String? ?? '';
+        _website.text = data['website_url'] as String? ?? '';
+        _reviewNote = data['review_note'] as String?;
+      });
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Verification status load nahi hua.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await _api.submitHirerVerification(
+        token: await _token(),
+        organizationName: _organization.text,
+        organizationType: _type.text,
+        websiteUrl: _website.text,
+        publicReference: _reference.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _status = 'pending';
+        _reviewNote = null;
+        _reference.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification request Admin review ke liye submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label, {String? Function(String?)? validator}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: controller,
+          decoration: InputDecoration(labelText: label),
+          validator: validator,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Organization verification')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ))
+        : ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              JarvisGlassCard(
+                padding: const EdgeInsets.all(18),
+                child: Row(children: [
+                  Icon(
+                    _status == 'approved' ? Icons.verified : Icons.shield_outlined,
+                    color: _status == 'approved' ? const Color(0xFF55D6B0) : Colors.white70,
+                    size: 30,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _status == 'approved' ? 'Verified hirer'
+                          : _status == 'pending' ? 'Under Admin review'
+                          : _status == 'rejected' ? 'More information required'
+                          : 'Build trust with artists',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _status == 'approved' ? 'Your organization verification is approved.'
+                          : _status == 'pending' ? 'Your request is pending. The verified badge appears only after approval.'
+                          : _status == 'rejected' ? (_reviewNote ?? 'You can update the details and submit again.')
+                          : 'Submit public organization details for a manual review.',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  )),
+                ]),
+              ),
+              if (_status != 'approved' && _status != 'pending') ...[
+                const SizedBox(height: 18),
+                Form(
+                  key: _formKey,
+                  child: JarvisGlassCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(children: [
+                      _field(_organization, 'Organization name *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization name likhein' : null),
+                      _field(_type, 'Organization type *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization type likhein' : null),
+                      _field(_website, 'Public website (HTTPS) *', validator: (v) {
+                        final uri = Uri.tryParse(v?.trim() ?? '');
+                        return uri == null || uri.scheme != 'https' || uri.host.isEmpty
+                          ? 'Valid HTTPS website link dein' : null;
+                      }),
+                      _field(_reference, 'Public business reference *', validator: (v) =>
+                        v == null || v.trim().length < 5 ? 'Public reference detail likhein' : null),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Aadhaar, PAN, passwords, bank/payment details ya private identity documents submit na karein.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _submit,
+                          child: Text(_saving ? 'SUBMITTING...' : 'SUBMIT FOR REVIEW'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+  );
+}
 
 
 class PublicArtistPortfolioScreen extends StatefulWidget {
@@ -3211,6 +4171,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _ratings;
   String? _token;
   String? _error;
   bool _loading = true;
@@ -3232,7 +4193,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
         _token!,
         widget.artistUserId,
       );
-      if (mounted) setState(() => _profile = profile);
+      Map<String, dynamic>? ratings;
+      try {
+        ratings = await _api.getUserRatingSummary(widget.artistUserId);
+      } on ApiException {
+        // Public profile remains available if the optional ratings request fails.
+      }
+      if (mounted) {
+        setState(() {
+          _profile = profile;
+          _ratings = ratings;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = e is ApiException
@@ -3241,6 +4213,29 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reportReview(int reviewId, String reason) async {
+    final token = _token;
+    if (token == null) return;
+    try {
+      await _api.reportCastingReview(
+        token: token,
+        reviewId: reviewId,
+        reason: reason,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Review report Admin team ko bhej di gayi.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     }
   }
 
@@ -3322,6 +4317,13 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
     final photoUrl = profile?['profile_photo_url'] as String? ?? '';
     final followers = profile?['followers_count']?.toString() ?? '—';
     final fans = profile?['fans_count']?.toString() ?? '—';
+    final ratingAverage = (_ratings?['average_rating'] as num?)?.toDouble();
+    final ratingCount = (_ratings?['review_count'] as num?)?.toInt() ?? 0;
+    final reviews = _ratings?['reviews'] is List
+        ? List<Map<String, dynamic>>.from(
+            (_ratings!['reviews'] as List).map((item) => Map<String, dynamic>.from(item as Map)),
+          )
+        : <Map<String, dynamic>>[];
     final rating = profile?['rating']?.toString() ?? '—';
 
     return Scaffold(
@@ -3446,6 +4448,154 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                           'Languages',
                           profile['languages'] as String? ?? '',
                           Icons.language,
+                        ),
+                        const SizedBox(height: 12),
+                        JarvisGlassCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        ratingAverage == null
+                                            ? 'No ratings yet'
+                                            : ratingAverage.toStringAsFixed(1) + ' / 5',
+                                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${ratingCount} review${ratingCount == 1 ? '' : 's'}',
+                                      style: const TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'CASTING REVIEWS',
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    letterSpacing: 1.1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (reviews.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 10),
+                                    child: Text(
+                                      'Completed casting engagements ke reviews yahan dikhai denge.',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  )
+                                else
+                                  ...reviews.map((review) {
+                                    final stars = (review['rating'] as num?)?.toInt() ?? 0;
+                                    final comment = review['comment'] as String? ?? '';
+                                    final created = DateTime.tryParse(
+                                      review['created_at'] as String? ?? '',
+                                    );
+                                    final dateLabel = created == null
+                                        ? ''
+                                        : '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(.06),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: Colors.white12),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '★' * stars,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFFFD166),
+                                                    letterSpacing: 2,
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                const Text(
+                                                  'CASTING PARTICIPANT',
+                                                  style: TextStyle(
+                                                    color: Colors.white60,
+                                                    fontSize: 9,
+                                                    letterSpacing: .7,
+                                                  ),
+                                                ),
+                                                PopupMenuButton<String>(
+                                                  tooltip: 'Report review',
+                                                  icon: const Icon(
+                                                    Icons.flag_outlined,
+                                                    size: 18,
+                                                    color: Colors.white60,
+                                                  ),
+                                                  onSelected: (reason) => _reportReview(
+                                                    review['id'] as int,
+                                                    reason,
+                                                  ),
+                                                  itemBuilder: (context) => const [
+                                                    PopupMenuItem(
+                                                      value: 'harassment',
+                                                      child: Text('Harassment'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'hate_speech',
+                                                      child: Text('Hate speech'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'spam',
+                                                      child: Text('Spam'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'privacy',
+                                                      child: Text('Privacy concern'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'false_information',
+                                                      child: Text('False information'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'other',
+                                                      child: Text('Other'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                            if (comment.trim().isNotEmpty) ...[
+                                              const SizedBox(height: 8),
+                                              Text(comment),
+                                            ],
+                                            if (dateLabel.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                dateLabel,
+                                                style: const TextStyle(
+                                                  color: Colors.white54,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(

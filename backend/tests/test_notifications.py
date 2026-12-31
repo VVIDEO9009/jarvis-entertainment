@@ -222,7 +222,150 @@ def test_casting_events_create_notifications_for_other_participant():
             }
             assert {"application_status", "audition"}.issubset(artist_kinds)
             assert {"message", "application", "application_status"}.issubset(hirer_kinds)
+            withdrawn_notice = db.query(Notification).filter_by(
+                user_id=ids["hirer"], kind="application_status"
+            ).one()
+            assert withdrawn_notice.related_type == "casting_project"
+            assert withdrawn_notice.related_id == ids["project"]
             assert db.query(CastingApplication).filter_by(id=new_application_id).count() == 1
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+ 
+def test_artist_can_accept_audition_and_hirer_is_notified():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={"scheduled_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(), "mode": "offline", "location": "Ayodhya Studio"},
+        )
+        assert scheduled.status_code == 200
+        accepted = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "accepted"},
+        )
+        assert accepted.status_code == 200 and accepted.json()["status"] == "accepted"
+        repeated = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "accepted"},
+        )
+        assert repeated.status_code == 200
+        reversed_response = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "declined"},
+        )
+        assert reversed_response.status_code == 409
+        wrong_role = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=hirer_headers, json={"response": "accepted"},
+        )
+        assert wrong_role.status_code == 403
+        db = testing_session()
+        try:
+            notice = db.query(Notification).filter_by(user_id=ids["hirer"], kind="audition").one()
+            assert notice.related_type == "casting_project"
+            assert notice.related_id == ids["project"]
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+
+def test_artist_can_decline_audition_and_hirer_is_notified():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={"scheduled_at": (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(), "mode": "online", "meeting_url": "https://meet.example.test/audition"},
+        )
+        assert scheduled.status_code == 200
+        declined = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "declined"},
+        )
+        assert declined.status_code == 200 and declined.json()["status"] == "declined"
+        db = testing_session()
+        try:
+            notice = db.query(Notification).filter_by(user_id=ids["hirer"], kind="audition").one()
+            assert notice.related_type == "casting_project"
+            assert notice.related_id == ids["project"]
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+ 
+def test_artist_can_accept_audition_and_hirer_is_notified():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={"scheduled_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(), "mode": "offline", "location": "Ayodhya Studio"},
+        )
+        assert scheduled.status_code == 200
+        accepted = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "accepted"},
+        )
+        assert accepted.status_code == 200 and accepted.json()["status"] == "accepted"
+        repeated = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "accepted"},
+        )
+        assert repeated.status_code == 200
+        reversed_response = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "declined"},
+        )
+        assert reversed_response.status_code == 409
+        wrong_role = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=hirer_headers, json={"response": "accepted"},
+        )
+        assert wrong_role.status_code == 403
+        db = testing_session()
+        try:
+            notice = db.query(Notification).filter_by(user_id=ids["hirer"], kind="audition").one()
+            assert notice.related_type == "casting_project"
+            assert notice.related_id == ids["project"]
+        finally:
+            db.close()
+    finally:
+        _cleanup(client, engine)
+
+
+def test_artist_can_decline_audition_and_hirer_is_notified():
+    client, testing_session, engine, artist_token, hirer_token, ids = _setup()
+    try:
+        artist_headers = {"Authorization": f"Bearer {artist_token}"}
+        hirer_headers = {"Authorization": f"Bearer {hirer_token}"}
+        scheduled = client.put(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition",
+            headers=hirer_headers,
+            json={"scheduled_at": (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(), "mode": "online", "meeting_url": "https://meet.example.test/audition"},
+        )
+        assert scheduled.status_code == 200
+        declined = client.patch(
+            f"/api/v1/casting-projects/{ids['project']}/applications/{ids['application']}/audition/response",
+            headers=artist_headers, json={"response": "declined"},
+        )
+        assert declined.status_code == 200 and declined.json()["status"] == "declined"
+        db = testing_session()
+        try:
+            notice = db.query(Notification).filter_by(user_id=ids["hirer"], kind="audition").one()
+            assert notice.related_type == "casting_project"
+            assert notice.related_id == ids["project"]
         finally:
             db.close()
     finally:

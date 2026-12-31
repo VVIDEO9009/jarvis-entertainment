@@ -12,5 +12,7 @@ def test_alembic_configuration_loads_with_only_an_additive_migration():
     assert Path(scripts.dir).resolve() == (backend_dir / "migrations").resolve()
     # Keep the legacy create_all schema intact; this first revision is only an
     # additive table migration, not a generated baseline for the existing schema.
-    assert scripts.get_heads() == ["20261230_push_notification_outbox"]
+    assert scripts.get_heads() == ["20261231_casting_reviews"]
+    assert scripts.get_revision("20261231_casting_reviews").down_revision == "20261230_trust_safety"
+    assert scripts.get_revision("20261230_trust_safety").down_revision == "20261230_push_notification_outbox"
 

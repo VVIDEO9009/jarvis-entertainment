@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import AuditionInvitation, CastingApplication, CastingProject, User
+from .models import AuditionInvitation, CastingApplication, CastingProject, HirerOrganizationVerification, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
 
@@ -40,6 +40,7 @@ class CastingProjectResponse(BaseModel):
     deadline: datetime | None
     status: str
     created_at: datetime
+    hirer_verified: bool = False
 
 
 def require_hirer(user: User) -> None:
@@ -116,7 +117,22 @@ def browse_open_casting_projects(
         query = query.filter(CastingProject.category.ilike("%" + category.strip() + "%"))
     if city and city.strip():
         query = query.filter(CastingProject.city.ilike("%" + city.strip() + "%"))
-    return query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    projects = query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    if not projects:
+        return []
+    hirer_ids = {project.hirer_user_id for project in projects}
+    verified_ids = {
+        row.hirer_user_id
+        for row in db.query(HirerOrganizationVerification.hirer_user_id).filter(
+            HirerOrganizationVerification.hirer_user_id.in_(hirer_ids),
+            HirerOrganizationVerification.status == "approved",
+        ).all()
+    }
+    return [
+        {**{column.name: getattr(project, column.name) for column in CastingProject.__table__.columns},
+         "hirer_verified": project.hirer_user_id in verified_ids}
+        for project in projects
+    ]
 
 
 @router.put("/{project_id}", response_model=CastingProjectResponse)
@@ -287,8 +303,8 @@ def withdraw_my_application(
             title="Casting application withdrawn",
             body=f"{user.full_name} withdrew their application for {project.title}.",
             kind="application_status",
-            related_type="casting_application",
-            related_id=application.id,
+            related_type="casting_project",
+            related_id=project.id,
         )
     db.commit()
     db.refresh(application)
@@ -512,4 +528,60 @@ def cancel_audition(
         )
         db.commit()
         db.refresh(invitation)
+    return invitation
+
+
+class AuditionInvitationResponseUpdate(BaseModel):
+    response: str = Field(pattern="^(accepted|declined)$")
+
+
+@router.patch(
+    "/{project_id}/applications/{application_id}/audition/response",
+    response_model=AuditionInvitationResponse,
+)
+def respond_to_audition_invitation(
+    project_id: int,
+    application_id: int,
+    payload: AuditionInvitationResponseUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    project = db.query(CastingProject).filter_by(id=project_id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id, artist_user_id=user.id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    invitation = (
+        db.query(AuditionInvitation)
+        .filter_by(application_id=application_id)
+        .with_for_update()
+        .first()
+    )
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    if invitation.status == payload.response:
+        return invitation
+    if invitation.status != "scheduled":
+        raise HTTPException(
+            status_code=409,
+            detail="This audition invitation has already been responded to or cancelled.",
+        )
+    invitation.status = payload.response
+    notification = create_notification(
+        db,
+        user_id=project.hirer_user_id,
+        title=f"Artist {payload.response} the audition",
+        body=f"{user.full_name} {payload.response} the audition invitation for {project.title}.",
+        kind="audition",
+        # The hirer needs the project applicants view for this response.
+        related_type="casting_project",
+        related_id=project.id,
+    )
+    db.commit()
+    db.refresh(invitation)
     return invitation
