@@ -21,6 +21,17 @@ def test_local_storage_rejects_traversal(tmp_path):
         storage.save("../outside.jpg", b"x", "image/jpeg")
 
 
+def test_local_storage_rejects_symlinked_quarantine_directory(tmp_path):
+    root = tmp_path / "private"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "quarantine").symlink_to(outside, target_is_directory=True)
+    storage = LocalMediaStorage(root)
+    with pytest.raises(ValueError):
+        storage.save("photo.jpg", b"x", "image/jpeg", quarantine=True)
+
+
 def test_local_storage_fails_closed_when_host_has_no_persistent_disk(tmp_path):
     storage = LocalMediaStorage(tmp_path / "private", writes_enabled=False)
     with pytest.raises(RuntimeError):
