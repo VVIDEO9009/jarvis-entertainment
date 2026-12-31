@@ -194,7 +194,7 @@ def test_video_upload_rejects_unsupported_declared_format(tmp_path, monkeypatch)
     )
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: artist
-    valid_mp4_header = b"\\x00\\x00\\x00\\x18ftypisom" + b"test-payload"
+    valid_mp4_header = bytes.fromhex("000000186674797069736f6d") + b"test-payload"
     try:
         with TestClient(app) as client:
             response = client.post(
