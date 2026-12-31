@@ -281,9 +281,18 @@ def get_private_upload(
     )
     is_public_to_hirer = (
         user.role == "hirer"
-        and db.query(PortfolioItem.id).filter(
+        and db.query(PortfolioItem.id)
+        .join(User, User.id == PortfolioItem.artist_user_id)
+        .outerjoin(
+            ArtistProfileVisibility,
+            ArtistProfileVisibility.artist_user_id == User.id,
+        )
+        .filter(
             PortfolioItem.artist_user_id == record.owner_user_id,
             PortfolioItem.is_public.is_(True),
+            User.role == "artist",
+            User.is_active.is_(True),
+            (ArtistProfileVisibility.id.is_(None)) | (ArtistProfileVisibility.is_public.is_(True)),
             PortfolioItem.media_url.like(
                 f"%/api/v1/portfolio/uploads/{upload_id}"
             ),
