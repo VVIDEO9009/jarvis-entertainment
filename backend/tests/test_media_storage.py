@@ -1,0 +1,81 @@
+"""Tests for private local and S3-compatible media storage."""
+from io import BytesIO
+
+import pytest
+
+from app.media_storage import LocalMediaStorage, S3MediaStorage
+
+
+def test_local_storage_round_trip_and_quarantine_promotion(tmp_path):
+    storage = LocalMediaStorage(tmp_path / "private")
+    storage.save("photo.jpg", b"image", "image/jpeg", quarantine=True)
+    assert storage.read("photo.jpg", quarantine=True) == b"image"
+    storage.promote("photo.jpg")
+    assert storage.read("photo.jpg") == b"image"
+    assert not storage.exists("photo.jpg", quarantine=True)
+
+
+def test_local_storage_rejects_traversal(tmp_path):
+    storage = LocalMediaStorage(tmp_path / "private")
+    with pytest.raises(ValueError):
+        storage.save("../outside.jpg", b"x", "image/jpeg")
+
+
+def test_local_storage_fails_closed_when_host_has_no_persistent_disk(tmp_path):
+    storage = LocalMediaStorage(tmp_path / "private", writes_enabled=False)
+    with pytest.raises(RuntimeError):
+        storage.save("photo.jpg", b"x", "image/jpeg")
+
+
+class FakeBody:
+    def read(self):
+        return b"stored"
+
+
+class FakeS3:
+    def __init__(self):
+        self.objects = {}
+        self.calls = []
+
+    def put_object(self, **kwargs):
+        self.calls.append(("put", kwargs))
+        self.objects[(kwargs["Bucket"], kwargs["Key"])] = kwargs["Body"]
+
+    def get_object(self, **kwargs):
+        self.calls.append(("get", kwargs))
+        key = (kwargs["Bucket"], kwargs["Key"])
+        if key not in self.objects:
+            raise KeyError(key)
+        return {"Body": BytesIO(self.objects[key])}
+
+    def head_object(self, **kwargs):
+        if (kwargs["Bucket"], kwargs["Key"]) not in self.objects:
+            raise KeyError(kwargs["Key"])
+
+    def delete_object(self, **kwargs):
+        self.objects.pop((kwargs["Bucket"], kwargs["Key"]), None)
+
+    def copy_object(self, **kwargs):
+        source = kwargs["CopySource"]
+        self.objects[(kwargs["Bucket"], kwargs["Key"])] = self.objects[
+            (source["Bucket"], source["Key"])
+        ]
+
+
+def test_s3_storage_keeps_objects_private_and_promotes_quarantine():
+    client = FakeS3()
+    storage = S3MediaStorage(client, "private-bucket", "jarvis")
+    storage.save("photo.jpg", b"image", "image/jpeg", quarantine=True)
+    put = next(call[1] for call in client.calls if call[0] == "put")
+    assert put["ServerSideEncryption"] == "AES256"
+    assert put["Key"] == "jarvis/quarantine/photo.jpg"
+
+    storage.promote("photo.jpg")
+    assert storage.read("photo.jpg") == b"image"
+    assert not storage.exists("photo.jpg", quarantine=True)
+
+
+def test_s3_storage_rejects_traversal():
+    storage = S3MediaStorage(FakeS3(), "private-bucket")
+    with pytest.raises(ValueError):
+        storage.read("../secret")
