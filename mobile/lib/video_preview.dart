@@ -33,7 +33,7 @@ Future<void> showVideoPreview({
     httpHeaders: headers ?? const <String, String>{},
   );
   try {
-    await controller.initialize();
+    await controller.initialize().timeout(const Duration(seconds: 30));
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
