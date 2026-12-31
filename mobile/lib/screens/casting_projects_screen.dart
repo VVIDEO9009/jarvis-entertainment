@@ -216,7 +216,10 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
         children: [
           if (widget.isArtist)
             SizedBox(
-              height: MediaQuery.sizeOf(context).height < 600 ? 220 : 275,
+              // Reserve enough vertical space for the results on compact phones.
+              // The filter card itself remains scrollable when accessibility text
+              // scaling or the on-screen keyboard reduces the available viewport.
+              height: MediaQuery.sizeOf(context).height < 600 ? 180 : 275,
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
@@ -247,9 +250,14 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       controller: _query,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _load(),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
+                        isDense: MediaQuery.sizeOf(context).height < 600,
                         labelText: 'Project title',
-                        prefixIcon: Icon(Icons.search_rounded),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                     SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 5 : 9),
@@ -326,8 +334,14 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: _loading ? null : _load,
-                        icon: const Icon(Icons.search_rounded),
+                        icon: const Icon(Icons.search_rounded, size: 18),
                         label: const Text('SEARCH PROJECTS'),
+                        style: MediaQuery.sizeOf(context).height < 600
+                            ? FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                              )
+                            : null,
                       ),
                     ),
                   ],
