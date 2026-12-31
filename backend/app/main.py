@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,10 +26,18 @@ from .routes_ai import router as ai_router
 from .routes_image_reviews import admin_router as admin_image_reviews_router
 from .routes_image_reviews import portfolio_router as portfolio_image_reviews_router
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Convenience for local development. Use Alembic migrations in production.
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
     description="API for the JARVIS ENTERTAINMENT artist and casting marketplace.",
     version="0.3.0",
+    lifespan=lifespan,
 )
 
 # Configure exact browser origins through CORS_ALLOW_ORIGINS (comma-separated).
@@ -69,12 +78,6 @@ app.include_router(trust_safety_router)
 app.include_router(wallet_router)
 app.include_router(portfolio_image_reviews_router)
 app.include_router(admin_image_reviews_router)
-
-
-@app.on_event("startup")
-def create_development_tables():
-    # Convenience for local development. Use Alembic migrations in production.
-    Base.metadata.create_all(bind=engine)
 
 
 @app.get("/")
