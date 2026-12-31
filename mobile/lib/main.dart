@@ -5797,27 +5797,12 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       return;
     }
 
-    await showVideoPreview(
-      context: context,
-      title: title,
-      url: url,
-      headers: _imageHeaders(url),
-    );
-    return;
-
     if (type != 'photo') {
-      await showDialog<void>(
+      await showVideoPreview(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(title),
-          content: SelectableText(url),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('CLOSE'),
-            ),
-          ],
-        ),
+        title: title,
+        url: url,
+        headers: _imageHeaders(url),
       );
       return;
     }
