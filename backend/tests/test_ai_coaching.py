@@ -102,3 +102,63 @@ def test_audition_preparation_short_durations_sum_exactly():
         )
         assert sum(stage["minutes"] for stage in result["practice_plan"]) == duration
 
+
+
+def test_audition_prep_rejects_hirer_and_admin_roles(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.database import get_db
+    from app.dependencies import get_current_user
+
+    previous_user = app.dependency_overrides.get(get_current_user)
+    previous_db = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        for role in ("hirer", "admin"):
+            app.dependency_overrides[get_current_user] = lambda role=role: SimpleNamespace(role=role)
+            response = client.post(
+                "/api/v1/ai/audition-prep",
+                json={"audition_brief": "Short monologue", "audition_format": "online", "duration_minutes": 5},
+            )
+            assert response.status_code == 403
+    finally:
+        if previous_user is None:
+            app.dependency_overrides.pop(get_current_user, None)
+        else:
+            app.dependency_overrides[get_current_user] = previous_user
+        if previous_db is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous_db
+
+
+def test_profile_coach_rejects_non_artist_non_hirer_roles(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.database import get_db
+    from app.dependencies import get_current_user
+
+    previous_user = app.dependency_overrides.get(get_current_user)
+    previous_db = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = lambda: None
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role="admin")
+    try:
+        response = client.get("/api/v1/ai/profile-coach")
+        assert response.status_code == 403
+    finally:
+        if previous_user is None:
+            app.dependency_overrides.pop(get_current_user, None)
+        else:
+            app.dependency_overrides[get_current_user] = previous_user
+        if previous_db is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous_db
+
+
+def test_audition_prep_rejects_oversized_brief():
+    response = client.post(
+        "/api/v1/ai/audition-prep",
+        json={"audition_brief": "x" * 1201, "audition_format": "online", "duration_minutes": 5},
+    )
+    assert response.status_code in (401, 422)
