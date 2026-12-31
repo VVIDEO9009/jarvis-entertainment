@@ -3128,84 +3128,205 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('My Applications'),
-      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
-    ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Text(_error!, textAlign: TextAlign.center))
-        : _applications.isEmpty
-          ? const Center(child: Text('Aapne abhi kisi project mein apply nahi kiya.'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: _applications.length,
-              itemBuilder: (context, index) {
-                final item = _applications[index];
-                final status = item['status'] as String? ?? 'submitted';
-                final audition = item['audition'];
-                final auditionPending = audition is Map && audition['status'] == 'scheduled';
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.assignment_outlined),
-                    title: Text(item['project_title'] as String? ?? 'Casting project'),
-                    subtitle: Text(
-                      (item['project_category'] ?? 'Talent').toString() + ' • ' +
-                      (item['project_city'] ?? '').toString() +
-                      '\nStatus: ' + status.toUpperCase() +
-                      '\n' + (item['message'] ?? '').toString() +
-                      _auditionSummary(item['audition']),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Applications'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh applications',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: JarvisGlassBackdrop(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: JarvisGlassCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.cloud_off_outlined, size: 38),
+                            const SizedBox(height: 10),
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 14),
+                            FilledButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('RETRY'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    isThreeLine: true,
-                    trailing: Wrap(
-                      spacing: 4,
-                      children: [
-                        if (auditionPending)
-                          IconButton(
-                            tooltip: 'Accept audition invitation',
-                            icon: const Icon(Icons.check_circle_outline),
-                            onPressed: () => _respondToAudition(item, 'accepted'),
-                          ),
-                        if (auditionPending)
-                          IconButton(
-                            tooltip: 'Decline audition invitation',
-                            icon: const Icon(Icons.cancel_outlined),
-                            onPressed: () => _respondToAudition(item, 'declined'),
-                          ),
-                        if (status == 'selected')
-                          IconButton(
-                            tooltip: 'Confirm completion and review',
-                            icon: const Icon(Icons.task_alt),
-                            onPressed: () => _confirmCastingAndReview(
-                              context, _api, _storage, item['id'] as int,
+                  )
+                : _applications.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: JarvisGlassCard(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.assignment_outlined, size: 44),
+                                const SizedBox(height: 12),
+                                Text('Abhi koi application nahi hai',
+                                    style: theme.textTheme.titleMedium),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Jab aap kisi casting project ke liye apply karenge, '
+                                  'uska status yahan dikhega.',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
                             ),
                           ),
-                        if (status == 'submitted' || status == 'shortlisted')
-                          IconButton(
-                            tooltip: 'Withdraw application',
-                            icon: const Icon(Icons.undo),
-                            onPressed: () => _withdraw(item),
-                          ),
-                        if (status != 'withdrawn')
-                          IconButton(
-                            tooltip: 'Open secure casting chat',
-                            icon: const Icon(Icons.lock_outline),
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => CastingChatScreen(
-                                applicationId: item['id'] as int,
-                                title: item['project_title'] as String? ?? 'Casting project',
-                              ),
-                            )),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-  );
+                        ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final wide = constraints.maxWidth >= 720;
+                          return ListView.builder(
+                            padding: EdgeInsets.all(wide ? 22 : 12),
+                            itemCount: _applications.length,
+                            itemBuilder: (context, index) {
+                              final item = _applications[index];
+                              final status = item['status'] as String? ?? 'submitted';
+                              final audition = item['audition'];
+                              final auditionPending =
+                                  audition is Map && audition['status'] == 'scheduled';
+                              final title = item['project_title'] as String? ??
+                                  'Casting project';
+                              final category =
+                                  (item['project_category'] ?? 'Talent').toString();
+                              final city = (item['project_city'] ?? '').toString();
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: JarvisGlassCard(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Icon(Icons.assignment_outlined, size: 24),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(title,
+                                                    style: theme.textTheme.titleMedium),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  [category, city]
+                                                      .where((v) => v.isNotEmpty)
+                                                      .join(' • '),
+                                                  style: theme.textTheme.bodySmall,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(alpha: .10),
+                                              borderRadius: BorderRadius.circular(30),
+                                              border: Border.all(color: Colors.white24),
+                                            ),
+                                            child: Text(status.toUpperCase(),
+                                                style: theme.textTheme.labelSmall),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        (item['message'] ?? '').toString(),
+                                        style: theme.textTheme.bodyMedium,
+                                      ),
+                                      if (audition is Map) ...[
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          _auditionSummary(audition),
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      ],
+                                      const SizedBox(height: 12),
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        alignment: WrapAlignment.end,
+                                        children: [
+                                          if (auditionPending)
+                                            IconButton(
+                                              tooltip: 'Accept audition invitation',
+                                              icon: const Icon(Icons.check_circle_outline),
+                                              onPressed: () =>
+                                                  _respondToAudition(item, 'accepted'),
+                                            ),
+                                          if (auditionPending)
+                                            IconButton(
+                                              tooltip: 'Decline audition invitation',
+                                              icon: const Icon(Icons.cancel_outlined),
+                                              onPressed: () =>
+                                                  _respondToAudition(item, 'declined'),
+                                            ),
+                                          if (status == 'selected')
+                                            IconButton(
+                                              tooltip: 'Confirm completion and review',
+                                              icon: const Icon(Icons.task_alt),
+                                              onPressed: () => _confirmCastingAndReview(
+                                                context, _api, _storage,
+                                                item['id'] as int,
+                                              ),
+                                            ),
+                                          if (status == 'submitted' ||
+                                              status == 'shortlisted')
+                                            IconButton(
+                                              tooltip: 'Withdraw application',
+                                              icon: const Icon(Icons.undo),
+                                              onPressed: () => _withdraw(item),
+                                            ),
+                                          if (status != 'withdrawn')
+                                            IconButton(
+                                              tooltip: 'Open secure casting chat',
+                                              icon: const Icon(Icons.lock_outline),
+                                              onPressed: () => Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) => CastingChatScreen(
+                                                    applicationId: item['id'] as int,
+                                                    title: title,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+      ),
+    );
+  }
 }
 
 class CreateCastingProjectScreen extends StatefulWidget {
@@ -3761,9 +3882,10 @@ class JarvisGlassBackdrop extends StatelessWidget {
 }
 
 class JarvisGlassCard extends StatelessWidget {
-  const JarvisGlassCard({super.key, required this.child, this.padding});
+  const JarvisGlassCard({super.key, required this.child, this.padding, this.borderRadius});
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final BorderRadiusGeometry? borderRadius;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -3771,7 +3893,7 @@ class JarvisGlassCard extends StatelessWidget {
     padding: padding ?? const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white.withValues(alpha: .075),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: borderRadius ?? BorderRadius.circular(18),
       border: Border.all(color: Colors.white24),
       boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))],
     ),
