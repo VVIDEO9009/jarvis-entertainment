@@ -41,6 +41,18 @@ uvicorn app.main:app --reload
 
 Interactive API documentation: `/docs`.
 
+## Durable push delivery worker
+
+The FastAPI service starts a bounded background poller for the PostgreSQL push outbox by default. It processes up to 25 queued notifications per batch without blocking the event loop. Set `PUSH_WORKER_ENABLED=false` to disable it, or set `PUSH_WORKER_INTERVAL_SECONDS` (minimum 5 seconds) to adjust polling. Keep a single web-service instance unless the deployment is configured for multi-instance worker coordination; PostgreSQL row locking prevents duplicate claims across workers.
+
+Set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` as encrypted Render environment variables to enable Firebase Cloud Messaging. The JSON value must be the complete Firebase service-account JSON and its `project_id` must match `FCM_PROJECT_ID`. Never commit this value or paste it into chat. Notifications disabled before FCM setup are automatically requeued when valid matching configuration becomes available.
+
+## Production email and media prerequisites
+
+Public registration and password-reset email delivery require provider-issued SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and TLS settings). These are external account credentials and must be entered directly into the hosting provider's secret environment settings; they cannot be generated safely by the repository.
+
+The current private media implementation writes files to `UPLOAD_STORAGE_DIR`. Render's free web-service filesystem is ephemeral and does not provide a persistent disk. Do not enable production uploads on this plan. Before production uploads, configure a paid persistent disk or implement and configure private object storage with access-controlled reads, lifecycle/backup policies, and credentials stored only in the hosting provider. The database alone does not preserve uploaded media.
+
 ## Authentication endpoints
 
 - `POST /api/v1/auth/register/artist`
