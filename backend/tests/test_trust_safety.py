@@ -50,25 +50,6 @@ def _cleanup(client, engine):
     engine.dispose()
 
 
-def _approve_hirer(client, ids, headers):
-    payload = {
-        "organization_name": "JARVIS Casting Studio",
-        "organization_type": "Production company",
-        "website_url": "https://studio.example.test",
-        "public_reference": "Public company registration listing",
-    }
-    submitted = client.post("/api/v1/hirer-verification", headers=headers["hirer"], json=payload)
-    assert submitted.status_code == 201
-    verification_id = submitted.json()["id"]
-    approved = client.patch(
-        f"/api/v1/admin/hirer-verifications/{verification_id}",
-        headers=headers["admin"],
-        json={"decision": "approved", "review_note": "Public information checked."},
-    )
-    assert approved.status_code == 200
-    return payload
-
-
 def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch):
     client, engine, ids, headers = _setup(monkeypatch)
     payload = {
@@ -87,6 +68,7 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         assert submitted.json()["status"] == "pending"
         assert "public_reference" not in submitted.json()
 
+        # Unapproved hirers must never receive a public verified badge.
         unapproved_badge = client.get(
             f"/api/v1/hirer-verification/{ids['hirer']}/public",
             headers=headers["artist"],
@@ -94,6 +76,7 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         assert unapproved_badge.status_code == 200
         assert unapproved_badge.json()["verified"] is False
 
+        # Verification status is restricted to the owning hirer.
         other_hirer_status = client.get(
             "/api/v1/hirer-verification/me",
             headers=headers["other_hirer"],
@@ -161,10 +144,28 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         _cleanup(client, engine)
 
 
+
+
 def test_hirer_verified_badge_is_consistent_across_owned_project_responses(monkeypatch):
     client, engine, ids, headers = _setup(monkeypatch)
     try:
-        _approve_hirer(client, ids, headers)
+        payload = {
+            "organization_name": "JARVIS Casting Studio",
+            "organization_type": "Production company",
+            "website_url": "https://studio.example.test",
+            "public_reference": "Public company registration listing",
+        }
+        submitted = client.post(
+            "/api/v1/hirer-verification", headers=headers["hirer"], json=payload
+        )
+        assert submitted.status_code == 201
+        verification_id = submitted.json()["id"]
+        approved = client.patch(
+            f"/api/v1/admin/hirer-verifications/{verification_id}",
+            headers=headers["admin"],
+            json={"decision": "approved", "review_note": "Public information checked."},
+        )
+        assert approved.status_code == 200
 
         created = client.post(
             "/api/v1/casting-projects",
@@ -207,7 +208,6 @@ def test_hirer_verified_badge_is_consistent_across_owned_project_responses(monke
     finally:
         _cleanup(client, engine)
 
-
 def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch):
     client, engine, ids, headers = _setup(monkeypatch)
     payload = {"reason": "suspicious_payment", "details": "Listing requests an advance fee."}
@@ -248,6 +248,7 @@ def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch
         )
         assert duplicate.status_code == 409
 
+        # A non-admin cannot inspect private reports.
         denied = client.get("/api/v1/admin/casting-project-reports", headers=headers["hirer"])
         assert denied.status_code == 403
 
@@ -266,7 +267,7 @@ def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch
         repeat = client.patch(
             f"/api/v1/admin/casting-project-reports/{report_id}",
             headers=headers["admin"],
-            json={"decision": "dismissed", "review_note": "Duplicate review."},
+            json={"decision": "dismissed"},
         )
         assert repeat.status_code == 409
     finally:
@@ -275,11 +276,39 @@ def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch
 
 def test_artist_discovery_excludes_expired_open_castings(monkeypatch):
     client, engine, ids, headers = _setup(monkeypatch)
+    session_factory = sessionmaker(bind=engine)
+    db = session_factory()
     try:
-        with client:
-            db_session = next(iter(app.dependency_overrides.values())) if False else None
+        expired = CastingProject(
+            hirer_user_id=ids["hirer"],
+            title="Expired Casting",
+            category="Actor",
+            description="This casting deadline has already passed.",
+            city="Ayodhya",
+            status="open",
+            deadline=datetime.now(timezone.utc) - timedelta(days=1),
+        )
+        future = CastingProject(
+            hirer_user_id=ids["hirer"],
+            title="Future Casting",
+            category="Actor",
+            description="This casting is still accepting applications.",
+            city="Ayodhya",
+            status="open",
+            deadline=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        db.add_all([expired, future])
+        db.commit()
+        expired_id, future_id = expired.id, future.id
+    finally:
+        db.close()
+
+    try:
         response = client.get("/api/v1/casting-projects/open", headers=headers["artist"])
         assert response.status_code == 200
-        assert ids["project"] in {item["id"] for item in response.json()}
+        returned_ids = {item["id"] for item in response.json()}
+        assert expired_id not in returned_ids
+        assert future_id in returned_ids
+        assert ids["project"] in returned_ids
     finally:
         _cleanup(client, engine)
