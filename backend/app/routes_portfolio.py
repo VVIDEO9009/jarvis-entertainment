@@ -120,9 +120,12 @@ async def upload_portfolio_image(
         )
     if contact_findings:
         storage_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_FORMATS[image_format][1]}"
-        storage = get_media_storage()
         try:
-            storage.save(storage_name, data, ALLOWED_IMAGE_FORMATS[image_format][0], quarantine=True)
+            storage = get_media_storage()
+            await run_in_threadpool(storage.save, storage_name, data, ALLOWED_IMAGE_FORMATS[image_format][0], True)
+        except MediaStorageError:
+            raise HTTPException(status_code=503, detail="Persistent private media storage is not configured.")
+        try:
             review = PortfolioImageReview(
                 owner_user_id=user.id,
                 storage_name=storage_name,
@@ -135,7 +138,10 @@ async def upload_portfolio_image(
             db.refresh(review)
         except Exception:
             db.rollback()
-            storage.delete(storage_name, quarantine=True)
+            try:
+                await run_in_threadpool(storage.delete, storage_name, True)
+            except MediaStorageError:
+                pass
             raise
         return JSONResponse(
             status_code=status.HTTP_202_ACCEPTED,
@@ -149,9 +155,12 @@ async def upload_portfolio_image(
 
     mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
     storage_name = f"{uuid.uuid4().hex}{extension}"
-    storage = get_media_storage()
     try:
-        storage.save(storage_name, data, mime_type)
+        storage = get_media_storage()
+        await run_in_threadpool(storage.save, storage_name, data, mime_type)
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Persistent private media storage is not configured.")
+    try:
         record = UploadedMedia(
             owner_user_id=user.id,
             storage_name=storage_name,
@@ -162,7 +171,10 @@ async def upload_portfolio_image(
         db.refresh(record)
     except Exception:
         db.rollback()
-        storage.delete(storage_name)
+        try:
+            await run_in_threadpool(storage.delete, storage_name)
+        except MediaStorageError:
+            pass
         raise
 
     media_url = str(request.base_url).rstrip("/") + f"/api/v1/portfolio/uploads/{record.id}"
