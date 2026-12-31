@@ -52,7 +52,12 @@ def test_photo_verification_requires_two_owned_app_uploads():
         storage_name="foreign-upload.jpg",
         mime_type="image/jpeg",
     )
-    db.add_all([profile_upload, selfie_upload, foreign_upload])
+    video_upload = UploadedMedia(
+        owner_user_id=artist.id,
+        storage_name="verification-video.mp4",
+        mime_type="video/mp4",
+    )
+    db.add_all([profile_upload, selfie_upload, foreign_upload, video_upload])
     db.commit()
     db.refresh(profile_upload)
     db.refresh(selfie_upload)
@@ -81,6 +86,24 @@ def test_photo_verification_requires_two_owned_app_uploads():
             stored = db.query(PhotoVerification).filter_by(user_id=artist.id).one()
             assert stored.profile_photo_url == valid_payload["profile_photo_url"]
             assert stored.selfie_url == valid_payload["selfie_url"]
+
+            video_as_profile = client.post(
+                "/api/v1/photo-verification",
+                json={
+                    "profile_photo_url": f"{base}{video_upload.id}",
+                    "selfie_url": valid_payload["selfie_url"],
+                },
+            )
+            assert video_as_profile.status_code == 422
+
+            video_as_selfie = client.post(
+                "/api/v1/photo-verification",
+                json={
+                    "profile_photo_url": valid_payload["profile_photo_url"],
+                    "selfie_url": f"{base}{video_upload.id}",
+                },
+            )
+            assert video_as_selfie.status_code == 422
 
             external = client.post(
                 "/api/v1/photo-verification",
