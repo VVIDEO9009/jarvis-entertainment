@@ -2670,7 +2670,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
               child: JarvisGlassCard(
                 padding: const EdgeInsets.all(15),
-                borderRadius: 22,
+                borderRadius: BorderRadius.circular(22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2755,7 +2755,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
               child: JarvisGlassCard(
                 padding: const EdgeInsets.all(17),
-                borderRadius: 22,
+                borderRadius: BorderRadius.circular(22),
                 child: Row(
                   children: [
                     Container(
@@ -2872,7 +2872,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                               return JarvisGlassCard(
                                 margin: const EdgeInsets.only(bottom: 12),
                                 padding: const EdgeInsets.all(16),
-                                borderRadius: 22,
+                                borderRadius: BorderRadius.circular(22),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -4484,7 +4484,7 @@ class _PublicArtistPortfolioScreenState
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
             child: JarvisGlassCard(
               padding: const EdgeInsets.all(15),
-              borderRadius: 22,
+              borderRadius: BorderRadius.circular(22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -4658,7 +4658,7 @@ class _PublicArtistPortfolioScreenState
                               return JarvisGlassCard(
                                 margin: const EdgeInsets.only(bottom: 12),
                                 padding: const EdgeInsets.all(14),
-                                borderRadius: 22,
+                                borderRadius: BorderRadius.circular(22),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(16),
                                   onTap: () {
@@ -6253,7 +6253,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               child: JarvisGlassCard(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                borderRadius: 16,
+                borderRadius: BorderRadius.circular(16),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -6274,7 +6274,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 child: JarvisGlassCard(
                   padding: const EdgeInsets.all(12),
-                  borderRadius: 14,
+                  borderRadius: BorderRadius.circular(14),
                   child: Row(
                     children: [
                       Icon(Icons.block, color: theme.colorScheme.error),
@@ -6357,7 +6357,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                                       ),
                                       child: JarvisGlassCard(
                                         padding: const EdgeInsets.fromLTRB(14, 10, 5, 7),
-                                        borderRadius: 18,
+                                        borderRadius: BorderRadius.circular(18),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -6402,7 +6402,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                 child: JarvisGlassCard(
                   padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
-                  borderRadius: 24,
+                  borderRadius: BorderRadius.circular(24),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -6450,44 +6450,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
         ),
       ),
     );
-  },
-                  ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    enabled: _blockedByMe == false && _blockedByOther == false && !_sending,
-                    controller: _message,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      hintText: 'Project ke baare mein message likhein...',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sending || _blockedByMe != false || _blockedByOther != false ? null : _send,
-                  icon: _sending
-                    ? const SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+  }
 }
 
 
