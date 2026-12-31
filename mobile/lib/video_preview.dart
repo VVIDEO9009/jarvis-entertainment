@@ -19,7 +19,7 @@ Future<void> showVideoPreview({
   Map<String, String>? headers,
 }) async {
   final uri = Uri.tryParse(url);
-  if (!isAllowedVideoPreviewUri(uri, isRelease: kReleaseMode)) {
+  if (uri == null || !isAllowedVideoPreviewUri(uri, isRelease: kReleaseMode)) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(content: Text('Invalid video URL.')),
     );
