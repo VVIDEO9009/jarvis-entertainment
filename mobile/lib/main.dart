@@ -5826,7 +5826,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
       final controller = VideoPlayerController.networkUrl(
         uri,
-        httpHeaders: _imageHeaders(url),
+        httpHeaders: _imageHeaders(url) ?? const <String, String>{},
       );
       try {
         await controller.initialize();
