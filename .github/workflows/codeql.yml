@@ -74,17 +74,12 @@ jobs:
         working-directory: mobile
         run: flutter pub get --enforce-lockfile
 
-      - name: Compile Android Kotlin sources for CodeQL
+      - name: Build Android debug target and compile Kotlin for CodeQL
         if: matrix.language == 'java-kotlin'
-        working-directory: mobile/android
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin
-
-      - name: Resolve Xcode package dependencies
-        if: matrix.language == 'swift'
         working-directory: mobile
-        run: xcodebuild -resolvePackageDependencies -workspace ios/Runner.xcworkspace -scheme Runner
+        run: flutter build apk --debug
 
-      - name: Build iOS simulator target for CodeQL
+      - name: Build iOS simulator target and resolve generated Swift packages for CodeQL
         if: matrix.language == 'swift'
         working-directory: mobile
         run: flutter build ios --simulator --no-codesign
