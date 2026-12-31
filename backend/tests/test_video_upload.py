@@ -254,3 +254,101 @@ def test_video_upload_rejects_invalid_webm_signature(tmp_path, monkeypatch):
         app.dependency_overrides.clear()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_video_upload_rejects_payload_over_configured_limit(tmp_path, monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    artist = User(
+        full_name="Oversized Video Artist",
+        email="oversized-video@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    with testing_session() as setup_db:
+        setup_db.add(artist)
+        setup_db.commit()
+        setup_db.refresh(artist)
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr(routes_portfolio, "MAX_VIDEO_BYTES", 32)
+    monkeypatch.setattr(
+        routes_portfolio,
+        "get_media_storage",
+        lambda: LocalMediaStorage(tmp_path / "private"),
+    )
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: artist
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/portfolio/upload-video",
+                files={"file": ("oversized.mp4", b"x" * 33, "video/mp4")},
+            )
+            assert response.status_code == 413
+            assert response.json()["detail"] == "Video exceeds the 100 MB limit."
+            assert not list((tmp_path / "private").glob("*"))
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_video_upload_rejects_empty_payload(tmp_path, monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    artist = User(
+        full_name="Empty Video Artist",
+        email="empty-video@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    with testing_session() as setup_db:
+        setup_db.add(artist)
+        setup_db.commit()
+        setup_db.refresh(artist)
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr(
+        routes_portfolio,
+        "get_media_storage",
+        lambda: LocalMediaStorage(tmp_path / "private"),
+    )
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: artist
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/portfolio/upload-video",
+                files={"file": ("empty.mp4", b"", "video/mp4")},
+            )
+            assert response.status_code == 400
+            assert response.json()["detail"] == "The uploaded video is empty."
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
