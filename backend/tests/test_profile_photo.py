@@ -136,6 +136,9 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
             assert changed.status_code == 200
             refreshed = client.get("/api/v1/profile/me")
             assert refreshed.json()["user"]["is_verified"] is False
+            verification = db.query(PhotoVerification).filter_by(user_id=artist.id).one()
+            assert verification.status == "rejected"
+            assert "Profile photo changed" in verification.review_note
     finally:
         app.dependency_overrides.clear()
         db.close()
