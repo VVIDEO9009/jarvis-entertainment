@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import AuditionInvitation, CastingApplication, CastingProject, User
+from .models import AuditionInvitation, CastingApplication, CastingProject, HirerOrganizationVerification, User
 from .routes_messages import contains_contact_details
 from .notification_service import create_notification
 
@@ -40,6 +40,7 @@ class CastingProjectResponse(BaseModel):
     deadline: datetime | None
     status: str
     created_at: datetime
+    hirer_verified: bool = False
 
 
 def require_hirer(user: User) -> None:
@@ -116,7 +117,22 @@ def browse_open_casting_projects(
         query = query.filter(CastingProject.category.ilike("%" + category.strip() + "%"))
     if city and city.strip():
         query = query.filter(CastingProject.city.ilike("%" + city.strip() + "%"))
-    return query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    projects = query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
+    if not projects:
+        return []
+    hirer_ids = {project.hirer_user_id for project in projects}
+    verified_ids = {
+        row.hirer_user_id
+        for row in db.query(HirerOrganizationVerification.hirer_user_id).filter(
+            HirerOrganizationVerification.hirer_user_id.in_(hirer_ids),
+            HirerOrganizationVerification.status == "approved",
+        ).all()
+    }
+    return [
+        {**{column.name: getattr(project, column.name) for column in CastingProject.__table__.columns},
+         "hirer_verified": project.hirer_user_id in verified_ids}
+        for project in projects
+    ]
 
 
 @router.put("/{project_id}", response_model=CastingProjectResponse)
@@ -519,6 +535,10 @@ class AuditionInvitationResponseUpdate(BaseModel):
     response: str = Field(pattern="^(accepted|declined)$")
 
 
+@router.patch(
+    "/{project_id}/applications/{application_id}/audition/response",
+    response_model=AuditionInvitationResponse,
+)
 def respond_to_audition_invitation(
     project_id: int,
     application_id: int,
