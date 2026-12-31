@@ -31,6 +31,30 @@ void main() {
     expect(find.text('CREATE ACCOUNT'), findsOneWidget);
   });
 
+
+  testWidgets('artist registration validates required fields before submission', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
+    await tester.tap(find.text('I AM AN ARTIST'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('CREATE ACCOUNT'));
+    await tester.pump();
+
+    expect(find.text('Kam se kam 2 characters likhein'), findsOneWidget);
+    expect(find.text('Email zaroori hai'), findsOneWidget);
+    expect(find.text('Password kam se kam 8 characters ka ho'), findsOneWidget);
+  });
+
+  testWidgets('login validates email and password before submission', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+
+    await tester.tap(find.text('SIGN IN'));
+    await tester.pump();
+
+    expect(find.text('Valid email address enter karein'), findsOneWidget);
+    expect(find.text('Password zaroori hai'), findsOneWidget);
+  });
+
   testWidgets('hirer registration path opens the hirer registration form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
 
