@@ -215,8 +215,8 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
       child: Column(
         children: [
           if (widget.isArtist)
-            Flexible(
-              fit: FlexFit.loose,
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height < 600 ? 245 : 275,
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
@@ -335,7 +335,8 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                     ),
                   ),
                 ),
-              )
+              ),
+            )
           else
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
