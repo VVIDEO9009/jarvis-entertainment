@@ -215,8 +215,11 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
       child: Column(
         children: [
           if (widget.isArtist)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+            Flexible(
+              fit: FlexFit.loose,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
               child: JarvisGlassCard(
                 padding: const EdgeInsets.all(15),
                 borderRadius: BorderRadius.circular(22),
@@ -300,6 +303,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             )
