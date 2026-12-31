@@ -106,7 +106,12 @@ def submit_hirer_verification(payload: VerificationSubmission, user: User = Depe
             public_reference=payload.public_reference.strip(),
         )
         db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent first submission may win the unique hirer_user_id constraint.
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Your verification request already exists.")
     db.refresh(row)
     return row
 
