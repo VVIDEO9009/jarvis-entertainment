@@ -11,13 +11,25 @@ import 'push_notification_service.dart';
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
 bool? _currentUserIsArtist;
+bool _pendingNotificationTap = false;
+int? _pendingNotificationId;
 
 void _openNotificationInbox([RemoteMessage? message]) {
-  final navigator = jarvisNavigatorKey.currentState;
-  if (navigator == null) return;
-  navigator.push(
-    MaterialPageRoute(builder: (_) => NotificationScreen(isArtist: widget.user['role'] == 'artist')),
+  final notificationId = int.tryParse(
+    message?.data['notification_id']?.toString() ?? '',
   );
+  final navigator = jarvisNavigatorKey.currentState;
+  if (_currentUserIsArtist == null || navigator == null) {
+    _pendingNotificationTap = true;
+    _pendingNotificationId = notificationId;
+    return;
+  }
+  navigator.push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(
+      isArtist: _currentUserIsArtist,
+      notificationId: notificationId,
+    ),
+  ));
 }
 
 void _showForegroundNotification(RemoteMessage message) {
@@ -1138,6 +1150,9 @@ class _RoleDashboardState extends State<RoleDashboard> {
             tooltip: 'Logout',
             onPressed: () async {
               await PushNotificationService.instance.stop();
+              _currentUserIsArtist = null;
+              _pendingNotificationTap = false;
+              _pendingNotificationId = null;
               await AuthStorage().clearToken();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(context,
