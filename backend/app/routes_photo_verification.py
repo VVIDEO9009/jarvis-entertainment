@@ -12,6 +12,8 @@ from .models import PhotoVerification, UploadedMedia, User
 
 router = APIRouter(prefix="/api/v1/photo-verification", tags=["photo verification"])
 
+VERIFICATION_IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
 
 class PhotoVerificationSubmit(BaseModel):
     profile_photo_url: HttpUrl
@@ -63,6 +65,11 @@ def _validate_owned_upload(
         raise HTTPException(
             status_code=422,
             detail="The uploaded image was not found for this account.",
+        )
+    if media.mime_type not in VERIFICATION_IMAGE_MIME_TYPES:
+        raise HTTPException(
+            status_code=422,
+            detail="Photo verification requires JPEG, PNG, or WEBP image uploads.",
         )
     canonical_url = str(request.base_url).rstrip("/") + parsed.path
     return upload_id, canonical_url
