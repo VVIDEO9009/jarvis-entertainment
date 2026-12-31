@@ -190,7 +190,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
           title: const Text('Report message'),
           content: DropdownButtonFormField<String>(
             initialValue: selected,
-            decoration: const InputDecoration(labelText: 'Reason'),
+            decoration: InputDecoration(labelText: 'Reason'),
             items: reasons.entries.map((entry) => DropdownMenuItem(
               value: entry.key, child: Text(entry.value),
             )).toList(),
