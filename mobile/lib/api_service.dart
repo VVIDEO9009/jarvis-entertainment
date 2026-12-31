@@ -1,10 +1,42 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+String resolveApiBaseUrl({
+  required bool isRelease,
+  required String configured,
+}) {
+  final candidate = configured.trim();
+  if (candidate.isEmpty) {
+    if (isRelease) {
+      throw StateError('Release builds require API_BASE_URL with HTTPS.');
+    }
+    return 'http://10.0.2.2:8000';
+  }
+
+  final uri = Uri.tryParse(candidate);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (uri.scheme != 'https' && uri.scheme != 'http') ||
+      (isRelease && uri.scheme != 'https')) {
+    throw StateError('API_BASE_URL must be a valid HTTPS URL in release builds.');
+  }
+
+  var normalized = candidate;
+  while (normalized.endsWith('/')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  return normalized;
+}
+
 class ApiService {
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
+  static String get baseUrl => resolveApiBaseUrl(
+    isRelease: kReleaseMode,
+    configured: const String.fromEnvironment('API_BASE_URL'),
   );
 
   Future<Map<String, dynamic>> registerArtist({
