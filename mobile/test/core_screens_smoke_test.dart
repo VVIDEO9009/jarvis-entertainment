@@ -43,7 +43,7 @@ void main() {
       CastingProjectsScreen,
     );
     expect(find.text('Session nahi mila. Dobara login karein.'), findsOneWidget);
-    expect(find.text('RETRY'), findsOneWidget);
+    expect(find.text('TRY AGAIN'), findsOneWidget);
   });
 
   testWidgets('portfolio keeps add and refresh actions available on load failure', (tester) async {
