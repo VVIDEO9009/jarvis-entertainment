@@ -107,7 +107,7 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                 final picked = await showTimePicker(context: context, initialTime: selectedTime);
                 if (picked != null) setDialogState(() => selectedTime = picked);
               }),
-            DropdownButtonFormField<String>(value: mode,
+            DropdownButtonFormField<String>(initialValue: mode,
               decoration: const InputDecoration(labelText: 'Audition mode'),
               items: const [DropdownMenuItem(value: 'online', child: Text('Online')),
                 DropdownMenuItem(value: 'offline', child: Text('Offline'))],
