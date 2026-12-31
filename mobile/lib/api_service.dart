@@ -321,6 +321,37 @@ class ApiService {
     'languages': _emptyToNull(languages),
   });
 
+  Future<Map<String, dynamic>> getArtistSocialStats(
+    String token, int artistUserId,
+  ) => _send(
+    'GET', '/api/v1/profile/artists/$artistUserId/social', token: token,
+  );
+
+  Future<Map<String, dynamic>> followArtist(
+    String token, int artistUserId,
+  ) => _send(
+    'POST', '/api/v1/profile/artists/$artistUserId/follow', token: token,
+  );
+
+  Future<Map<String, dynamic>> unfollowArtist(
+    String token, int artistUserId,
+  ) => _send(
+    'DELETE', '/api/v1/profile/artists/$artistUserId/follow', token: token,
+  );
+
+  Future<Map<String, dynamic>> updateProfilePhoto({
+    required String token,
+    required int uploadId,
+  }) => _send(
+    'PUT', '/api/v1/profile/photo',
+    token: token,
+    body: {'upload_id': uploadId},
+  );
+
+  Future<void> deleteProfilePhoto(String token) async {
+    await _send('DELETE', '/api/v1/profile/photo', token: token);
+  }
+
   Future<Map<String, dynamic>> getMyProfile(String token) =>
       _send('GET', '/api/v1/profile/me', token: token);
 
@@ -388,7 +419,12 @@ class ApiService {
       ).timeout(const Duration(seconds: 20));
       final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
       if (response.statusCode >= 200 && response.statusCode < 300 && decoded is Map) {
-        return Map<String, dynamic>.from(decoded);
+        final profile = Map<String, dynamic>.from(decoded);
+        final photoUrl = profile['profile_photo_url'];
+        if (photoUrl is String && photoUrl.startsWith('/')) {
+          profile['profile_photo_url'] = Uri.parse(baseUrl).resolve(photoUrl).toString();
+        }
+        return profile;
       }
       final detail = decoded is Map ? decoded['detail'] : null;
       throw ApiException(detail is String ? detail : 'Artist profile load nahi ho paayi.');
@@ -884,6 +920,25 @@ class ApiService {
     body: {'response': response},
   );
 
+
+  Future<Map<String, dynamic>> getWallet(String token) =>
+      _send('GET', '/api/v1/wallet', token: token);
+
+  Future<List<Map<String, dynamic>>> getWalletTransactions(
+    String token, {int limit = 50, int offset = 0}
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/v1/wallet/transactions')
+        .replace(queryParameters: {'limit': '$limit', 'offset': '$offset'});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Wallet transactions load nahi ho paaye.');
+  }
 
   Future<Map<String, dynamic>> _send(
     String method,

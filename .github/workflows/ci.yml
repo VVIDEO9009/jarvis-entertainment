@@ -33,8 +33,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -52,7 +52,7 @@ jobs:
       - name: Run backend smoke tests
         working-directory: backend
         env:
-          JWT_SECRET: ci-only-test-secret
+          JWT_SECRET: jarvis-ci-only-test-secret-32-bytes-minimum
           PYTHONPATH: .
           TEST_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/jarvis_test
         run: pytest -q
@@ -61,14 +61,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Java for Android builds
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - name: Configure Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -87,7 +86,7 @@ jobs:
         timeout-minutes: 20
         run: flutter build apk --debug
       - name: Upload Android debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: jarvis-entertainment-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
@@ -98,7 +97,7 @@ jobs:
         timeout-minutes: 20
         run: flutter build apk --release
       - name: Upload Android release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: jarvis-entertainment-release-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
@@ -109,7 +108,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

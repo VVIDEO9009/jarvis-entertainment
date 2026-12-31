@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, true
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -345,6 +345,46 @@ class PasswordResetCode(Base):
     )
 
 
+
+
+class UserProfilePhoto(Base):
+    """Current profile photo association; media ownership remains with the uploader."""
+
+    __tablename__ = "user_profile_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    uploaded_media_id: Mapped[int] = mapped_column(
+        ForeignKey("uploaded_media.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class ArtistFollow(Base):
+    """A user following an artist; fans are the artist-role subset of followers."""
+
+    __tablename__ = "artist_follows"
+    __table_args__ = (
+        UniqueConstraint("artist_user_id", "follower_user_id", name="uq_artist_follower"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    artist_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    follower_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 
@@ -549,4 +589,61 @@ class CastingReviewReport(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class WalletAccount(Base):
+    __tablename__ = "wallet_accounts"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_wallet_accounts_user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class WalletTransaction(Base):
+    __tablename__ = "wallet_transactions"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_wallet_tx_idempotency_key"),
+        CheckConstraint("direction IN ('credit', 'debit')", name="ck_wallet_tx_direction"),
+        CheckConstraint("amount_paise > 0", name="ck_wallet_tx_amount_positive"),
+        CheckConstraint(
+            "status IN ('pending', 'posted', 'failed', 'reversed')",
+            name="ck_wallet_tx_status",
+        ),
+        Index("ix_wallet_transactions_wallet_created", "wallet_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    wallet_id: Mapped[int] = mapped_column(
+        ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    direction: Mapped[str] = mapped_column(String(10), nullable=False)
+    # Store INR in paise to avoid floating-point rounding errors.
+    amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR", nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(12), default="pending", server_default="pending", nullable=False, index=True
+    )
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    provider_reference: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc), nullable=False
     )

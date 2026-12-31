@@ -107,7 +107,7 @@ This is an initial development implementation, not a production-ready system. Em
 
 Authenticated users can list their own notifications at `GET /api/v1/notifications`, read the unread count at `GET /api/v1/notifications/unread-count`, mark one item read at `POST /api/v1/notifications/{id}/read`, or mark all read at `POST /api/v1/notifications/read-all`. Notifications are generated for new casting applications, application status changes, auditions, and casting messages. Every query is scoped to the authenticated user.
 
-This is an in-app notification inbox. Mobile push delivery through FCM/APNs is not enabled yet; it requires provider credentials, device-token registration, and platform-specific delivery configuration.
+This is an in-app notification inbox. Durable push-outbox and FCM worker code are implemented below, but live FCM delivery remains inactive until provider credentials, device-token registration, platform Firebase configuration, and a separately deployed worker are configured.
 
 ### Database migrations
 
@@ -146,3 +146,25 @@ python -m app.push_worker
 Set `PUSH_WORKER_POLL_SECONDS` (default `5`) and `PUSH_WORKER_BATCH_SIZE` (default `25`, maximum `100`) as needed. Configure `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` as encrypted service environment variables. The JSON value must be the service-account JSON for the same project ID. Never commit the JSON, private key, device tokens, or OAuth access tokens. If FCM credentials are absent, the worker marks delivery disabled while the in-app inbox remains available.
 
 The mobile app also requires platform Firebase configuration supplied securely by the app operator (Android Firebase app configuration and iOS GoogleService-Info.plist/APNs setup). Those platform files and production credentials are deliberately not committed. FCM delivery is not active until the worker and provider configuration are deployed.
+
+
+## Trust, verification, and casting reviews
+
+- Hirers can submit organization verification at `POST /api/v1/hirer-verification` and view their own status at `GET /api/v1/hirer-verification/me`.
+- Authenticated members can view the public verification badge at `GET /api/v1/hirer-verification/{hirer_user_id}/public`; only approved organizations are shown as verified.
+- Allowlisted admins review requests through `GET /api/v1/admin/hirer-verifications` and `PATCH /api/v1/admin/hirer-verifications/{verification_id}`.
+- Artists can privately report a casting project through `POST /api/v1/casting-projects/{project_id}/reports`. Admin review is available through `GET /api/v1/admin/casting-project-reports` and `PATCH /api/v1/admin/casting-project-reports/{report_id}`.
+- Casting completion requires confirmation from both participants. Reviews are restricted to the participants of a completed casting, with duplicate-review and review-report controls.
+
+These workflows record submissions and moderation decisions; they do not replace human due diligence, legal verification, or a complete fraud-prevention operation.
+
+## Artist social profile
+
+Authenticated users can read an artist's follower/fan summary at `GET /api/v1/profile/artists/{artist_user_id}/social`, follow at `POST /api/v1/profile/artists/{artist_user_id}/follow`, and unfollow at `DELETE /api/v1/profile/artists/{artist_user_id}/follow`. Public visibility and active-account checks apply. A fan count is the active artist-role subset of followers.
+
+## Wallet ledger (read-only API)
+
+- `GET /api/v1/wallet` — creates or retrieves the authenticated user's INR wallet and returns its balance in paise.
+- `GET /api/v1/wallet/transactions?limit=25&offset=0` — returns that user's paginated transaction history.
+
+The balance includes posted ledger entries only. Ledger transaction rows are protected by append-only database guards and constrained status transitions. There is no client-facing credit/debit endpoint, Add Money, withdrawal, payment-provider integration, or live money movement. Do not manually insert posted transactions or treat this foundation as a production payment system.

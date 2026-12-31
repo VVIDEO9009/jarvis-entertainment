@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +10,7 @@ from .routes_auth import router as auth_router
 from .routes_profiles import router as profiles_router
 from .routes_artist_details import router as artist_details_router
 from .routes_artist_visibility import router as artist_visibility_router
+from .routes_artist_social import router as artist_social_router
 from .routes_availability import router as availability_router
 from .routes_photo_verification import router as photo_verification_router
 from .routes_portfolio import router as portfolio_router
@@ -18,15 +20,24 @@ from .routes_messages import router as messages_router
 from .routes_notifications import router as notifications_router
 from .routes_push import router as push_router
 from .routes_trust_safety import router as trust_safety_router
+from .routes_wallet import router as wallet_router
 from .routes_admin import router as admin_router
 from .routes_ai import router as ai_router
 from .routes_image_reviews import admin_router as admin_image_reviews_router
 from .routes_image_reviews import portfolio_router as portfolio_image_reviews_router
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Convenience for local development. Use Alembic migrations in production.
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
 app = FastAPI(
     title="JARVIS ENTERTAINMENT API",
     description="API for the JARVIS ENTERTAINMENT artist and casting marketplace.",
     version="0.3.0",
+    lifespan=lifespan,
 )
 
 # Configure exact browser origins through CORS_ALLOW_ORIGINS (comma-separated).
@@ -52,6 +63,7 @@ app.include_router(auth_router)
 app.include_router(profiles_router)
 app.include_router(artist_details_router)
 app.include_router(artist_visibility_router)
+app.include_router(artist_social_router)
 app.include_router(availability_router)
 app.include_router(photo_verification_router)
 app.include_router(portfolio_router)
@@ -63,14 +75,9 @@ app.include_router(push_router)
 app.include_router(admin_router)
 app.include_router(ai_router)
 app.include_router(trust_safety_router)
+app.include_router(wallet_router)
 app.include_router(portfolio_image_reviews_router)
 app.include_router(admin_image_reviews_router)
-
-
-@app.on_event("startup")
-def create_development_tables():
-    # Convenience for local development. Use Alembic migrations in production.
-    Base.metadata.create_all(bind=engine)
 
 
 @app.get("/")

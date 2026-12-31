@@ -1,68 +1,69 @@
 # JARVIS ENTERTAINMENT
 
-An India-focused artist, talent discovery, and casting marketplace.
-
-## Product vision
-
-JARVIS ENTERTAINMENT connects artists and creative professionals with people and organizations looking to hire talent for films, television, advertising, music videos, events, and digital content.
+An India-focused artist, talent discovery, and casting marketplace connecting creative professionals with people and organizations hiring talent for films, television, advertising, music videos, events, and digital content.
 
 ## User roles
 
 - **Artists:** actors, models, singers, dancers, anchors, voice-over artists, influencers, junior artists, makeup artists, photographers, and other creative professionals.
 - **Hirers:** producers, directors, casting directors, production houses, advertising agencies, brands, music companies, and event organizers.
 
-## Planned MVP features
+## Technology
 
-1. Artist registration and profiles
-2. Portfolio photos, showreels, and audition media
-3. Casting calls and project listings
-4. Search and filters for talent discovery
-5. Applications and shortlist management
-6. Secure in-app messaging
-7. Profile and hirer verification
-8. Report, block, and anti-scam safeguards
+- **Mobile:** Flutter for Android and iOS.
+- **Backend/API:** Python + FastAPI.
+- **Database:** SQLAlchemy with SQLite for local development and PostgreSQL support.
+- **Migrations:** Alembic.
+- **Push delivery:** durable database outbox and a separately run FCM worker.
 
-## Technology direction
+## Implemented application foundations
 
-- **Frontend:** Flutter (Android and iOS)
-- **Backend/API:** Python + FastAPI
-- **Database:** PostgreSQL
-- **API style:** REST initially; real-time features can use WebSockets when needed.
-- **Media storage:** To be selected after comparing cost, security, and scale.
+The repository currently contains working foundations for:
+- Artist and hirer registration, email/password login, token-based sessions, and role-aware dashboards.
+- Artist profiles, portfolio uploads, casting-project discovery, applications, shortlisting, and project-scoped messaging.
+- In-app notifications and durable push-delivery infrastructure with retry handling.
+- Hirer organization verification, casting reports, mutual completion, ratings/reviews, and moderation workflows.
+- Artist social/follow endpoints and profile-photo association.
+- Admin allowlisting and moderation endpoints.
+- INR wallet ledger, transaction history, and read-only mobile wallet screen.
+- Android debug/release CI builds and an unsigned iOS CI build.
 
-## Planned repository structure
+Email verification and password-reset codes are account-security flows, **not OTP login**. OTP-based login is not part of the product scope.
+
+## Important capability boundaries
+
+- **Push:** the outbox/worker implementation is present, but live FCM delivery requires operator-supplied Firebase configuration, secrets, and a separately deployed worker.
+- **Wallet:** balance and transaction-history foundations are present. Add Money, withdrawals, payment-provider integration, and live money movement are not enabled.
+- **Media:** the current private local-storage implementation is suitable for development; production requires a properly configured persistent/private storage service and operational policies.
+- **iOS:** CI builds without code signing. Signing, App Store submission, and physical-device runtime testing are separate release tasks.
+- **Production:** passing CI does not mean production infrastructure, secrets, migrations, monitoring, or deployment have been configured.
+
+## Repository layout
 
 ```text
 jarvis-entertainment/
-├── mobile/       # Flutter application
+├── mobile/       # Flutter Android/iOS application
 ├── backend/      # FastAPI service
 ├── docs/         # Product and technical documentation
-└── README.md
+└── .github/      # CI workflows
 ```
 
 ## Development principles
 
 - This is a standalone project, separate from JARVIS ULTRA AI and JARVIS EVENT.
-- Build in small, testable steps.
-- Protect user data with secure authentication, authorization, validation, rate limits, and audit logging.
-- Do not enable paid infrastructure without reviewing costs and getting approval.
+- Verify existing work before changing it; make small, testable changes.
+- Protect user data with authentication, authorization, validation, rate limits, and audit logging.
+- Keep secrets out of source control, prompts, logs, and commits. Use environment variables or secret managers.
+- Do not enable paid infrastructure or production services without reviewing costs and obtaining approval.
+- Do not merge pull requests or deploy production without explicit approval.
+
+## Local development
+
+See [mobile/README.md](mobile/README.md) for Flutter setup and API URL configuration, and [backend/README.md](backend/README.md) for backend setup, authentication, migrations, media, notifications, and admin configuration.
 
 ## Project status
 
-Planning and repository setup. The MVP scope and architecture will be refined before implementation.
+This is an active development project, not yet declared production-ready. The CI pipeline validates backend tests, Flutter analysis, Android builds, and an unsigned iOS build. Remaining release work includes end-to-end validation, production-grade media storage and provider configuration, operational security/monitoring, and payment flows if/when approved. Track implementation and CI status in the repository's open pull requests and workflow runs.
 
+## AI scope
 
-## AI features (initial release)
-
-The app includes a provider-independent, local AI-assistance layer:
-- Artist casting recommendations using category, city, and public portfolio completeness.
-- Hirer-side artist match scores for applicants to an owned casting project.
-- Profile coaching tips for artists and hirers.
-- Explicit human review: scores are suggestions, never automatic hiring or rejection decisions.
-
-Current engine: `backend/app/ai_engine.py` (`jarvis-local-match-v1`, `jarvis-local-coach-v1`). It is deterministic and runs without paid API credentials. It is an initial recommendation engine, not a generative LLM or a face/audition identity evaluator. The API is isolated in `backend/app/routes_ai.py` so it can later be connected to the shared JARVIS AI brain or a selected model provider without changing the mobile UI contract.
-
-Authenticated endpoints:
-- `GET /api/v1/ai/profile-coach`
-- `GET /api/v1/ai/recommendations` (artist)
-- `GET /api/v1/ai/projects/{project_id}/matches` (hirer; own project only)
+A deterministic, local recommendation/coaching prototype exists in `backend/app/ai_engine.py` and is exposed through `backend/app/routes_ai.py`. It is not a generative LLM, face-identity system, or automatic hiring/rejection engine. Further AI Brain expansion is outside the current implementation batch.
