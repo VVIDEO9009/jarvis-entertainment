@@ -3596,6 +3596,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 
 
+class JarvisGlassCard extends StatelessWidget {
+  const JarvisGlassCard({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding ?? const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .075),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white24),
+      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))],
+    ),
+    child: child,
+  );
+}
+
 class HirerVerificationScreen extends StatefulWidget {
   const HirerVerificationScreen({super.key});
 
@@ -4237,6 +4256,13 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
     final photoUrl = profile?['profile_photo_url'] as String? ?? '';
     final followers = profile?['followers_count']?.toString() ?? '—';
     final fans = profile?['fans_count']?.toString() ?? '—';
+    final ratingAverage = (_ratings?['average_rating'] as num?)?.toDouble();
+    final ratingCount = (_ratings?['review_count'] as num?)?.toInt() ?? 0;
+    final reviews = _ratings?['reviews'] is List
+        ? List<Map<String, dynamic>>.from(
+            (_ratings!['reviews'] as List).map((item) => Map<String, dynamic>.from(item as Map)),
+          )
+        : <Map<String, dynamic>>[];
     final rating = profile?['rating']?.toString() ?? '—';
 
     return Scaffold(
