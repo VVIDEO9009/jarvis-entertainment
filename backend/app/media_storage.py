@@ -86,10 +86,11 @@ class S3MediaStorage:
         return "/".join(parts)
 
     def save(self, name: str, data: bytes, content_type: str, quarantine: bool = False) -> None:
+        key = self._key(name, quarantine)
         try:
             self.client.put_object(
                 Bucket=self.bucket,
-                Key=self._key(name, quarantine),
+                Key=key,
                 Body=data,
                 ContentType=content_type,
             )
@@ -97,8 +98,9 @@ class S3MediaStorage:
             raise MediaStorageError("Could not save private media object.") from exc
 
     def read(self, name: str, quarantine: bool = False) -> bytes:
+        key = self._key(name, quarantine)
         try:
-            result = self.client.get_object(Bucket=self.bucket, Key=self._key(name, quarantine))
+            result = self.client.get_object(Bucket=self.bucket, Key=key)
             body = result["Body"]
             try:
                 return body.read()
@@ -112,8 +114,9 @@ class S3MediaStorage:
             raise MediaStorageError("Could not read private media object.") from exc
 
     def exists(self, name: str, quarantine: bool = False) -> bool:
+        key = self._key(name, quarantine)
         try:
-            self.client.head_object(Bucket=self.bucket, Key=self._key(name, quarantine))
+            self.client.head_object(Bucket=self.bucket, Key=key)
             return True
         except Exception as exc:
             response = getattr(exc, "response", {})
@@ -123,8 +126,9 @@ class S3MediaStorage:
             raise MediaStorageError("Could not check private media object.") from exc
 
     def delete(self, name: str, quarantine: bool = False) -> None:
+        key = self._key(name, quarantine)
         try:
-            self.client.delete_object(Bucket=self.bucket, Key=self._key(name, quarantine))
+            self.client.delete_object(Bucket=self.bucket, Key=key)
         except Exception as exc:
             raise MediaStorageError("Could not delete private media object.") from exc
 
