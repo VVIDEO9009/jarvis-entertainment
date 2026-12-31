@@ -37,8 +37,10 @@ void main() {
     await tester.tap(find.text('I AM AN ARTIST'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('CREATE ACCOUNT'));
-    await tester.pump();
+    final submitButton = find.text('CREATE ACCOUNT');
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
+    await tester.pumpAndSettle();
 
     expect(find.text('Kam se kam 2 characters likhein'), findsOneWidget);
     expect(find.text('Email zaroori hai'), findsOneWidget);
