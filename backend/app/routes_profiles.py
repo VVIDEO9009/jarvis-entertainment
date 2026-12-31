@@ -8,6 +8,8 @@ from .models import ArtistProfile, HirerProfile, PhotoVerification, UploadedMedi
 
 router = APIRouter(prefix="/api/v1", tags=["profiles"])
 
+PROFILE_IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
 
 class ProfileUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -93,6 +95,8 @@ def update_profile_photo(
     ).first()
     if media is None:
         raise HTTPException(status_code=404, detail="Uploaded image not found.")
+    if media.mime_type not in PROFILE_IMAGE_MIME_TYPES:
+        raise HTTPException(status_code=422, detail="Profile photos must be JPEG, PNG, or WEBP images.")
     photo = db.query(UserProfilePhoto).filter_by(user_id=user.id).first()
     photo_changed = photo is None or photo.uploaded_media_id != media.id
     if photo is None:
