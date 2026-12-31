@@ -166,3 +166,43 @@ def test_upload_scan_failure_returns_503_without_persisting_file_or_record(tmp_p
         from app.database import Base
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_upload_rejects_empty_invalid_and_oversized_files(tmp_path, monkeypatch):
+    app, TestClient, engine, db, _current_user, _other, _image_bytes, UploadedMedia = (
+        _upload_test_client(tmp_path, monkeypatch)
+    )
+    try:
+        with TestClient(app) as client:
+            empty = client.post(
+                "/api/v1/portfolio/upload",
+                files={"file": ("empty.png", b"", "image/png")},
+            )
+            assert empty.status_code == 400
+
+            invalid = client.post(
+                "/api/v1/portfolio/upload",
+                files={"file": ("not-an-image.png", b"plain text", "image/png")},
+            )
+            assert invalid.status_code == 415
+
+            oversized = client.post(
+                "/api/v1/portfolio/upload",
+                files={
+                    "file": (
+                        "too-large.png",
+                        b"x" * (routes_portfolio.MAX_IMAGE_BYTES + 1),
+                        "image/png",
+                    )
+                },
+            )
+            assert oversized.status_code == 413
+
+            assert db.query(UploadedMedia).count() == 0
+            assert not routes_portfolio.PRIVATE_UPLOAD_DIR.exists()
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        from app.database import Base
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
