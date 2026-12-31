@@ -138,9 +138,14 @@ def audition_preparation(*, category: str | None, brief: str | None,
         focus.append(f"Choose one clear performance objective for the {category_text} audition and practise it in a focused run-through.")
 
     minutes = max(1, min(int(duration_minutes), 30))
-    warmup = max(2, round(minutes * 0.2))
-    practice = max(3, round(minutes * 0.6))
-    review = max(1, minutes - warmup - practice)
+    if minutes < 3:
+        warmup, practice, review = 0, minutes, 0
+    else:
+        warmup = max(1, round(minutes * 0.2))
+        practice = max(1, round(minutes * 0.6))
+        review = max(0, minutes - warmup - practice)
+        if review == 0:
+            practice = minutes - warmup
     checklist = [
         "Confirm the audition brief, required material, duration, deadline, and submission format.",
         "Prepare the requested material and rehearse the opening and closing.",
@@ -162,9 +167,13 @@ def audition_preparation(*, category: str | None, brief: str | None,
         "category": category_text,
         "format": audition_format,
         "practice_plan": [
-            {"stage": "Warm-up and brief review", "minutes": warmup},
-            {"stage": "Focused rehearsal", "minutes": practice},
-            {"stage": "Review and final check", "minutes": review},
+            {"stage": stage, "minutes": value}
+            for stage, value in (
+                ("Warm-up and brief review", warmup),
+                ("Focused rehearsal", practice),
+                ("Review and final check", review),
+            )
+            if value > 0
         ],
         "focus_tips": focus,
         "checklist": checklist,
