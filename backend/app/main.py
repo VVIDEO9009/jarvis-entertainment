@@ -26,10 +26,20 @@ from .routes_ai import router as ai_router
 from .routes_image_reviews import admin_router as admin_image_reviews_router
 from .routes_image_reviews import portfolio_router as portfolio_image_reviews_router
 
+
+def _auto_create_tables_enabled() -> bool:
+    """Allow create_all only when an operator explicitly enables local bootstrap."""
+    return os.getenv("AUTO_CREATE_TABLES", "false").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Convenience for local development. Use Alembic migrations in production.
-    Base.metadata.create_all(bind=engine)
+    # Production schema changes must be applied with Alembic before deployment.
+    # create_all is a local bootstrap convenience and is disabled by default.
+    if _auto_create_tables_enabled():
+        Base.metadata.create_all(bind=engine)
     yield
 
 

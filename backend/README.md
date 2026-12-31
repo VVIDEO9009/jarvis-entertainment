@@ -11,7 +11,13 @@ FastAPI API for the artist and casting marketplace.
 pip install -r requirements.txt
 ```
 
-3. Configure a strong JWT secret (required for registration/login token issuance):
+3. For local SQLite development only, opt in to automatic table creation. Production and PostgreSQL deployments must leave this disabled and apply Alembic migrations:
+
+```bash
+export AUTO_CREATE_TABLES=true
+```
+
+4. Configure a strong JWT secret (required for registration/login token issuance):
 
 ```bash
 export JWT_SECRET="replace-with-a-long-random-secret"
@@ -19,13 +25,15 @@ export JWT_SECRET="replace-with-a-long-random-secret"
 export ADMIN_USER_IDS="1"
 ```
 
-4. Optional: set `DATABASE_URL` to a PostgreSQL connection string. If omitted, local development uses SQLite:
+5. Optional: set `DATABASE_URL` to a PostgreSQL connection string. If omitted, local development uses SQLite:
 
 ```bash
 export DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME"
 ```
 
-5. Start the server from the `backend` directory:
+6. Before deploying a PostgreSQL schema change, run `alembic upgrade head` from the `backend` directory with the production `DATABASE_URL` configured. Keep `AUTO_CREATE_TABLES=false` (the default) in production; application startup does not modify the production schema.
+
+7. Start the server from the `backend` directory:
 
 ```bash
 uvicorn app.main:app --reload
