@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
+import 'wallet_screen.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
@@ -1220,6 +1221,13 @@ class _RoleDashboardState extends State<RoleDashboard> {
             subtitle: 'Profile details aur information',
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => ProfileScreen(isArtist: isArtist))),
+          ),
+          _DashboardTile(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'My Wallet',
+            subtitle: 'Balance aur transaction history dekhein',
+            onTap: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => const WalletScreen())),
           ),
           _DashboardTile(
             icon: isArtist ? Icons.video_library_outlined : Icons.post_add,
