@@ -1289,11 +1289,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final results = await Future.wait([
         _api.getAdminHirerVerifications(token),
         _api.getAdminCastingProjectReports(token),
+        _api.getAdminCastingReviewReports(token),
       ]);
       if (!mounted) return;
       setState(() {
         _hirerVerifications = results[0];
         _projectReports = results[1];
+        _castingReviewReports = results[2];
         _trustError = null;
         _trustLoading = false;
       });
@@ -3097,6 +3099,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
+  double? _averageRating;
+  int _reviewCount = 0;
   String? _email;
   String? _error;
 
@@ -3902,6 +3906,29 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reportReview(int reviewId, String reason) async {
+    final token = _token;
+    if (token == null) return;
+    try {
+      await _api.reportCastingReview(
+        token: token,
+        reviewId: reviewId,
+        reason: reason,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Review report Admin team ko bhej di gayi.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
     }
   }
 
