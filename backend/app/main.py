@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -36,13 +38,42 @@ def _auto_create_tables_enabled() -> bool:
     }
 
 
+logger = logging.getLogger(__name__)
+
+
+async def _run_push_outbox_worker() -> None:
+    """Poll the durable outbox without blocking FastAPI's event loop."""
+    from .push_delivery import process_outbox_batch
+    interval = max(5, int(os.getenv("PUSH_WORKER_INTERVAL_SECONDS", "10")))
+    while True:
+        try:
+            counts = await asyncio.to_thread(process_outbox_batch, 25)
+            if any(counts.values()):
+                logger.info("Push outbox batch completed: %s", counts)
+        except Exception:
+            logger.exception("Push outbox worker iteration failed")
+        await asyncio.sleep(interval)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Production schema changes must be applied with Alembic before deployment.
     # create_all is a local bootstrap convenience and is disabled by default.
     if _auto_create_tables_enabled():
         Base.metadata.create_all(bind=engine)
-    yield
+    worker_enabled = os.getenv("PUSH_WORKER_ENABLED", "true").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    worker_task = asyncio.create_task(_run_push_outbox_worker()) if worker_enabled else None
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
