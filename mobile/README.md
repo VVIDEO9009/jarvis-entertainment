@@ -38,7 +38,13 @@ For a deployed backend, pass its HTTPS origin:
 flutter run --dart-define=API_BASE_URL=https://your-api.example
 ```
 
-Replace the example host with the actual backend address; no production API host is configured by this repository. Do not use the Android emulator address as an iOS or physical-device URL.
+Release builds fail closed unless `API_BASE_URL` is explicitly supplied as a valid HTTPS origin. For example:
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://your-api.example
+```
+
+Replace the example host with the actual backend address; no production API host is configured by this repository. Do not use the Android emulator address as an iOS or physical-device URL. CI artifacts are compilation checks only and must not be distributed as production builds.
 
 ## CI builds
 
