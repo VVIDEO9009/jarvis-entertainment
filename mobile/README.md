@@ -48,7 +48,7 @@ Replace the example host with the actual backend address; no production API host
 
 ## CI builds
 
-The repository CI runs Flutter analysis, Android debug/release APK builds, and an iOS build without code signing. A successful unsigned iOS build validates compilation only; it does not provide signing, App Store readiness, or physical-device runtime validation.
+The repository CI runs Flutter analysis, Android debug builds, an unsigned Android release build, and an iOS build without code signing. A successful unsigned build validates compilation only; it does not provide release signing, App Store readiness, or physical-device runtime validation. Never use the Android debug keystore for a release build.
 
 ## Configuration and secrets
 
