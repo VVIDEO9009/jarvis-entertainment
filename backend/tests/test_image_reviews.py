@@ -1,17 +1,21 @@
 from io import BytesIO
 
+import pytest
+
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.requests import Request
 
 from app import routes_image_reviews, routes_portfolio
 from app.admin_security import get_admin_user
 from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.main import app
-from app.models import User
+from app.models import PortfolioImageReview, UploadedMedia, User
+from app.routes_image_reviews import AdminImageReviewDecision
 
 
 def test_flagged_image_quarantine_reject_appeal_and_approval(monkeypatch, tmp_path):
@@ -130,6 +134,95 @@ def test_flagged_image_quarantine_reject_appeal_and_approval(monkeypatch, tmp_pa
             assert hirer_appeal.json()["status"] == "appeal_pending"
     finally:
         app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+def test_approval_restores_quarantine_when_database_flush_fails(monkeypatch, tmp_path):
+    from app.media_storage import LocalMediaStorage
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+    artist = User(
+        full_name="Flush Test Artist",
+        email="flush-artist@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    admin = User(
+        full_name="Flush Test Admin",
+        email="flush-admin@example.test",
+        password_hash="test-hash",
+        role="admin",
+        is_active=True,
+    )
+    db.add_all([artist, admin])
+    db.commit()
+    db.refresh(artist)
+    db.refresh(admin)
+
+    review = PortfolioImageReview(
+        owner_user_id=artist.id,
+        storage_name="quarantine-flush-failure.png",
+        mime_type="image/png",
+        detected_categories="phone",
+        status="pending",
+    )
+    db.add(review)
+    db.commit()
+    db.refresh(review)
+
+    storage = LocalMediaStorage(tmp_path / "private")
+    storage.save(review.storage_name, b"private-test-image", "image/png", quarantine=True)
+    monkeypatch.setattr(routes_image_reviews, "get_media_storage", lambda: storage)
+
+    original_flush = Session.flush
+
+    def fail_when_uploaded_media_is_pending(session, objects=None):
+        if any(isinstance(item, UploadedMedia) for item in session.new):
+            raise RuntimeError("simulated database flush failure")
+        return original_flush(session, objects)
+
+    monkeypatch.setattr(Session, "flush", fail_when_uploaded_media_is_pending)
+    request = Request({
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "PATCH",
+        "scheme": "https",
+        "path": f"/api/v1/admin/image-reviews/{review.id}",
+        "raw_path": f"/api/v1/admin/image-reviews/{review.id}".encode(),
+        "query_string": b"",
+        "headers": [],
+        "server": ("testserver", 443),
+        "client": ("127.0.0.1", 12345),
+    })
+
+    try:
+        with pytest.raises(RuntimeError, match="simulated database flush failure"):
+            routes_image_reviews.decide_image_review(
+                review.id,
+                request,
+                AdminImageReviewDecision(decision="approved"),
+                admin,
+                db,
+            )
+
+        assert storage.exists(review.storage_name, quarantine=True)
+        assert not storage.exists(review.storage_name, quarantine=False)
+        db.expire_all()
+        persisted = db.get(PortfolioImageReview, review.id)
+        assert persisted.status == "pending"
+        assert persisted.uploaded_media_id is None
+        assert db.query(UploadedMedia).count() == 0
+    finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
