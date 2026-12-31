@@ -112,7 +112,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: jarvis-entertainment-release-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-release*.apk
           if-no-files-found: error
           retention-days: 7
 
