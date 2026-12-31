@@ -213,24 +213,32 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Text(item['body']?.toString() ?? ''),
                                 ),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(_formatDate(item['created_at']),
-                                      style: Theme.of(context).textTheme.labelSmall),
-                                    if (!isRead) ...[
-                                      const SizedBox(height: 5),
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFD8C5FF),
-                                          shape: BoxShape.circle,
-                                        ),
+                                trailing: SizedBox(
+                                  width: 58,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        _formatDate(item['created_at']),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: Theme.of(context).textTheme.labelSmall,
                                       ),
+                                      if (!isRead) ...[
+                                        const SizedBox(height: 5),
+                                        Container(
+                                          width: 7,
+                                          height: 7,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFD8C5FF),
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
                                 onTap: () => _openNotification(item),
                               ),
