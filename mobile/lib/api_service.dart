@@ -891,12 +891,17 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getWalletTransactions(
     String token, {int limit = 50, int offset = 0}
   ) async {
-    final result = await _send(
-      'GET', '/api/v1/wallet/transactions?limit=$limit&offset=$offset',
-      token: token,
-    );
-    final rows = result['transactions'] as List? ?? [];
-    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final uri = Uri.parse('$baseUrl/api/v1/wallet/transactions')
+        .replace(queryParameters: {'limit': '$limit', 'offset': '$offset'});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Wallet transactions load nahi ho paaye.');
   }
 
   Future<Map<String, dynamic>> _send(
