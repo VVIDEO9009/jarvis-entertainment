@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// Shared ambient background used by authenticated app surfaces.
 class JarvisGlassBackdrop extends StatelessWidget {
