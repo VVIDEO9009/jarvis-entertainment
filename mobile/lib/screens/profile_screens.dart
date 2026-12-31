@@ -1132,10 +1132,19 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                         ...portfolio.map((item) {
                           final type = item['media_type'] as String? ?? '';
                           final url = item['media_url'] as String? ?? '';
+                          final title = item['title'] as String? ?? 'Portfolio work';
                           final description =
                               item['description'] as String? ?? '';
                           return Card(
                             child: ListTile(
+                              onTap: type != 'photo' && url.isNotEmpty
+                                  ? () => showVideoPreview(
+                                        context: context,
+                                        title: title,
+                                        url: url,
+                                        headers: _imageHeaders(url),
+                                      )
+                                  : null,
                               leading: type == 'photo' && url.isNotEmpty
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
@@ -1156,9 +1165,19 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                                   : const CircleAvatar(
                                       child: Icon(Icons.play_circle_outline),
                                     ),
-                              title: Text(
-                                item['title'] as String? ?? 'Portfolio work',
-                              ),
+                              title: Text(title),
+                              trailing: type != 'photo' && url.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: 'Play showreel',
+                                      onPressed: () => showVideoPreview(
+                                        context: context,
+                                        title: title,
+                                        url: url,
+                                        headers: _imageHeaders(url),
+                                      ),
+                                      icon: const Icon(Icons.play_circle_fill_rounded),
+                                    )
+                                  : null,
                               subtitle: description.isEmpty
                                   ? Text(type.toUpperCase())
                                   : Text(type.toUpperCase() + ' • ' + description),

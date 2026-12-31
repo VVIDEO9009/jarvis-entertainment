@@ -51,7 +51,7 @@ Set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` as encrypted Render environm
 
 Public registration and password-reset email delivery require provider-issued SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and TLS settings). These are external account credentials and must be entered directly into the hosting provider's secret environment settings; they cannot be generated safely by the repository.
 
-The current private media implementation writes files to `UPLOAD_STORAGE_DIR`. Render's free web-service filesystem is ephemeral and does not provide a persistent disk. Do not enable production uploads on this plan. Before production uploads, configure a paid persistent disk or implement and configure private object storage with access-controlled reads, lifecycle/backup policies, and credentials stored only in the hosting provider. The database alone does not preserve uploaded media.
+Production media uses a private S3-compatible object-storage bucket (Cloudflare R2 is the recommended low-cost option). Render's free filesystem is ephemeral, so local media writes are automatically disabled on Render until object storage is configured. Bucket objects remain private; every read passes through the API's existing authentication and ownership/public-portfolio authorization checks. Never enable public bucket access or expose storage credentials to the mobile app.
 
 ## Authentication endpoints
 
@@ -92,22 +92,31 @@ For a deployment, add `AI_API_KEY`, `AI_MODEL`, and optionally `AI_API_BASE_URL`
 
 ## Artist portfolio
 
-- `POST /api/v1/portfolio/upload` — authenticated artist image upload (multipart field: `file`).
-- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated image retrieval; the owner can view their own upload, and hirers can view it only while it is attached to a public portfolio item.
+- `POST /api/v1/portfolio/upload` — authenticated artist or hirer image upload (multipart field: `file`; JPEG/PNG/WEBP, max 8 MB).
+- `POST /api/v1/portfolio/upload-video` — authenticated artist video upload (multipart field: `file`; MP4/MOV/WebM signature-checked, max 100 MB).
+- `GET /api/v1/portfolio/uploads/{upload_id}` — authenticated media retrieval; the owner can view their own upload, and hirers can view it only while it is attached to a public portfolio item. Supports HTTP byte-range responses (`206 Partial Content`) for video seeking/streaming.
 - `GET /api/v1/portfolio/public` — list public portfolio entries for authenticated hirers; supports optional `q` (artist name), `category`, `city`, `offset`, and `limit` query parameters (maximum 100 entries per page).
 - `GET /api/v1/portfolio`, `POST /api/v1/portfolio`, `PUT /api/v1/portfolio/{item_id}`, `DELETE /api/v1/portfolio/{item_id}`.
 
 ## Persistent private media storage
 
-Portfolio uploads and quarantined images are written below `UPLOAD_STORAGE_DIR`. If unset, the API uses the private local development directory `backend/private_uploads`; container filesystems may be replaced during deploys or restarts, so this default is not suitable for production.
+The backend supports a private S3-compatible object store. Cloudflare R2 Standard is recommended for the initial free-tier deployment. Create a **private** R2 bucket (do not enable public access), create an API token scoped only to that bucket with Object Read & Write permissions, and set these variables in Render's encrypted Environment page:
 
-For a production host with a persistent disk, mount the disk (for example at `/var/data`) and configure the backend service:
-
-```bash
-UPLOAD_STORAGE_DIR=/var/data/jarvis-private-uploads
+```text
+MEDIA_STORAGE_BACKEND=s3
+MEDIA_STORAGE_BUCKET=<private-bucket-name>
+MEDIA_STORAGE_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+MEDIA_STORAGE_REGION=auto
+MEDIA_STORAGE_ACCESS_KEY_ID=<bucket-scoped-access-key>
+MEDIA_STORAGE_SECRET_ACCESS_KEY=<bucket-scoped-secret>
+MEDIA_STORAGE_PREFIX=jarvis-entertainment
 ```
 
-Keep this path private and outside any public/static web root. Media retrieval remains subject to the authenticated portfolio access checks. Back up the persistent disk and database together because database records reference files stored on disk. This code change only adds path configuration; it does not provision a disk, change service settings, or deploy anything.
+R2 encrypts stored objects at rest, and the adapter keeps object URLs private, and reads objects only after the API authorization checks. Quarantined uploads are stored under a separate private prefix and promoted only after admin approval. On Render, local storage is read-only for compatibility and all new uploads fail closed until the S3 settings are complete. Local development can continue using `UPLOAD_STORAGE_DIR`.
+
+Cloudflare R2's published Standard free tier currently includes 10 GB-month storage, 1 million Class A requests, 10 million Class B requests, and free egress per month. Usage above those allowances can be billed; monitor the Cloudflare billing dashboard and configure usage alerts. See the official [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [R2 setup guide](https://developers.cloudflare.com/r2/get-started/).
+
+Database rows store opaque object names only. Keep the bucket private, restrict the API token to this bucket, configure lifecycle/retention rules only after product policy is decided, and arrange backups/export for critical user media. This code supports persistent storage but does not create the user's Cloudflare account, bucket, or credentials.
 
 ## Casting projects
 
@@ -124,9 +133,9 @@ Keep this path private and outside any public/static web root. Media retrieval r
 
 Casting project responses intentionally omit hirer email and phone. Only active hirers' open projects appear in artist browsing. Project-scoped communication is available only to the artist who applied and the hirer who owns that casting project. It does not provide global direct messages. Message endpoints: `GET /api/v1/casting-applications/{application_id}/messages` and `POST /api/v1/casting-applications/{application_id}/messages` (JSON body: `{\"body\": \"...\"}`). The first-layer text filter blocks common phone-number, email, URL, and social/contact-handle patterns. This filter is not foolproof; image/video OCR, QR-code detection, stronger moderation, reporting, rate limits, and admin enforcement are still required before production.
 
-Uploads currently accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. The server detects the actual image format instead of trusting the filename or client MIME type. Files use random storage names and are stored in a private local directory outside static/public serving. The returned media URL requires the artist's Bearer token; it is not a public share link. Media retrieval rejects unsafe storage names and symlinks so a database value cannot escape the private upload directory.
+Image uploads accept verified JPEG, PNG, and WEBP images only, with an 8 MB limit. Video uploads accept MP4, MOV, and WebM containers, validate the container signature instead of trusting only the filename, and enforce a 100 MB server-side limit. The mobile picker limits selected clips to five minutes. Videos and images use random storage names and are written to a private S3-compatible bucket in production (or private local storage for development). Returned media URLs are API endpoints, not public bucket links; every read requires the existing Bearer-token authorization checks. Video retrieval supports HTTP byte ranges so native Android/iOS players can stream and seek without downloading the entire object. Public hirers can play videos only while the artist has attached them to a public portfolio item; private items remain owner-only.
 
-This is a development-only local storage implementation. Before production, move storage behind a private object-storage adapter, add authenticated access or short-lived signed URLs, upload rate limits, quotas, malware/content scanning as appropriate, retention/deletion policies, database migrations, and security tests. Back up uploaded files securely. Do not put private uploads in Git or serve the folder as static content.
+Configure bucket quotas/usage alerts, backup/export and retention/deletion policy before public launch. Never put private uploads in Git, mobile assets, or a public bucket.
 
 ## Important before production
 

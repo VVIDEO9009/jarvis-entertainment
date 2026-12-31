@@ -190,7 +190,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
           title: const Text('Report message'),
           content: DropdownButtonFormField<String>(
             initialValue: selected,
-            decoration: const InputDecoration(labelText: 'Reason'),
+            decoration: InputDecoration(labelText: 'Reason'),
             items: reasons.entries.map((entry) => DropdownMenuItem(
               value: entry.key, child: Text(entry.value),
             )).toList(),
@@ -283,9 +283,15 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+              padding: EdgeInsets.fromLTRB(
+                14, MediaQuery.of(context).size.height < 600 ? 4 : 10,
+                14, MediaQuery.of(context).size.height < 600 ? 3 : 8,
+              ),
               child: JarvisGlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: MediaQuery.of(context).size.height < 600 ? 6 : 11,
+                ),
                 borderRadius: BorderRadius.circular(16),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,17 +357,18 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                           ),
                         )
                       : _messages.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(28),
+                          ? SingleChildScrollView(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
                                 child: JarvisGlassCard(
-                                  padding: const EdgeInsets.all(24),
+                                  padding: const EdgeInsets.all(16),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.forum_outlined, size: 44, color: Color(0xFFD8C5FF)),
-                                      const SizedBox(height: 12),
+                                      const Icon(Icons.forum_outlined, size: 36, color: Color(0xFFD8C5FF)),
+                                      const SizedBox(height: 8),
                                       Text('Conversation shuru karein',
+                                          textAlign: TextAlign.center,
                                           style: theme.textTheme.titleMedium),
                                       const SizedBox(height: 6),
                                       Text(
@@ -432,7 +439,10 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                padding: EdgeInsets.fromLTRB(
+                  12, MediaQuery.of(context).size.height < 600 ? 3 : 8,
+                  12, MediaQuery.of(context).size.height < 600 ? 4 : 12,
+                ),
                 child: JarvisGlassCard(
                   padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
                   borderRadius: BorderRadius.circular(24),
@@ -451,12 +461,14 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                           maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.newline,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Secure message likhein...',
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: MediaQuery.of(context).size.height < 600 ? 6 : 12,
+                            ),
                           ),
                         ),
                       ),

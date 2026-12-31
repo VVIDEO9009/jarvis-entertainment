@@ -64,6 +64,11 @@ def test_only_allowlisted_admin_can_view_pending_verification_media(tmp_path, mo
     db.commit()
     monkeypatch.setenv("ADMIN_USER_IDS", str(admin.id))
     monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path)
+    from app.media_storage import LocalMediaStorage
+    monkeypatch.setattr(
+        routes_portfolio, "get_media_storage",
+        lambda: LocalMediaStorage(routes_portfolio.PRIVATE_UPLOAD_DIR),
+    )
     (tmp_path / media.storage_name).write_bytes(b"private-verification-image")
     current = {"user": admin}
 

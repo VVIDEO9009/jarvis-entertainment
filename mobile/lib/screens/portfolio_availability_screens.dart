@@ -16,6 +16,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
   final _storage = AuthStorage();
   final _picker = ImagePicker();
   XFile? _selectedImage;
+  XFile? _selectedVideo;
   String _type = 'photo';
   bool _public = true;
   bool _saving = false;
@@ -28,9 +29,29 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
     if (picked != null && mounted) {
       setState(() {
         _selectedImage = picked;
+        _selectedVideo = null;
         _type = 'photo';
       });
     }
+  }
+
+  Future<void> _chooseVideo() async {
+    final picked = await _picker.pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(minutes: 5),
+    );
+    if (picked == null || !mounted) return;
+    final size = await picked.length();
+    if (size > 100 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video 100 MB se chhota hona chahiye.')),
+      );
+      return;
+    }
+    setState(() {
+      _selectedVideo = picked;
+      _selectedImage = null;
+    });
   }
 
   @override
@@ -62,6 +83,12 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
           Navigator.pop(context, true);
           return;
         }
+        mediaUrl = uploaded['media_url'] as String;
+      } else if (_selectedVideo != null) {
+        final uploaded = await _api.uploadPortfolioVideo(
+          token: token,
+          filePath: _selectedVideo!.path,
+        );
         mediaUrl = uploaded['media_url'] as String;
       }
       await _api.addPortfolioItem(
@@ -105,7 +132,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Photo gallery se upload kar sakte hain (JPEG, PNG, WEBP; max 8 MB). Video aur showreel ke liye abhi link use karein.',
+                  'Photo (8 MB) ya video/showreel (100 MB, max 5 minutes) gallery se upload karein. MP4, MOV aur WebM supported hain.',
                   style: TextStyle(color: Colors.white70, height: 1.4),
                 ),
               ],
@@ -141,13 +168,14 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                       setState(() {
                         _type = value;
                         if (value != 'photo') _selectedImage = null;
+                        if (value == 'photo') _selectedVideo = null;
                       });
                     }
                   },
                 ),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
-                  onPressed: _saving ? null : _chooseImage,
+                  onPressed: _saving ? null : (_type == 'photo' ? _chooseImage : _chooseVideo),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white38),
@@ -155,14 +183,34 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   ),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO'),
+                  icon: Icon(_type == 'photo' ? Icons.photo_library_outlined : Icons.video_library_outlined),
+                  label: Text(_type == 'photo'
+                      ? (_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO')
+                      : (_selectedVideo == null ? 'CHOOSE VIDEO / SHOWREEL' : 'CHANGE SELECTED VIDEO')),
                 ),
-                if (_selectedImage != null)
+                if (_selectedVideo != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton.icon(
+                      onPressed: _saving ? null : () => showLocalVideoPreview(
+                        context: context,
+                        title: _title.text.trim().isEmpty
+                            ? 'Showreel preview' : _title.text.trim(),
+                        filePath: _selectedVideo!.path,
+                      ),
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('PREVIEW SELECTED VIDEO'),
+                    ),
+                  ),
+                if (_selectedImage != null || _selectedVideo != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Selected: ${_selectedImage!.name}', maxLines: 2,
-                      overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFA4D9))),
+                    child: Text(
+                      'Selected: ${_selectedImage?.name ?? _selectedVideo?.name}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFFFA4D9)),
+                    ),
                   ),
                 const SizedBox(height: 14),
                 const _AuthLabel('Media Link'),
@@ -170,9 +218,10 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                   controller: _url,
                   style: const TextStyle(color: Colors.white),
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Media URL (optional if photo selected)'),
+                  decoration: const InputDecoration(labelText: 'Media URL (optional if file selected)'),
                   validator: (v) {
-                    if (_selectedImage != null && (v ?? '').trim().isEmpty) return null;
+                    if ((_selectedImage != null || _selectedVideo != null) &&
+                        (v ?? '').trim().isEmpty) return null;
                     final uri = Uri.tryParse((v ?? '').trim());
                     if (uri == null || !uri.hasScheme ||
                         (uri.scheme != 'https' && uri.scheme != 'http') ||

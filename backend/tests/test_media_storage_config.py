@@ -96,6 +96,11 @@ def _upload_test_client(tmp_path, monkeypatch):
     app.dependency_overrides[get_current_user] = lambda: current_user["user"]
     monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path / "private")
     monkeypatch.setattr(routes_portfolio, "QUARANTINE_DIR", tmp_path / "private" / "quarantine")
+    from app.media_storage import LocalMediaStorage
+    monkeypatch.setattr(
+        routes_portfolio, "get_media_storage",
+        lambda: LocalMediaStorage(routes_portfolio.PRIVATE_UPLOAD_DIR),
+    )
 
     image = BytesIO()
     Image.new("RGB", (24, 24), "white").save(image, format="PNG")

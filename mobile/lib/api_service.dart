@@ -538,6 +538,34 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> uploadPortfolioVideo({
+    required String token,
+    required String filePath,
+  }) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/api/v1/portfolio/upload-video'),
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+      final streamed = await request.send().timeout(const Duration(minutes: 10));
+      final response = await http.Response.fromStream(streamed);
+      final decoded = response.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
+      final detail = decoded['detail'];
+      throw ApiException(
+        detail is String ? detail : 'Video upload failed (${response.statusCode}).',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Video upload nahi ho paaya. Network aur video file check karein.');
+    }
+  }
+
   Future<Map<String, dynamic>> addPortfolioItem({
     required String token,
     required String title,

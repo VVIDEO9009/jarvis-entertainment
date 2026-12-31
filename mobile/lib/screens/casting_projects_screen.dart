@@ -215,10 +215,13 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
       child: Column(
         children: [
           if (widget.isArtist)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height < 600 ? 220 : 275,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
               child: JarvisGlassCard(
-                padding: const EdgeInsets.all(15),
+                padding: EdgeInsets.all(MediaQuery.sizeOf(context).height < 600 ? 10 : 15),
                 borderRadius: BorderRadius.circular(22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,15 +230,19 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       children: [
                         const Icon(Icons.tune_rounded, color: Color(0xFFD8C5FF)),
                         const SizedBox(width: 9),
-                        Text(
-                          'Find your next opportunity',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Text(
+                            'Find your next opportunity',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 13),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 7 : 13),
                     TextField(
                       controller: _query,
                       textInputAction: TextInputAction.search,
@@ -245,7 +252,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 5 : 9),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final compact = constraints.maxWidth < 390;
@@ -269,11 +276,39 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                           ),
                         ];
                         if (compact) {
-                          return Column(
+                          // Keep both short filters on one row to avoid a
+                          // vertical overflow on 320x568 phones.
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              fields[0],
-                              const SizedBox(height: 9),
-                              fields[1],
+                              Expanded(
+                                child: TextField(
+                                  controller: _category,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    labelText: 'Category',
+                                    prefixIcon: Icon(Icons.category_outlined),
+                                    prefixIconConstraints: BoxConstraints(minWidth: 34),
+                                    contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _city,
+                                  textInputAction: TextInputAction.search,
+                                  onSubmitted: (_) => _load(),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    labelText: 'City',
+                                    prefixIcon: Icon(Icons.location_city_outlined),
+                                    prefixIconConstraints: BoxConstraints(minWidth: 34),
+                                    contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                  ),
+                                ),
+                              ),
                             ],
                           );
                         }
@@ -286,7 +321,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         );
                       },
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 7 : 12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -297,8 +332,10 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                     ),
                   ],
                 ),
-              ),
-            )
+                    ),
+                  ),
+                ),
+              )
           else
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
@@ -364,11 +401,11 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         ),
                       )
                     : _projects.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
+                        ? SingleChildScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: Center(
                               child: JarvisGlassCard(
-                                padding: const EdgeInsets.all(24),
+                                padding: const EdgeInsets.all(18),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [

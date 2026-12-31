@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -31,7 +33,7 @@ Future<void> showVideoPreview({
     httpHeaders: headers ?? const <String, String>{},
   );
   try {
-    await controller.initialize();
+    await controller.initialize().timeout(const Duration(seconds: 30));
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -66,18 +68,28 @@ Future<void> showVideoPreview({
                   ),
                 ),
                 const SizedBox(height: 8),
-                IconButton.filled(
-                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
-                  onPressed: () {
-                    setDialogState(() {
-                      if (controller.value.isPlaying) {
-                        controller.pause();
-                      } else {
-                        controller.play();
-                      }
-                    });
-                  },
-                  icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                VideoProgressIndicator(
+                  controller,
+                  allowScrubbing: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.filled(
+                      tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                      onPressed: () {
+                        setDialogState(() {
+                          if (controller.value.isPlaying) {
+                            controller.pause();
+                          } else {
+                            controller.play();
+                          }
+                        });
+                      },
+                      icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -99,6 +111,78 @@ Future<void> showVideoPreview({
             ),
           ],
         ),
+      );
+    }
+  } finally {
+    await controller.dispose();
+  }
+}
+
+
+/// Plays a gallery-selected local video before it is uploaded.
+Future<void> showLocalVideoPreview({
+  required BuildContext context,
+  required String title,
+  required String filePath,
+}) async {
+  if (kIsWeb) return;
+  final controller = VideoPlayerController.file(File(filePath));
+  try {
+    await controller.initialize().timeout(const Duration(seconds: 20));
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(12),
+          child: JarvisGlassCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(title,
+                    style: Theme.of(dialogContext).textTheme.titleMedium)),
+                  IconButton(
+                    tooltip: 'Close video preview',
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ]),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio > 0
+                        ? controller.value.aspectRatio : 16 / 9,
+                    child: VideoPlayer(controller),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                IconButton.filled(
+                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                  onPressed: () {
+                    setDialogState(() {
+                      if (controller.value.isPlaying) {
+                        controller.pause();
+                      } else {
+                        controller.play();
+                      }
+                    });
+                  },
+                  icon: Icon(controller.value.isPlaying
+                      ? Icons.pause : Icons.play_arrow),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Selected video ka preview load nahi hua.')),
       );
     }
   } finally {
