@@ -3498,6 +3498,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               prefixIcon: Icon(Icons.mail_outline_rounded))),
                         ),
                         _field(_phone, 'Phone number', keyboardType: TextInputType.phone),
+                        const SizedBox(height: 12),
+                        JarvisGlassCard(
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _averageRating == null ? 'No ratings yet' : _averageRating!.toStringAsFixed(1),
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$_reviewCount completed engagement review${_reviewCount == 1 ? '' : 's'}',
+                                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         if (widget.isArtist) ...[
                           _sectionTitle(Icons.stars_rounded, 'ARTIST INFORMATION'),
                           _field(_category, 'Artist category', hint: 'Actor, Singer, Dancer...'),
