@@ -55,7 +55,12 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
         storage_name="profile-photo-test.jpg",
         mime_type="image/jpeg",
     )
-    db.add(media)
+    video_media = UploadedMedia(
+        owner_user_id=artist.id,
+        storage_name="profile-video-test.mp4",
+        mime_type="video/mp4",
+    )
+    db.add_all([media, video_media])
     db.commit()
     db.refresh(media)
     monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path)
@@ -102,6 +107,12 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
                 f"/api/v1/portfolio/uploads/{media.id}"
             )
             assert mine.json()["user"]["is_verified"] is True
+
+            # Video uploads must never be accepted as profile photos.
+            invalid_video_photo = client.put(
+                "/api/v1/profile/photo", json={"upload_id": video_media.id}
+            )
+            assert invalid_video_photo.status_code == 422
 
             # A different account cannot attach another user's uploaded image.
             current["user"] = hirer
