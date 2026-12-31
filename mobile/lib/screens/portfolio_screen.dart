@@ -334,7 +334,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         else
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final columns = constraints.maxWidth >= 760 ? 3 : 2;
+                              // Keep portfolio cards readable on compact phones;
+                              // two columns make action controls cramped below 520 px.
+                              final columns = constraints.maxWidth >= 760
+                                  ? 3
+                                  : constraints.maxWidth >= 520
+                                      ? 2
+                                      : 1;
                               return GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
@@ -343,7 +349,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                   crossAxisCount: columns,
                                   crossAxisSpacing: 10,
                                   mainAxisSpacing: 10,
-                                  childAspectRatio: .76,
+                                  childAspectRatio: columns == 1 ? 1.15 : .76,
                                 ),
                                 itemBuilder: (context, index) {
                                   final item = visibleItems[index];
