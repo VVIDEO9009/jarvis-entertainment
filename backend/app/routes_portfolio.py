@@ -21,6 +21,7 @@ from .media_storage import MediaStorageError, get_media_storage
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {"JPEG": ("image/jpeg", ".jpg"), "PNG": ("image/png", ".png"), "WEBP": ("image/webp", ".webp")}
 PRIVATE_UPLOAD_DIR = Path(
     os.getenv(
@@ -195,7 +196,7 @@ async def upload_portfolio_video(
 ):
     """Store a bounded, signature-checked video privately for an artist."""
     require_artist(user)
-    max_bytes = 100 * 1024 * 1024
+    max_bytes = MAX_VIDEO_BYTES
     data = await file.read(max_bytes + 1)
     await file.close()
     if not data:
