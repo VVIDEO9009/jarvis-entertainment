@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .ai_engine import profile_coaching, score_artist_for_project
+from .ai_provider import enhance_casting_matches
 from .database import get_db
 from .dependencies import get_current_user
 from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
@@ -13,6 +14,10 @@ router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
 @router.get("/recommendations")
 def artist_recommendations(
     limit: int = Query(default=20, ge=1, le=50),
+    use_external_ai: bool = Query(
+        default=False,
+        description="Opt in to privacy-minimized external AI reranking for this request only.",
+    ),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -50,15 +55,53 @@ def artist_recommendations(
             "match_score": score,
             "reasons": reasons,
         })
+
+    engine = "jarvis-local-match-v1"
+    provider_enhanced = False
+    if use_external_ai and results:
+        ranked = enhance_casting_matches(
+            context={
+                "casting_category": profile.category if profile else "",
+                "casting_city": profile.city if profile else "",
+            },
+            candidates=[
+                {
+                    "candidate_ref": index,
+                    "artist_category": profile.category if profile else "",
+                    "artist_city": profile.city if profile else "",
+                    "portfolio_count": portfolio_count,
+                    "casting_title": item["project"]["title"],
+                    "casting_category": item["project"]["category"],
+                    "casting_city": item["project"]["city"],
+                }
+                for index, item in enumerate(results)
+            ],
+        )
+        if ranked:
+            for match in ranked:
+                item = results[match["candidate_ref"]]
+                item["match_score"] = match["score"]
+                item["reasons"] = match["reasons"]
+            engine = "jarvis-provider-assisted-match-v1"
+            provider_enhanced = True
+
     results.sort(key=lambda item: (item["match_score"], item["project"]["id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "recommendations": results[:limit],
-            "notice": "AI-assisted suggestions only. Artists should review each casting before applying."}
+    return {
+        "engine": engine,
+        "provider_enhanced": provider_enhanced,
+        "recommendations": results[:limit],
+        "notice": "Suggestions are advisory only. Artists should review each casting before applying.",
+    }
 
 
 @router.get("/projects/{project_id}/matches")
 def hirer_artist_matches(
     project_id: int,
     limit: int = Query(default=30, ge=1, le=50),
+    use_external_ai: bool = Query(
+        default=False,
+        description="Opt in to privacy-minimized external AI reranking for this request only.",
+    ),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -113,9 +156,41 @@ def hirer_artist_matches(
             "match_score": score,
             "reasons": reasons,
         })
+
+    engine = "jarvis-local-match-v1"
+    provider_enhanced = False
+    if use_external_ai and results:
+        ranked = enhance_casting_matches(
+            context={
+                "casting_title": project.title,
+                "casting_category": project.category,
+                "casting_city": project.city,
+            },
+            candidates=[
+                {
+                    "candidate_ref": index,
+                    "artist_category": item["category"],
+                    "artist_city": item["city"],
+                    "portfolio_count": portfolio_counts.get(item["artist_user_id"], 0),
+                }
+                for index, item in enumerate(results)
+            ],
+        )
+        if ranked:
+            for match in ranked:
+                item = results[match["candidate_ref"]]
+                item["match_score"] = match["score"]
+                item["reasons"] = match["reasons"]
+            engine = "jarvis-provider-assisted-match-v1"
+            provider_enhanced = True
+
     results.sort(key=lambda item: (item["match_score"], item["artist_user_id"]), reverse=True)
-    return {"engine": "jarvis-local-match-v1", "matches": results[:limit],
-            "notice": "Recommendations do not make hiring decisions. Hirer must review artists fairly."}
+    return {
+        "engine": engine,
+        "provider_enhanced": provider_enhanced,
+        "matches": results[:limit],
+        "notice": "Recommendations are advisory only. Hirers must review artists fairly and make all decisions themselves.",
+    }
 
 
 @router.get("/profile-coach")
@@ -135,9 +210,9 @@ def get_profile_coaching(
             portfolio_count=count,
         )
         return {"engine": "jarvis-local-coach-v1", "tips": tips}
-    hirer = db.query(HirerProfile).filter_by(
-        user_id=user.id
-    ).first()
+    if user.role != "hirer":
+        raise HTTPException(status_code=403, detail="Artist or hirer account required.")
+    hirer = db.query(HirerProfile).filter_by(user_id=user.id).first()
     tips = profile_coaching(
         role="hirer", category=None, city=None, portfolio_count=0,
         organization_name=hirer.organization_name if hirer else None,

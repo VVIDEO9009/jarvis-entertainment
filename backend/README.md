@@ -168,3 +168,10 @@ Authenticated users can read an artist's follower/fan summary at `GET /api/v1/pr
 - `GET /api/v1/wallet/transactions?limit=25&offset=0` — returns that user's paginated transaction history.
 
 The balance includes posted ledger entries only. Ledger transaction rows are protected by append-only database guards and constrained status transitions. There is no client-facing credit/debit endpoint, Add Money, withdrawal, payment-provider integration, or live money movement. Do not manually insert posted transactions or treat this foundation as a production payment system.
+
+ 
+## Optional AI casting-match assistance
+
+The app's deterministic, explainable local matching remains the default and works without an external AI service. An OpenAI-compatible provider can optionally rerank casting recommendations only when the operator configures `AI_API_KEY` and `AI_MODEL` and the signed-in user explicitly opts in for an individual request using `use_external_ai=true` on either `GET /api/v1/ai/recommendations` or `GET /api/v1/ai/projects/{project_id}/matches`.
+
+The optional provider receives only job-relevant category, city, casting title, and public portfolio sample-count fields. It does not receive names, account IDs, email addresses, phone numbers, photos, biographies, free-form casting briefs, application messages, or other contact details. Provider calls require HTTPS for remote hosts, disable redirects, use short timeouts, validate candidate references and scores, and fall back to local scores on any provider error. Do not put provider credentials in the mobile app or Git; configure them only in the backend secret manager. Suggestions are advisory and never select, reject, or hire an artist.
