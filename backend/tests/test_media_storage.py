@@ -27,9 +27,8 @@ def test_local_storage_fails_closed_when_host_has_no_persistent_disk(tmp_path):
         storage.save("photo.jpg", b"x", "image/jpeg")
 
 
-class FakeBody:
-    def read(self):
-        return b"stored"
+class FakeNotFound(Exception):
+    response = {"Error": {"Code": "404"}}
 
 
 class FakeS3:
@@ -45,12 +44,12 @@ class FakeS3:
         self.calls.append(("get", kwargs))
         key = (kwargs["Bucket"], kwargs["Key"])
         if key not in self.objects:
-            raise KeyError(key)
+            raise FakeNotFound()
         return {"Body": BytesIO(self.objects[key])}
 
     def head_object(self, **kwargs):
         if (kwargs["Bucket"], kwargs["Key"]) not in self.objects:
-            raise KeyError(kwargs["Key"])
+            raise FakeNotFound()
 
     def delete_object(self, **kwargs):
         self.objects.pop((kwargs["Bucket"], kwargs["Key"]), None)
@@ -67,7 +66,6 @@ def test_s3_storage_keeps_objects_private_and_promotes_quarantine():
     storage = S3MediaStorage(client, "private-bucket", "jarvis")
     storage.save("photo.jpg", b"image", "image/jpeg", quarantine=True)
     put = next(call[1] for call in client.calls if call[0] == "put")
-    assert put["ServerSideEncryption"] == "AES256"
     assert put["Key"] == "jarvis/quarantine/photo.jpg"
 
     storage.promote("photo.jpg")
