@@ -58,13 +58,15 @@ Future<void> showVideoPreview({
                     ),
                   ],
                 ),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AspectRatio(
-                    aspectRatio: controller.value.aspectRatio > 0
-                        ? controller.value.aspectRatio
-                        : 16 / 9,
-                    child: VideoPlayer(controller),
+                Flexible(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: AspectRatio(
+                      aspectRatio: controller.value.aspectRatio > 0
+                          ? controller.value.aspectRatio
+                          : 16 / 9,
+                      child: VideoPlayer(controller),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -150,12 +152,14 @@ Future<void> showLocalVideoPreview({
                     icon: const Icon(Icons.close),
                   ),
                 ]),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AspectRatio(
-                    aspectRatio: controller.value.aspectRatio > 0
-                        ? controller.value.aspectRatio : 16 / 9,
-                    child: VideoPlayer(controller),
+                Flexible(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: AspectRatio(
+                      aspectRatio: controller.value.aspectRatio > 0
+                          ? controller.value.aspectRatio : 16 / 9,
+                      child: VideoPlayer(controller),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
