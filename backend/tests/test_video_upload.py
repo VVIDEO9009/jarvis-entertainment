@@ -157,3 +157,100 @@ def test_only_artists_can_upload_portfolio_video():
             assert response.status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+
+def test_video_upload_rejects_unsupported_declared_format(tmp_path, monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    artist = User(
+        full_name="Unsupported Format Artist",
+        email="unsupported-video@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    with testing_session() as setup_db:
+        setup_db.add(artist)
+        setup_db.commit()
+        setup_db.refresh(artist)
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr(
+        routes_portfolio,
+        "get_media_storage",
+        lambda: LocalMediaStorage(tmp_path / "private"),
+    )
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: artist
+    valid_mp4_header = b"\\x00\\x00\\x00\\x18ftypisom" + b"test-payload"
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/portfolio/upload-video",
+                files={"file": ("showreel.avi", valid_mp4_header, "video/x-msvideo")},
+            )
+            assert response.status_code == 415
+            assert "MP4, MOV, or WebM" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_video_upload_rejects_invalid_webm_signature(tmp_path, monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    artist = User(
+        full_name="Invalid WebM Artist",
+        email="invalid-webm@example.test",
+        password_hash="test-hash",
+        role="artist",
+        is_active=True,
+    )
+    with testing_session() as setup_db:
+        setup_db.add(artist)
+        setup_db.commit()
+        setup_db.refresh(artist)
+
+    def override_db():
+        session = testing_session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    monkeypatch.setattr(
+        routes_portfolio,
+        "get_media_storage",
+        lambda: LocalMediaStorage(tmp_path / "private"),
+    )
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: artist
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/portfolio/upload-video",
+                files={"file": ("fake.webm", b"not-an-ebml-container", "video/webm")},
+            )
+            assert response.status_code == 415
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
