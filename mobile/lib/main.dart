@@ -1881,7 +1881,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         IconButton(onPressed: _logout, tooltip: 'Logout', icon: const Icon(Icons.logout)),
       ],
     ),
-    body: _loading
+    body: JarvisGlassBackdrop(
+      child: _loading
       ? const Center(child: CircularProgressIndicator())
       : _error != null
         ? Center(child: Padding(
@@ -1897,6 +1898,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                JarvisGlassCard(
+                  padding: const EdgeInsets.all(18),
+                  borderRadius: 22,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: const Color(0x3327D7C4),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: const Icon(Icons.admin_panel_settings_outlined, size: 26),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Admin workspace',
+                              style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 3),
+                            Text('Platform health, safety reviews aur account controls',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.shield_outlined, color: Color(0xFF9BE7D9)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Text('Platform Overview', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -2236,6 +2269,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
+      ),
   );
 }
 
