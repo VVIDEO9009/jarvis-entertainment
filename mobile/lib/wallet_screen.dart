@@ -4,15 +4,18 @@ import 'api_service.dart';
 import 'auth_storage.dart';
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key});
+  const WalletScreen({super.key, this.api, this.storage});
+
+  final ApiService? api;
+  final AuthStorage? storage;
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();
 }
 
 class _WalletScreenState extends State<WalletScreen> {
-  final _api = ApiService();
-  final _storage = AuthStorage();
+  late final ApiService _api = widget.api ?? ApiService();
+  late final AuthStorage _storage = widget.storage ?? AuthStorage();
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _wallet;
