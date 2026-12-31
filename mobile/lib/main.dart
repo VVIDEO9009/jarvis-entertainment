@@ -9,6 +9,7 @@ import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
 import 'wallet_screen.dart';
+import 'glass_ui.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
@@ -4334,48 +4335,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 
-
-class JarvisGlassBackdrop extends StatelessWidget {
-  const JarvisGlassBackdrop({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF111827), Color(0xFF172554), Color(0xFF0F172A)],
-      ),
-    ),
-    child: SizedBox(
-      width: double.infinity,
-      height: double.infinity,
-      child: child,
-    ),
-  );
-}
-
-class JarvisGlassCard extends StatelessWidget {
-  const JarvisGlassCard({super.key, required this.child, this.padding, this.borderRadius, this.margin});
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-  final BorderRadiusGeometry? borderRadius;
-  final EdgeInsetsGeometry? margin;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: padding ?? const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .075),
-      borderRadius: borderRadius ?? BorderRadius.circular(18),
-      border: Border.all(color: Colors.white24),
-      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))],
-    ),
-    child: child,
-  );
-}
 
 class HirerVerificationScreen extends StatefulWidget {
   const HirerVerificationScreen({super.key});
