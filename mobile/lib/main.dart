@@ -539,23 +539,6 @@ Future<void> _resendVerification() async {
                       onPressed: _loading ? null : _login,
                     ),
                     TextButton(onPressed: _loading ? null : _resendVerification, child: const Text('Email verify nahi hua? Resend code', style: TextStyle(color: Color(0xFFFFA4D9)))),
-                    const SizedBox(height: 24),
-                    Row(children: [
-                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('OR', style: TextStyle(color: Colors.white.withOpacity(.65))),
-                      ),
-                      Expanded(child: Divider(color: Colors.white.withOpacity(.25))),
-                    ]),
-                    const SizedBox(height: 18),
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      _SocialStub(icon: Icons.g_mobiledata, label: 'Google'),
-                      const SizedBox(width: 12),
-                      _SocialStub(icon: Icons.facebook, label: 'Facebook'),
-                      const SizedBox(width: 12),
-                      _SocialStub(icon: Icons.camera_alt_outlined, label: 'Instagram'),
-                    ]),
                     const SizedBox(height: 22),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -7364,22 +7347,4 @@ class _GradientAuthButton extends StatelessWidget {
   );
 }
 
-class _SocialStub extends StatelessWidget {
-  const _SocialStub({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: '$label sign-in integration coming later',
-    child: Container(
-      width: 48, height: 48,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(.18)),
-      ),
-      child: Icon(icon, color: Colors.white, size: 27),
-    ),
-  );
-}
 
