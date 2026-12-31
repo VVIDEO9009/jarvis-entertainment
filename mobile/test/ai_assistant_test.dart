@@ -84,6 +84,8 @@ void main() {
     expect(find.text('Recommended Casting'), findsOneWidget);
     expect(find.text('Short film actor'), findsOneWidget);
     expect(find.text('AI Audition Preparation'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Prepare audition plan'), find.byType(ListView), const Offset(0, -400));
     expect(find.text('Prepare audition plan'), findsOneWidget);
   });
 
@@ -95,8 +97,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).last, 'Perform a short monologue');
-    await tester.ensureVisible(find.text('Prepare audition plan'));
+    final briefField = find.byWidgetPredicate((widget) =>
+      widget is TextField && widget.decoration?.labelText == 'Audition brief (optional)');
+    await tester.dragUntilVisible(briefField, find.byType(ListView), const Offset(0, -400));
+    await tester.enterText(briefField, 'Perform a short monologue');
+    await tester.dragUntilVisible(
+      find.text('Prepare audition plan'), find.byType(ListView), const Offset(0, -400));
     await tester.tap(find.text('Prepare audition plan'));
     await tester.pumpAndSettle();
 
@@ -131,7 +137,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Prepare audition plan'));
+    await tester.dragUntilVisible(
+      find.text('Prepare audition plan'), find.byType(ListView), const Offset(0, -400));
     await tester.tap(find.text('Prepare audition plan'));
     await tester.pumpAndSettle();
 
