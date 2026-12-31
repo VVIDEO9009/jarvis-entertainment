@@ -33,9 +33,9 @@ def _provider_settings() -> tuple[str, str, str] | None:
 def _safe_public_text(value: object, limit: int) -> str:
     """Bound public labels and remove obvious contact details before external processing."""
     text = " ".join(str(value or "").split())
-    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[redacted]", text, flags=re.I)
-    text = re.sub(r"(?<!\\w)(?:\\+?\\d[\\d .()\\-]{7,}\\d)(?!\\w)", "[redacted]", text)
-    text = re.sub(r"https?://\\S+|www\\.\\S+", "[redacted]", text, flags=re.I)
+    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", text, flags=re.I)
+    text = re.sub(r"(?<!\w)(?:\+?\d[\d .()\-]{7,}\d)(?!\w)", "[redacted]", text)
+    text = re.sub(r"https?://\S+|www\.\S+", "[redacted]", text, flags=re.I)
     return text[:limit]
 
 
