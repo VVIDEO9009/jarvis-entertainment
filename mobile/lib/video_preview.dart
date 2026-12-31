@@ -66,18 +66,28 @@ Future<void> showVideoPreview({
                   ),
                 ),
                 const SizedBox(height: 8),
-                IconButton.filled(
-                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
-                  onPressed: () {
-                    setDialogState(() {
-                      if (controller.value.isPlaying) {
-                        controller.pause();
-                      } else {
-                        controller.play();
-                      }
-                    });
-                  },
-                  icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                VideoProgressIndicator(
+                  controller,
+                  allowScrubbing: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.filled(
+                      tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                      onPressed: () {
+                        setDialogState(() {
+                          if (controller.value.isPlaying) {
+                            controller.pause();
+                          } else {
+                            controller.play();
+                          }
+                        });
+                      },
+                      icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                    ),
+                  ],
                 ),
               ],
             ),
