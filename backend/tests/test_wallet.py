@@ -34,21 +34,25 @@ def _setup_wallet_test(monkeypatch):
         finally:
             session.close()
 
+    previous_get_db_override = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = override_db
     client = TestClient(app)
     headers = {key: {"Authorization": f"Bearer {value}"} for key, value in tokens.items()}
-    return client, engine, testing_session, ids, headers
+    return client, engine, testing_session, ids, headers, previous_get_db_override
 
 
-def _cleanup_wallet_test(client, engine):
-    app.dependency_overrides.clear()
+def _cleanup_wallet_test(client, engine, previous_get_db_override):
+    if previous_get_db_override is None:
+        app.dependency_overrides.pop(get_db, None)
+    else:
+        app.dependency_overrides[get_db] = previous_get_db_override
     client.close()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
 
 
 def test_wallet_is_created_for_authenticated_user_and_balance_starts_at_zero(monkeypatch):
-    client, engine, sessions, ids, headers = _setup_wallet_test(monkeypatch)
+    client, engine, sessions, ids, headers, previous_get_db_override = _setup_wallet_test(monkeypatch)
     try:
         response = client.get("/api/v1/wallet", headers=headers["artist"])
         assert response.status_code == 200
@@ -60,7 +64,7 @@ def test_wallet_is_created_for_authenticated_user_and_balance_starts_at_zero(mon
         finally:
             verify.close()
     finally:
-        _cleanup_wallet_test(client, engine)
+        _cleanup_wallet_test(client, engine, previous_get_db_override)
 
 
 def test_wallet_balance_counts_only_posted_transactions_and_is_owner_scoped(monkeypatch):
@@ -95,7 +99,7 @@ def test_wallet_balance_counts_only_posted_transactions_and_is_owner_scoped(monk
 
 
 def test_wallet_transactions_enforce_safe_pagination_and_authentication(monkeypatch):
-    client, engine, _, _, headers = _setup_wallet_test(monkeypatch)
+    client, engine, _, _, headers, previous_get_db_override = _setup_wallet_test(monkeypatch)
     try:
         assert client.get("/api/v1/wallet/transactions").status_code == 401
         assert client.get("/api/v1/wallet/transactions?limit=101", headers=headers["artist"]).status_code == 422
