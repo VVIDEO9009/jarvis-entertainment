@@ -188,6 +188,20 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                       ? (_selectedImage == null ? 'CHOOSE PHOTO FROM GALLERY' : 'CHANGE SELECTED PHOTO')
                       : (_selectedVideo == null ? 'CHOOSE VIDEO / SHOWREEL' : 'CHANGE SELECTED VIDEO')),
                 ),
+                if (_selectedVideo != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton.icon(
+                      onPressed: _saving ? null : () => showLocalVideoPreview(
+                        context: context,
+                        title: _title.text.trim().isEmpty
+                            ? 'Showreel preview' : _title.text.trim(),
+                        filePath: _selectedVideo!.path,
+                      ),
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('PREVIEW SELECTED VIDEO'),
+                    ),
+                  ),
                 if (_selectedImage != null || _selectedVideo != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
