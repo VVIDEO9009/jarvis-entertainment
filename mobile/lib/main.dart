@@ -1529,7 +1529,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 }
 
 
-class AdminDashboardScreen extends StatefulWidget { extends StatefulWidget {
+class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
