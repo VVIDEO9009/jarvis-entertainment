@@ -283,9 +283,15 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+              padding: EdgeInsets.fromLTRB(
+                14, MediaQuery.of(context).size.height < 600 ? 4 : 10,
+                14, MediaQuery.of(context).size.height < 600 ? 3 : 8,
+              ),
               child: JarvisGlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: MediaQuery.of(context).size.height < 600 ? 6 : 11,
+                ),
                 borderRadius: BorderRadius.circular(16),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,7 +439,10 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                padding: EdgeInsets.fromLTRB(
+                  12, MediaQuery.of(context).size.height < 600 ? 3 : 8,
+                  12, MediaQuery.of(context).size.height < 600 ? 4 : 12,
+                ),
                 child: JarvisGlassCard(
                   padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
                   borderRadius: BorderRadius.circular(24),
@@ -457,7 +466,9 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: MediaQuery.of(context).size.height < 600 ? 6 : 12,
+                            ),
                           ),
                         ),
                       ),
