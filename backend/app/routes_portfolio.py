@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import or_
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
@@ -16,6 +16,7 @@ from .dependencies import get_current_user
 from .admin_security import get_admin_user
 from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PhotoVerification, PortfolioImageReview, PortfolioItem, UploadedMedia, User, UserProfilePhoto
 from .image_safety import scan_image_for_contact_data
+from .media_storage import MediaStorageError, get_media_storage
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
 
@@ -119,11 +120,9 @@ async def upload_portfolio_image(
         )
     if contact_findings:
         storage_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_FORMATS[image_format][1]}"
-        QUARANTINE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        destination = QUARANTINE_DIR / storage_name
+        storage = get_media_storage()
         try:
-            destination.write_bytes(data)
-            destination.chmod(0o600)
+            storage.save(storage_name, data, ALLOWED_IMAGE_FORMATS[image_format][0], quarantine=True)
             review = PortfolioImageReview(
                 owner_user_id=user.id,
                 storage_name=storage_name,
@@ -136,7 +135,7 @@ async def upload_portfolio_image(
             db.refresh(review)
         except Exception:
             db.rollback()
-            destination.unlink(missing_ok=True)
+            storage.delete(storage_name, quarantine=True)
             raise
         return JSONResponse(
             status_code=status.HTTP_202_ACCEPTED,
@@ -150,11 +149,9 @@ async def upload_portfolio_image(
 
     mime_type, extension = ALLOWED_IMAGE_FORMATS[image_format]
     storage_name = f"{uuid.uuid4().hex}{extension}"
-    PRIVATE_UPLOAD_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    destination = PRIVATE_UPLOAD_DIR / storage_name
+    storage = get_media_storage()
     try:
-        destination.write_bytes(data)
-        destination.chmod(0o600)
+        storage.save(storage_name, data, mime_type)
         record = UploadedMedia(
             owner_user_id=user.id,
             storage_name=storage_name,
@@ -165,7 +162,7 @@ async def upload_portfolio_image(
         db.refresh(record)
     except Exception:
         db.rollback()
-        destination.unlink(missing_ok=True)
+        storage.delete(storage_name)
         raise
 
     media_url = str(request.base_url).rstrip("/") + f"/api/v1/portfolio/uploads/{record.id}"
@@ -247,10 +244,14 @@ def get_private_upload(
         path = _safe_media_path(record.storage_name)
     except ValueError:
         raise HTTPException(status_code=404, detail="Image file is unavailable.")
-    if not path.is_file():
+    try:
+        media_data = get_media_storage().read(record.storage_name)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Image file is unavailable.")
-    return FileResponse(
-        path,
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
+    return Response(
+        content=media_data,
         media_type=record.mime_type,
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
