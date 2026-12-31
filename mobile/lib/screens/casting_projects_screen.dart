@@ -216,7 +216,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
         children: [
           if (widget.isArtist)
             SizedBox(
-              height: MediaQuery.sizeOf(context).height < 600 ? 245 : 275,
+              height: MediaQuery.sizeOf(context).height < 600 ? 220 : 275,
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
