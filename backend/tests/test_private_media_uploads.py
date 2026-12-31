@@ -1,6 +1,5 @@
 """Regression coverage for private portfolio media upload and access controls."""
 from io import BytesIO
-from pathlib import Path
 
 from fastapi.testclient import TestClient
 from PIL import Image
