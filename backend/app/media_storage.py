@@ -147,7 +147,6 @@ class S3MediaStorage:
                 Key=destination,
                 CopySource={"Bucket": self.bucket, "Key": source},
                 MetadataDirective="COPY",
-                ServerSideEncryption="AES256",
             )
             self.client.delete_object(Bucket=self.bucket, Key=source)
         except Exception as exc:
