@@ -513,3 +513,55 @@ def cancel_audition(
         db.commit()
         db.refresh(invitation)
     return invitation
+
+
+class AuditionInvitationResponseUpdate(BaseModel):
+    response: str = Field(pattern="^(accepted|declined)$")
+
+
+def respond_to_audition_invitation(
+    project_id: int,
+    application_id: int,
+    payload: AuditionInvitationResponseUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    project = db.query(CastingProject).filter_by(id=project_id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Casting project not found.")
+    application = db.query(CastingApplication).filter_by(
+        id=application_id, project_id=project_id, artist_user_id=user.id
+    ).first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    invitation = (
+        db.query(AuditionInvitation)
+        .filter_by(application_id=application_id)
+        .with_for_update()
+        .first()
+    )
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Audition invitation not found.")
+    if invitation.status == payload.response:
+        return invitation
+    if invitation.status != "scheduled":
+        raise HTTPException(
+            status_code=409,
+            detail="This audition invitation has already been responded to or cancelled.",
+        )
+    invitation.status = payload.response
+    notification = create_notification(
+        db,
+        user_id=project.hirer_user_id,
+        title=f"Artist {payload.response} the audition",
+        body=f"{user.full_name} {payload.response} the audition invitation for {project.title}.",
+        kind="audition",
+        # The hirer needs the project applicants view for this response.
+        related_type="casting_project",
+        related_id=project.id,
+    )
+    db.commit()
+    db.refresh(invitation)
+    return invitation
