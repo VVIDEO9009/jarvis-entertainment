@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -3337,6 +3338,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _languages = TextEditingController();
   final _api = ApiService();
   final _storage = AuthStorage();
+  final _picker = ImagePicker();
+  XFile? _selectedProfilePhoto;
+  Uint8List? _selectedProfilePhotoBytes;
+  String? _profilePhotoUrl;
+  String? _profilePhotoToken;
   bool _loading = true;
   bool _saving = false;
   bool _profilePublic = true;
@@ -3372,6 +3378,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
       final data = await _api.getMyProfile(token);
       final user = data['user'] as Map<String, dynamic>;
+      _profilePhotoToken = token;
+      _profilePhotoUrl = user['profile_photo_url'] as String?;
       _name.text = user['full_name'] as String? ?? '';
       _email = user['email'] as String?;
       _phone.text = user['phone'] as String? ?? '';
@@ -3441,6 +3449,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           organizationType: _organizationType.text,
         );
       }
+      if (_selectedProfilePhoto != null) {
+        final uploaded = await _api.uploadPortfolioImage(
+          token: token,
+          filePath: _selectedProfilePhoto!.path,
+        );
+        if (uploaded['status'] == 'pending_review') {
+          throw ApiException(
+            'Photo safety review mein bheji gayi hai. Approval ke baad ise profile photo set karein.',
+          );
+        }
+        final uploadId = uploaded['upload_id'] as int;
+        final photo = await _api.updateProfilePhoto(token: token, uploadId: uploadId);
+        _profilePhotoUrl = photo['profile_photo_url'] as String?;
+        _selectedProfilePhoto = null;
+        _selectedProfilePhotoBytes = null;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile successfully update ho gayi.')),
@@ -3451,6 +3475,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _chooseProfilePhoto() async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 88,
+      maxWidth: 1600,
+      maxHeight: 1600,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _selectedProfilePhoto = picked;
+      _selectedProfilePhotoBytes = bytes;
+    });
   }
 
   Widget _sectionTitle(IconData icon, String label) => Padding(
@@ -3500,15 +3540,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   _FrostedPanel(
                     child: Row(children: [
-                      Container(
-                        width: 56, height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
-                          border: Border.all(color: Colors.white38)),
-                        child: Icon(widget.isArtist ? Icons.person_rounded
-                          : Icons.business_rounded, color: Colors.white, size: 28),
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: const Color(0xFF875BFF),
+                        backgroundImage: _selectedProfilePhotoBytes != null
+                            ? MemoryImage(_selectedProfilePhotoBytes!)
+                            : (_profilePhotoUrl != null && _profilePhotoToken != null
+                                ? NetworkImage(
+                                    '${ApiService.baseUrl}$_profilePhotoUrl',
+                                    headers: {'Authorization': 'Bearer $_profilePhotoToken'},
+                                  )
+                                : null),
+                        child: _selectedProfilePhotoBytes == null && _profilePhotoUrl == null
+                            ? Icon(widget.isArtist ? Icons.person_rounded
+                                : Icons.business_rounded, color: Colors.white, size: 28)
+                            : null,
                       ),
                       const SizedBox(width: 14),
                       Expanded(child: Column(
@@ -3527,6 +3573,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       )),
                     ]),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : _chooseProfilePhoto,
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(_selectedProfilePhotoBytes != null
+                            ? 'Photo selected — save profile'
+                            : (_profilePhotoUrl == null ? 'Add profile photo' : 'Change profile photo')),
+                      ),
+                    ),
                   ),
                   _FrostedPanel(
                     child: Column(
