@@ -216,6 +216,8 @@ def update_managed_user_status(
         raise HTTPException(status_code=409, detail="Account already has the requested status.")
 
     target.is_active = payload.is_active
+    # Invalidate all previously issued access tokens on every account status change.
+    target.token_version += 1
     db.add(AdminAccountAction(
         admin_user_id=admin.id,
         target_user_id=target.id,
