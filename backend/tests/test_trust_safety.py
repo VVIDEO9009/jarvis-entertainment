@@ -144,6 +144,70 @@ def test_hirer_verification_requires_hirer_and_manual_admin_approval(monkeypatch
         _cleanup(client, engine)
 
 
+
+
+def test_hirer_verified_badge_is_consistent_across_owned_project_responses(monkeypatch):
+    client, engine, ids, headers = _setup(monkeypatch)
+    try:
+        payload = {
+            "organization_name": "JARVIS Casting Studio",
+            "organization_type": "Production company",
+            "website_url": "https://studio.example.test",
+            "public_reference": "Public company registration listing",
+        }
+        submitted = client.post(
+            "/api/v1/hirer-verification", headers=headers["hirer"], json=payload
+        )
+        assert submitted.status_code == 201
+        verification_id = submitted.json()["id"]
+        approved = client.patch(
+            f"/api/v1/admin/hirer-verifications/{verification_id}",
+            headers=headers["admin"],
+            json={"decision": "approved", "review_note": "Public information checked."},
+        )
+        assert approved.status_code == 200
+
+        created = client.post(
+            "/api/v1/casting-projects",
+            headers=headers["hirer"],
+            json={
+                "title": "Verified casting project",
+                "category": "Actor",
+                "description": "A verified hirer is creating this casting project.",
+                "city": "Ayodhya",
+            },
+        )
+        assert created.status_code == 201
+        project_id = created.json()["id"]
+        assert created.json()["hirer_verified"] is True
+
+        mine = client.get("/api/v1/casting-projects/mine", headers=headers["hirer"])
+        assert mine.status_code == 200
+        assert mine.json()
+        assert all(item["hirer_verified"] is True for item in mine.json())
+
+        updated = client.put(
+            f"/api/v1/casting-projects/{project_id}",
+            headers=headers["hirer"],
+            json={
+                "title": "Updated verified casting",
+                "category": "Actor",
+                "description": "The updated project remains owned by a verified hirer.",
+                "city": "Lucknow",
+            },
+        )
+        assert updated.status_code == 200
+        assert updated.json()["hirer_verified"] is True
+
+        closed = client.patch(
+            f"/api/v1/casting-projects/{project_id}/close",
+            headers=headers["hirer"],
+        )
+        assert closed.status_code == 200
+        assert closed.json()["hirer_verified"] is True
+    finally:
+        _cleanup(client, engine)
+
 def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch):
     client, engine, ids, headers = _setup(monkeypatch)
     payload = {"reason": "suspicious_payment", "details": "Listing requests an advance fee."}

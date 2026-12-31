@@ -50,6 +50,28 @@ def require_hirer(user: User) -> None:
         raise HTTPException(status_code=403, detail="Hirer account required.")
 
 
+def _casting_project_responses(
+    db: Session, projects: list[CastingProject]
+) -> list[CastingProjectResponse]:
+    """Include the same current verification badge on every project response."""
+    if not projects:
+        return []
+    hirer_ids = {project.hirer_user_id for project in projects}
+    verified_ids = {
+        row.hirer_user_id
+        for row in db.query(HirerOrganizationVerification.hirer_user_id).filter(
+            HirerOrganizationVerification.hirer_user_id.in_(hirer_ids),
+            HirerOrganizationVerification.status == "approved",
+        ).all()
+    }
+    return [
+        CastingProjectResponse.model_validate(project).model_copy(
+            update={"hirer_verified": project.hirer_user_id in verified_ids}
+        )
+        for project in projects
+    ]
+
+
 def validate_deadline(deadline: datetime | None) -> None:
     if deadline is not None:
         if deadline.tzinfo is None:
@@ -81,7 +103,7 @@ def create_casting_project(
     db.add(project)
     db.commit()
     db.refresh(project)
-    return project
+    return _casting_project_responses(db, [project])[0]
 
 
 @router.get("/mine", response_model=list[CastingProjectResponse])
@@ -90,12 +112,13 @@ def list_my_casting_projects(
     db: Session = Depends(get_db),
 ):
     require_hirer(user)
-    return (
+    projects = (
         db.query(CastingProject)
         .filter(CastingProject.hirer_user_id == user.id)
         .order_by(CastingProject.id.desc())
         .all()
     )
+    return _casting_project_responses(db, projects)
 
 
 @router.get("/open", response_model=list[CastingProjectResponse])
@@ -122,21 +145,7 @@ def browse_open_casting_projects(
     if city and city.strip():
         query = query.filter(CastingProject.city.ilike("%" + city.strip() + "%"))
     projects = query.order_by(CastingProject.id.desc()).offset(offset).limit(limit).all()
-    if not projects:
-        return []
-    hirer_ids = {project.hirer_user_id for project in projects}
-    verified_ids = {
-        row.hirer_user_id
-        for row in db.query(HirerOrganizationVerification.hirer_user_id).filter(
-            HirerOrganizationVerification.hirer_user_id.in_(hirer_ids),
-            HirerOrganizationVerification.status == "approved",
-        ).all()
-    }
-    return [
-        {**{column.name: getattr(project, column.name) for column in CastingProject.__table__.columns},
-         "hirer_verified": project.hirer_user_id in verified_ids}
-        for project in projects
-    ]
+    return _casting_project_responses(db, projects)
 
 
 @router.put("/{project_id}", response_model=CastingProjectResponse)
@@ -163,7 +172,7 @@ def update_casting_project(
     project.status = payload.status
     db.commit()
     db.refresh(project)
-    return project
+    return _casting_project_responses(db, [project])[0]
 
 
 @router.patch("/{project_id}/close", response_model=CastingProjectResponse)
@@ -179,7 +188,7 @@ def close_casting_project(
     project.status = "closed"
     db.commit()
     db.refresh(project)
-    return project
+    return _casting_project_responses(db, [project])[0]
 
 
 class CastingApplicationCreate(BaseModel):
