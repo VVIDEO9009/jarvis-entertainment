@@ -221,7 +221,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
               child: JarvisGlassCard(
-                padding: const EdgeInsets.all(15),
+                padding: EdgeInsets.all(MediaQuery.sizeOf(context).height < 600 ? 10 : 15),
                 borderRadius: BorderRadius.circular(22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,7 +242,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 13),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 7 : 13),
                     TextField(
                       controller: _query,
                       textInputAction: TextInputAction.search,
@@ -252,7 +252,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         prefixIcon: Icon(Icons.search_rounded),
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 5 : 9),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final compact = constraints.maxWidth < 390;
@@ -293,7 +293,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         );
                       },
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: MediaQuery.sizeOf(context).height < 600 ? 7 : 12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
