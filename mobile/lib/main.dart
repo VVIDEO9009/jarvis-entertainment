@@ -1900,7 +1900,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 JarvisGlassCard(
                   padding: const EdgeInsets.all(18),
-                  borderRadius: 22,
                   child: Row(
                     children: [
                       Container(
