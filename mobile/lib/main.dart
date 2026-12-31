@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
@@ -5794,12 +5795,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Future<void> _preview(Map<String, dynamic> item) async {
     final type = item['media_type'] as String? ?? 'photo';
     final url = item['media_url'] as String? ?? '';
-    if (type != 'photo' || url.isEmpty) {
+    final title = item['title'] as String? ?? 'Portfolio work';
+
+    if (url.isEmpty) {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(item['title'] as String? ?? 'Portfolio work'),
-          content: SelectableText(url.isEmpty ? 'Media link available nahi hai.' : url),
+          title: Text(title),
+          content: const Text('Media link available nahi hai.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -5810,7 +5813,122 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       );
       return;
     }
-    final headers = _imageHeaders(url);
+
+    if (type == 'video' || type == 'showreel') {
+      final uri = Uri.tryParse(url);
+      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid video URL.')),
+        );
+        return;
+      }
+
+      final controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: _imageHeaders(url),
+      );
+      try {
+        await controller.initialize();
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.all(12),
+              child: JarvisGlassCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: Theme.of(dialogContext).textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close video preview',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: AspectRatio(
+                        aspectRatio: controller.value.aspectRatio > 0
+                            ? controller.value.aspectRatio
+                            : 16 / 9,
+                        child: VideoPlayer(controller),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    IconButton.filled(
+                      tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                      onPressed: () {
+                        setDialogState(() {
+                          if (controller.value.isPlaying) {
+                            controller.pause();
+                          } else {
+                            controller.play();
+                          }
+                        });
+                      },
+                      icon: Icon(
+                        controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      } catch (_) {
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Video preview unavailable'),
+              content: const Text(
+                'Video load nahi ho paaya. Link ya network access check karein.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('CLOSE'),
+                ),
+              ],
+            ),
+          );
+        }
+      } finally {
+        await controller.dispose();
+      }
+      return;
+    }
+
+    if (type != 'photo') {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: SelectableText(url),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CLOSE'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -5825,7 +5943,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      item['title'] as String? ?? 'Portfolio photo',
+                      title,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -5839,7 +5957,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 borderRadius: BorderRadius.circular(16),
                 child: Image.network(
                   url,
-                  headers: headers,
+                  headers: _imageHeaders(url),
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Padding(
                     padding: EdgeInsets.all(30),
