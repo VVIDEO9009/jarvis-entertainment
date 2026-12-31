@@ -79,6 +79,9 @@ jobs:
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
+      - name: Run Flutter widget and unit tests
+        working-directory: mobile
+        run: flutter test
       - name: Build Android debug APK
         working-directory: mobile
         timeout-minutes: 20
