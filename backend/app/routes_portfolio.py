@@ -30,6 +30,18 @@ PRIVATE_UPLOAD_DIR = Path(
 QUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 
+def _safe_media_path(storage_name: str) -> Path:
+    """Resolve a database media name without allowing traversal or symlink escape."""
+    if not storage_name or Path(storage_name).name != storage_name:
+        raise ValueError("Invalid media storage name.")
+    candidate = PRIVATE_UPLOAD_DIR / storage_name
+    if candidate.parent.resolve() != PRIVATE_UPLOAD_DIR:
+        raise ValueError("Invalid media storage location.")
+    if candidate.is_symlink():
+        raise ValueError("Symlink media files are not served.")
+    return candidate
+
+
 class PortfolioCreate(BaseModel):
     title: str = Field(min_length=2, max_length=160)
     media_type: str = Field(pattern="^(photo|video|showreel)$")
@@ -231,7 +243,10 @@ def get_private_upload(
         or pending_verification_media
     ):
         raise HTTPException(status_code=404, detail="Image not found.")
-    path = PRIVATE_UPLOAD_DIR / record.storage_name
+    try:
+        path = _safe_media_path(record.storage_name)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Image file is unavailable.")
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Image file is unavailable.")
     return FileResponse(
