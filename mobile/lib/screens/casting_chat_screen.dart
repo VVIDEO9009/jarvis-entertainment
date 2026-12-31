@@ -461,7 +461,7 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                           maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.newline,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Secure message likhein...',
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
