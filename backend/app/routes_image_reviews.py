@@ -45,8 +45,8 @@ def list_my_image_reviews(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if user.role != "artist":
-        raise HTTPException(status_code=403, detail="Artist account required.")
+    if user.role not in {"artist", "hirer"}:
+        raise HTTPException(status_code=403, detail="Member account required.")
     rows = (
         db.query(PortfolioImageReview)
         .filter_by(owner_user_id=user.id)
@@ -64,8 +64,8 @@ def appeal_image_review(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if user.role != "artist":
-        raise HTTPException(status_code=403, detail="Artist account required.")
+    if user.role not in {"artist", "hirer"}:
+        raise HTTPException(status_code=403, detail="Member account required.")
     review = db.query(PortfolioImageReview).filter_by(
         id=review_id, owner_user_id=user.id
     ).first()
