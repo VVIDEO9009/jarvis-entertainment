@@ -4183,6 +4183,8 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   String? _token;
   String? _error;
   bool _loading = true;
+  bool _isFollowing = false;
+  bool _followBusy = false;
 
   @override
   void initState() {
@@ -4202,14 +4204,24 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
         widget.artistUserId,
       );
       Map<String, dynamic>? ratings;
+      Map<String, dynamic>? social;
       try {
         ratings = await _api.getUserRatingSummary(widget.artistUserId);
       } on ApiException {
         // Public profile remains available if the optional ratings request fails.
       }
+      try {
+        social = await _api.getArtistSocialStats(_token!, widget.artistUserId);
+      } on ApiException {
+        // Keep the public profile visible if social counters are temporarily unavailable.
+      }
       if (mounted) {
         setState(() {
-          _profile = profile;
+          _profile = {
+            ...profile,
+            if (social != null) ...social,
+          };
+          _isFollowing = social?['is_following'] as bool? ?? false;
           _ratings = ratings;
         });
       }
@@ -4221,6 +4233,30 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    final token = _token;
+    if (token == null || _followBusy) return;
+    setState(() => _followBusy = true);
+    try {
+      final result = _isFollowing
+          ? await _api.unfollowArtist(token, widget.artistUserId)
+          : await _api.followArtist(token, widget.artistUserId);
+      if (!mounted) return;
+      setState(() {
+        _isFollowing = result['is_following'] as bool? ?? !_isFollowing;
+        _profile = {...?_profile, ...result};
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 
@@ -4433,6 +4469,22 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                                     Expanded(child: _profileMetric('Rating', rating,
                                       icon: Icons.star_rounded)),
                                   ],
+                                ),
+                                const SizedBox(height: 14),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _followBusy ? null : _toggleFollow,
+                                    icon: _followBusy
+                                        ? const SizedBox(
+                                            width: 16, height: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : Icon(_isFollowing
+                                            ? Icons.person_remove_alt_1
+                                            : Icons.person_add_alt_1),
+                                    label: Text(_isFollowing ? 'Following' : 'Follow Artist'),
+                                  ),
                                 ),
                                 if (experience > 0) ...[
                                   const SizedBox(height: 12),
