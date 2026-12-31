@@ -799,6 +799,79 @@ class ApiService {
       token: token, body: {'decision': decision, 'review_note': _emptyToNull(reviewNote)});
 
 
+  Future<Map<String, dynamic>> confirmCastingCompletion({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'POST', '/api/v1/casting-applications/$applicationId/completion/confirm',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> getCastingCompletion({
+    required String token,
+    required int applicationId,
+  }) => _send(
+    'GET', '/api/v1/casting-applications/$applicationId/completion',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> createCastingReview({
+    required String token,
+    required int applicationId,
+    required int rating,
+    String? comment,
+  }) => _send(
+    'POST', '/api/v1/casting-applications/$applicationId/reviews',
+    token: token,
+    body: {'rating': rating, 'comment': _emptyToNull(comment)},
+  );
+
+  Future<Map<String, dynamic>> getUserRatingSummary(
+    int userId, {int offset = 0, int limit = 20}
+  ) => _send(
+    'GET', '/api/v1/users/$userId/ratings?offset=$offset&limit=$limit',
+  );
+
+  Future<Map<String, dynamic>> reportCastingReview({
+    required String token,
+    required int reviewId,
+    required String reason,
+    String? details,
+  }) => _send(
+    'POST', '/api/v1/casting-reviews/$reviewId/reports',
+    token: token,
+    body: {'reason': reason, 'details': _emptyToNull(details)},
+  );
+
+  Future<List<Map<String, dynamic>>> getAdminCastingReviewReports(
+    String token, {String status = 'pending'}
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/v1/admin/casting-review-reports')
+        .replace(queryParameters: {'status': status});
+    final response = await http.get(
+      uri, headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 20));
+    final decoded = response.body.isEmpty ? [] : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300 && decoded is List) {
+      return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    }
+    final detail = decoded is Map ? decoded['detail'] : null;
+    throw ApiException(detail is String ? detail : 'Casting review reports load nahi ho paayi.');
+  }
+
+  Future<Map<String, dynamic>> decideAdminCastingReviewReport({
+    required String token,
+    required int reportId,
+    required String decision,
+    String? adminNote,
+  }) => _send(
+    'PATCH', '/api/v1/admin/casting-review-reports/$reportId',
+    token: token,
+    body: {'decision': decision, 'admin_note': _emptyToNull(adminNote)},
+  );
+
+
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
