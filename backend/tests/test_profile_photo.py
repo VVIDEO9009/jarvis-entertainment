@@ -76,7 +76,7 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
             artist_user_id=artist.id,
             title="Public work",
             media_type="photo",
-            media_url="https://cdn.example.test/work.jpg",
+            media_url=f"http://testserver/api/v1/portfolio/uploads/{media.id}",
             is_public=True,
         ),
         PhotoVerification(
