@@ -51,7 +51,7 @@ Set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` as encrypted Render environm
 
 Public registration and password-reset email delivery require provider-issued SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and TLS settings). These are external account credentials and must be entered directly into the hosting provider's secret environment settings; they cannot be generated safely by the repository.
 
-The current private media implementation writes files to `UPLOAD_STORAGE_DIR`. Render's free web-service filesystem is ephemeral and does not provide a persistent disk. Do not enable production uploads on this plan. Before production uploads, configure a paid persistent disk or implement and configure private object storage with access-controlled reads, lifecycle/backup policies, and credentials stored only in the hosting provider. The database alone does not preserve uploaded media.
+Production media uses a private S3-compatible object-storage bucket (Cloudflare R2 is the recommended low-cost option). Render's free filesystem is ephemeral, so local media writes are automatically disabled on Render until object storage is configured. Bucket objects remain private; every read passes through the API's existing authentication and ownership/public-portfolio authorization checks. Never enable public bucket access or expose storage credentials to the mobile app.
 
 ## Authentication endpoints
 
@@ -99,15 +99,23 @@ For a deployment, add `AI_API_KEY`, `AI_MODEL`, and optionally `AI_API_BASE_URL`
 
 ## Persistent private media storage
 
-Portfolio uploads and quarantined images are written below `UPLOAD_STORAGE_DIR`. If unset, the API uses the private local development directory `backend/private_uploads`; container filesystems may be replaced during deploys or restarts, so this default is not suitable for production.
+The backend supports a private S3-compatible object store. Cloudflare R2 Standard is recommended for the initial free-tier deployment. Create a **private** R2 bucket (do not enable public access), create an API token scoped only to that bucket with Object Read & Write permissions, and set these variables in Render's encrypted Environment page:
 
-For a production host with a persistent disk, mount the disk (for example at `/var/data`) and configure the backend service:
-
-```bash
-UPLOAD_STORAGE_DIR=/var/data/jarvis-private-uploads
+```text
+MEDIA_STORAGE_BACKEND=s3
+MEDIA_STORAGE_BUCKET=<private-bucket-name>
+MEDIA_STORAGE_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+MEDIA_STORAGE_REGION=auto
+MEDIA_STORAGE_ACCESS_KEY_ID=<bucket-scoped-access-key>
+MEDIA_STORAGE_SECRET_ACCESS_KEY=<bucket-scoped-secret>
+MEDIA_STORAGE_PREFIX=jarvis-entertainment
 ```
 
-Keep this path private and outside any public/static web root. Media retrieval remains subject to the authenticated portfolio access checks. Back up the persistent disk and database together because database records reference files stored on disk. This code change only adds path configuration; it does not provision a disk, change service settings, or deploy anything.
+The S3 adapter encrypts objects at rest, keeps object URLs private, and reads objects only after the API authorization checks. Quarantined uploads are stored under a separate private prefix and promoted only after admin approval. On Render, local storage is read-only for compatibility and all new uploads fail closed until the S3 settings are complete. Local development can continue using `UPLOAD_STORAGE_DIR`.
+
+Cloudflare R2's published Standard free tier currently includes 10 GB-month storage, 1 million Class A requests, 10 million Class B requests, and free egress per month. Usage above those allowances can be billed; monitor the Cloudflare billing dashboard and configure usage alerts. See the official [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [R2 setup guide](https://developers.cloudflare.com/r2/get-started/).
+
+Database rows store opaque object names only. Keep the bucket private, restrict the API token to this bucket, configure lifecycle/retention rules only after product policy is decided, and arrange backups/export for critical user media. This code supports persistent storage but does not create the user's Cloudflare account, bucket, or credentials.
 
 ## Casting projects
 
