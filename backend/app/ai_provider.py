@@ -7,6 +7,7 @@ are sent. Provider failures always preserve deterministic local recommendations.
 """
 import json
 import os
+import re
 from urllib.parse import urlparse
 
 import httpx
@@ -29,6 +30,15 @@ def _provider_settings() -> tuple[str, str, str] | None:
     return api_key, model, base_url
 
 
+def _safe_public_text(value: object, limit: int) -> str:
+    """Bound public labels and remove obvious contact details before external processing."""
+    text = " ".join(str(value or "").split())
+    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[redacted]", text, flags=re.I)
+    text = re.sub(r"(?<!\\w)(?:\\+?\\d[\\d .()\\-]{7,}\\d)(?!\\w)", "[redacted]", text)
+    text = re.sub(r"https?://\\S+|www\\.\\S+", "[redacted]", text, flags=re.I)
+    return text[:limit]
+
+
 def enhance_casting_matches(
     *, context: dict, candidates: list[dict]
 ) -> list[dict] | None:
@@ -39,9 +49,9 @@ def enhance_casting_matches(
     api_key, model, base_url = settings
 
     safe_context = {
-        "casting_title": str(context.get("casting_title") or "")[:120],
-        "casting_category": str(context.get("casting_category") or "")[:80],
-        "casting_city": str(context.get("casting_city") or "")[:80],
+        "casting_title": _safe_public_text(context.get("casting_title"), 120),
+        "casting_category": _safe_public_text(context.get("casting_category"), 80),
+        "casting_city": _safe_public_text(context.get("casting_city"), 80),
     }
     safe_candidates = []
     allowed_refs = set()
@@ -56,12 +66,12 @@ def enhance_casting_matches(
         allowed_refs.add(candidate_ref)
         safe_candidates.append({
             "candidate_ref": candidate_ref,
-            "artist_category": str(item.get("artist_category") or "")[:80],
-            "artist_city": str(item.get("artist_city") or "")[:80],
+            "artist_category": _safe_public_text(item.get("artist_category"), 80),
+            "artist_city": _safe_public_text(item.get("artist_city"), 80),
             "public_portfolio_sample_count": portfolio_count,
-            "casting_title": str(item.get("casting_title") or "")[:120],
-            "casting_category": str(item.get("casting_category") or "")[:80],
-            "casting_city": str(item.get("casting_city") or "")[:80],
+            "casting_title": _safe_public_text(item.get("casting_title"), 120),
+            "casting_category": _safe_public_text(item.get("casting_category"), 80),
+            "casting_city": _safe_public_text(item.get("casting_city"), 80),
         })
     if not safe_candidates:
         return None
