@@ -1282,19 +1282,34 @@ class _RoleDashboardState extends State<RoleDashboard> {
 }
 
 class AiAssistantScreen extends StatefulWidget {
-  const AiAssistantScreen({super.key, required this.isArtist});
+  const AiAssistantScreen({
+    super.key,
+    required this.isArtist,
+    this.api,
+    this.storage,
+  });
   final bool isArtist;
+  final ApiService? api;
+  final AuthStorage? storage;
   @override
   State<AiAssistantScreen> createState() => _AiAssistantScreenState();
 }
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
-  final _api = ApiService();
-  final _storage = AuthStorage();
+  late final ApiService _api = widget.api ?? ApiService();
+  late final AuthStorage _storage = widget.storage ?? AuthStorage();
+  final _auditionBrief = TextEditingController();
   bool _loading = true;
+  bool _preparingAudition = false;
   String? _error;
+  String? _recommendationError;
+  String? _auditionError;
+  String _auditionFormat = 'online';
+  int _durationMinutes = 10;
   List<String> _tips = [];
   List<Map<String, dynamic>> _recommendations = [];
+  Map<String, dynamic>? _auditionPlan;
+  final Set<String> _checkedAuditionItems = <String>{};
 
   @override
   void initState() {
@@ -1302,19 +1317,33 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _auditionBrief.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _error = null; _recommendationError = null; });
     try {
       final token = await _storage.readToken();
       if (token == null) throw ApiException('Please login again.');
       final coach = await _api.getAiProfileCoaching(token);
       final tips = (coach['tips'] as List? ?? []).map((e) => e.toString()).toList();
-      final recommendations = widget.isArtist
-        ? await _api.getAiRecommendations(token) : <Map<String, dynamic>>[];
+      var recommendations = <Map<String, dynamic>>[];
+      String? recommendationError;
+      if (widget.isArtist) {
+        try {
+          recommendations = await _api.getAiRecommendations(token);
+        } on ApiException {
+          recommendationError = 'Recommendations temporarily unavailable. Local profile tips are still available.';
+        }
+      }
       if (!mounted) return;
       setState(() {
         _tips = tips;
         _recommendations = recommendations;
+        _recommendationError = recommendationError;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -1322,6 +1351,84 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     } catch (_) {
       if (mounted) setState(() { _error = 'AI Assistant abhi load nahi ho paaya.'; _loading = false; });
     }
+  }
+
+  Future<void> _prepareAudition() async {
+    if (_preparingAudition) return;
+    setState(() { _preparingAudition = true; _auditionError = null; _auditionPlan = null; });
+    try {
+      final token = await _storage.readToken();
+      if (token == null) throw ApiException('Please login again.');
+      final result = await _api.prepareAiAudition(
+        token,
+        auditionBrief: _auditionBrief.text,
+        auditionFormat: _auditionFormat,
+        durationMinutes: _durationMinutes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _auditionPlan = result;
+        _checkedAuditionItems.clear();
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _auditionError = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _auditionError = 'Audition plan abhi generate nahi ho paaya.');
+    } finally {
+      if (mounted) setState(() => _preparingAudition = false);
+    }
+  }
+
+  Widget _auditionPlanView() {
+    final plan = _auditionPlan!;
+    final focusTips = (plan['focus_tips'] as List? ?? []).map((e) => e.toString());
+    final checklist = (plan['checklist'] as List? ?? []).map((e) => e.toString());
+    final practicePlan = (plan['practice_plan'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Your preparation plan', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            ...focusTips.map((tip) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lightbulb_outline),
+              title: Text(tip),
+            )),
+            const Divider(),
+            Text('Practice schedule', style: Theme.of(context).textTheme.titleMedium),
+            ...practicePlan.map((stage) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(stage['stage']?.toString() ?? 'Practice'),
+              trailing: Text('${stage['minutes'] ?? 0} min'),
+            )),
+            const Divider(),
+            Text('Audition checklist', style: Theme.of(context).textTheme.titleMedium),
+            ...checklist.map((item) => CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _checkedAuditionItems.contains(item),
+              onChanged: (checked) => setState(() {
+                if (checked == true) {
+                  _checkedAuditionItems.add(item);
+                } else {
+                  _checkedAuditionItems.remove(item);
+                }
+              }),
+              title: Text(item),
+              controlAffinity: ListTileControlAffinity.leading,
+            )),
+            if (plan['notice'] is String) ...[
+              const SizedBox(height: 8),
+              Text(plan['notice'].toString(), style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -1349,7 +1456,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 const SizedBox(height: 12),
                 Text('Recommended Casting',
                   style: Theme.of(context).textTheme.titleLarge),
-                if (_recommendations.isEmpty)
+                if (_recommendationError != null)
+                  Card(child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(_recommendationError!),
+                  )),
+                if (_recommendations.isEmpty && _recommendationError == null)
                   const Card(child: ListTile(
                     title: Text('No matching open casting projects yet.'),
                     subtitle: Text('Complete your profile and check again later.'),
@@ -1365,9 +1477,62 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     isThreeLine: true,
                   ));
                 }),
+                const SizedBox(height: 16),
+                Text('AI Audition Preparation',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _auditionBrief,
+                  maxLength: 1200,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Audition brief (optional)',
+                    hintText: 'Paste the audition requirements or performance brief',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: _auditionFormat,
+                  decoration: const InputDecoration(labelText: 'Audition format'),
+                  items: const [
+                    DropdownMenuItem(value: 'online', child: Text('Online')),
+                    DropdownMenuItem(value: 'offline', child: Text('In person')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _auditionFormat = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _durationMinutes,
+                  decoration: const InputDecoration(labelText: 'Practice time'),
+                  items: [5, 10, 15, 20, 30].map((minutes) =>
+                    DropdownMenuItem(value: minutes, child: Text('$minutes minutes'))
+                  ).toList(),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _durationMinutes = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _preparingAudition ? null : _prepareAudition,
+                  icon: _preparingAudition
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.auto_awesome),
+                  label: Text(_preparingAudition ? 'Preparing...' : 'Prepare audition plan'),
+                ),
+                if (_auditionError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_auditionError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ),
+                if (_auditionPlan != null) ...[
+                  const SizedBox(height: 12),
+                  _auditionPlanView(),
+                ],
               ],
               const SizedBox(height: 12),
-              const Text('AI matching is an early rule-based version. Scores are suggestions, not guarantees or automatic selection decisions.'),
+              const Text('AI matching is advisory only. Scores are suggestions, not guarantees or automatic selection decisions. Audition preparation is a practice aid, not a performance assessment.'),
             ]),
           ),
   );

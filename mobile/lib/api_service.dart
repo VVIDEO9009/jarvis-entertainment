@@ -154,6 +154,18 @@ class ApiService {
     return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
+
+  Future<Map<String, dynamic>> prepareAiAudition(
+    String token, {
+    String? auditionBrief,
+    required String auditionFormat,
+    required int durationMinutes,
+  }) => _send('POST', '/api/v1/ai/audition-prep', token: token, body: {
+    'audition_brief': _emptyToNull(auditionBrief),
+    'audition_format': auditionFormat,
+    'duration_minutes': durationMinutes,
+  });
+
   Future<Map<String, dynamic>> getAdminOverview(String token) =>
       _send('GET', '/api/v1/admin/overview', token: token);
 
