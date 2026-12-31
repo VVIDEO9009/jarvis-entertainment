@@ -1,7 +1,6 @@
-"""Provider-independent recommendation engine for JARVIS ENTERTAINMENT.
+"""Provider-independent recommendation and coaching helpers for JARVIS ENTERTAINMENT.
 
-This deterministic first release runs without paid AI APIs. A hosted LLM or the
-shared JARVIS AI brain can be plugged in behind these functions later.
+These explainable helpers run locally and do not require an external AI provider.
 """
 import re
 from difflib import SequenceMatcher
@@ -40,8 +39,6 @@ def score_artist_for_project(*, artist_category: str | None, artist_city: str | 
             score += 35
             reasons.append("Artist category is closely related to the casting.")
 
-    # A small, capped bonus checks whether the casting brief itself mentions
-    # the artist's category. It is explainable and does not inspect sensitive traits.
     category_tokens = _meaningful_tokens(category)
     brief_tokens = _meaningful_tokens(project_text)
     if category_tokens and category_tokens.intersection(brief_tokens):
@@ -65,24 +62,111 @@ def score_artist_for_project(*, artist_category: str | None, artist_city: str | 
 
 
 def profile_coaching(*, role: str, category: str | None, city: str | None,
-                     portfolio_count: int, organization_name: str | None = None) -> list[str]:
+                     portfolio_count: int, organization_name: str | None = None,
+                     experience_years: int = 0, skills: str | None = None,
+                     bio: str | None = None, languages: str | None = None) -> list[str]:
     tips: list[str] = []
     if role == "artist":
         if not category:
             tips.append("Add your main artist category so casting teams can find you.")
         if not city:
             tips.append("Add your current city to improve local casting matches.")
+        if experience_years <= 0:
+            tips.append("Add your relevant experience level; do not exaggerate credits.")
+        if not skills or not skills.strip():
+            tips.append("List your strongest role-related skills using specific, searchable terms.")
+        if not bio or not bio.strip():
+            tips.append("Write a short, factual bio focused on your work, training, and relevant experience.")
+        if not languages or not languages.strip():
+            tips.append("Add the languages you can confidently perform or communicate in.")
         if portfolio_count == 0:
             tips.append("Upload at least one strong, recent portfolio sample or showreel.")
         elif portfolio_count < 3:
             tips.append("Add more varied portfolio samples that show your range.")
         tips.append("Use clear titles and short, truthful descriptions for every portfolio item.")
-        tips.append("Keep your audition clips well-lit, clearly framed, and free of background noise.")
+        tips.append("Keep audition clips well-lit, clearly framed, and free of background noise.")
     else:
         if not organization_name:
             tips.append("Complete your organization name to build hirer trust.")
-        tips.append("Write casting briefs with role, age range where lawful and relevant, skills, location, compensation, and audition expectations.")
+        tips.append("Write casting briefs with role requirements, skills, location, compensation, and audition expectations.")
         tips.append("Keep selection criteria job-related and review every recommendation yourself.")
     if not tips:
         tips.append("Your basic profile looks complete. Keep your details and portfolio up to date.")
     return tips
+
+
+def profile_completion(*, category: str | None, city: str | None,
+                       experience_years: int, skills: str | None,
+                       bio: str | None, languages: str | None,
+                       portfolio_count: int) -> dict:
+    """Return transparent artist-profile completeness, not a talent or hiring score."""
+    checks = [
+        ("Artist category", bool(category and category.strip()), 15),
+        ("Current city", bool(city and city.strip()), 10),
+        ("Experience", experience_years > 0, 10),
+        ("Skills", bool(skills and skills.strip()), 15),
+        ("Bio", bool(bio and bio.strip()), 15),
+        ("Languages", bool(languages and languages.strip()), 10),
+        ("Public portfolio", portfolio_count > 0, 25),
+    ]
+    sections = [
+        {"name": name, "complete": complete, "weight": weight}
+        for name, complete, weight in checks
+    ]
+    return {
+        "completion_percent": sum(weight for _, complete, weight in checks if complete),
+        "sections": sections,
+        "notice": "Profile completeness is a setup guide only; it is not a talent, quality, or hiring score.",
+    }
+
+
+def audition_preparation(*, category: str | None, brief: str | None,
+                         audition_format: str, duration_minutes: int) -> dict:
+    """Create a local, rule-based audition preparation plan without judging the artist."""
+    category_text = (category or "your performance category").strip()[:80]
+    brief_text = (brief or "").lower()
+    focus = []
+    if any(word in brief_text for word in ("monologue", "dialogue", "scene", "script")):
+        focus.append("Read the script for objective, relationship, and emotional turning points; mark pauses and key beats.")
+    if any(word in brief_text for word in ("song", "sing", "vocal")) or "sing" in category_text.lower():
+        focus.append("Warm up gently, confirm the key and tempo, and rehearse the opening and ending.")
+    if any(word in brief_text for word in ("dance", "choreography")) or "danc" in category_text.lower():
+        focus.append("Break choreography into short sections, practise transitions slowly, then run it at performance tempo.")
+    if any(word in brief_text for word in ("improv", "improvisation")):
+        focus.append("Practise accepting the prompt, making a clear choice, and responding naturally rather than forcing a punchline.")
+    if not focus:
+        focus.append(f"Choose one clear performance objective for the {category_text} audition and practise it in a focused run-through.")
+
+    minutes = max(1, min(int(duration_minutes), 30))
+    warmup = max(2, round(minutes * 0.2))
+    practice = max(3, round(minutes * 0.6))
+    review = max(1, minutes - warmup - practice)
+    checklist = [
+        "Confirm the audition brief, required material, duration, deadline, and submission format.",
+        "Prepare the requested material and rehearse the opening and closing.",
+        "Check that your performance fits the time limit.",
+        "Prepare a short introduction using only accurate, relevant experience.",
+    ]
+    if audition_format == "online":
+        checklist.extend([
+            "Test internet, camera framing, microphone, lighting, and the recording or meeting link.",
+            "Record a short technical test and check that speech or music is clearly audible.",
+        ])
+    else:
+        checklist.extend([
+            "Confirm venue, arrival time, travel plan, and any permitted materials.",
+            "Carry only the requested documents, props, or portfolio items.",
+        ])
+    return {
+        "engine": "jarvis-local-audition-coach-v1",
+        "category": category_text,
+        "format": audition_format,
+        "practice_plan": [
+            {"stage": "Warm-up and brief review", "minutes": warmup},
+            {"stage": "Focused rehearsal", "minutes": practice},
+            {"stage": "Review and final check", "minutes": review},
+        ],
+        "focus_tips": focus,
+        "checklist": checklist,
+        "notice": "Preparation guidance only. It does not score appearance, voice, identity, or predict casting outcomes. Your audition brief is processed locally and is not sent to an external AI provider.",
+    }
