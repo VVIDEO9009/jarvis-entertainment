@@ -1246,6 +1246,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _storage = AuthStorage();
   Map<String, dynamic> _overview = {};
   List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _castingReviewReports = [];
   List<Map<String, dynamic>> _photoVerifications = [];
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
@@ -1366,6 +1367,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _overview = overview;
         _reports = reports;
+        _castingReviewReports = castingReviewReports;
         _photoVerifications = photoVerifications;
         _imageReviews = imageReviews.where((row) => row['status'] == 'pending' || row['status'] == 'appeal_pending').toList();
         _managedUsers = managedUsers;
@@ -1392,6 +1394,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         content: Text(decision == 'reviewed' ? 'Report reviewed mark ho gayi.' : 'Report dismiss kar di gayi.')));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
+  Future<void> _decideCastingReviewReport(
+    Map<String, dynamic> report,
+    String decision,
+  ) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(decision == 'hide' ? 'Hide casting review' : 'Dismiss review report'),
+        content: TextField(
+          controller: noteController,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin note (optional)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()),
+            child: const Text('CONFIRM'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      await _api.decideAdminCastingReviewReport(
+        token: await _token(),
+        reportId: report['id'] as int,
+        decision: decision,
+        adminNote: note,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(decision == 'hide'
+            ? 'Casting review public profile se hide kar di gayi.'
+            : 'Review report dismiss kar di gayi.'),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     } finally {
       if (mounted) setState(() => _actionBusy = false);
     }
@@ -1806,6 +1863,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 )),
                 const SizedBox(height: 20),
+                Text('Casting Review Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_castingReviewReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.rate_review_outlined),
+                    title: Text('No pending casting review reports'),
+                    subtitle: Text('Reported casting reviews yahan Admin review ke liye aayenge.'),
+                  )),
+                ..._castingReviewReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Review #${report['review_id']} • ${report['reason']}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Rating: ${report['rating']} / 5 • Reporter #${report['reporter_user_id']}'),
+                        if ((report['comment'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text('"${report['comment']}"'),
+                        ],
+                        if ((report['details'] as String? ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text('Report details: ${report['details']}'),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _actionBusy ? null
+                                : () => _decideCastingReviewReport(report, 'dismiss'),
+                              child: const Text('DISMISS REPORT'),
+                            ),
+                            FilledButton(
+                              onPressed: _actionBusy || report['review_status'] == 'hidden'
+                                ? null
+                                : () => _decideCastingReviewReport(report, 'hide'),
+                              child: const Text('HIDE REVIEW'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+                const SizedBox(height: 20),
                 Text('Pending Photo Verifications',
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
@@ -2031,6 +2139,103 @@ class AdminUserDetailsScreen extends StatelessWidget {
   }
 }
 
+
+Future<void> _confirmCastingAndReview(
+  BuildContext context,
+  ApiService api,
+  AuthStorage storage,
+  int applicationId,
+) async {
+  try {
+    final token = await storage.readToken();
+    if (token == null) throw ApiException('Session nahi mila. Dobara login karein.');
+    final completion = await api.confirmCastingCompletion(
+      token: token,
+      applicationId: applicationId,
+    );
+    if (completion['reviewed_by_current_user'] == true) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('You have already reviewed this engagement.')),
+        );
+      }
+      return;
+    }
+    if (completion['completed'] != true) {
+      final message = completion['hirer_confirmed'] == true
+          ? 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ka intezar hai.'
+          : 'Aapki completion confirmation save ho gayi. Doosre participant ki confirmation ke baad review de sakenge.';
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
+
+    final comment = TextEditingController();
+    var rating = 5;
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Rate this casting engagement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$rating / 5 stars', style: Theme.of(context).textTheme.titleMedium),
+              Slider(
+                value: rating.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                label: '$rating',
+                onChanged: (value) => setDialogState(() => rating = value.round()),
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Review (optional)',
+                  hintText: 'Share your experience',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('LATER'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'rating': rating,
+                'comment': comment.text,
+              }),
+              child: const Text('SUBMIT REVIEW'),
+            ),
+          ],
+        ),
+      ),
+    );
+    comment.dispose();
+    if (payload == null) return;
+    await api.createCastingReview(
+      token: token,
+      applicationId: applicationId,
+      rating: payload['rating'] as int,
+      comment: payload['comment'] as String,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your review has been submitted.')),
+      );
+    }
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
 
 class CastingProjectsScreen extends StatefulWidget {
   const CastingProjectsScreen({super.key, required this.isArtist});
@@ -2510,6 +2715,17 @@ class _CastingApplicantsScreenState extends State<CastingApplicantsScreen> {
                                 ? 'MANAGE AUDITION' : 'SCHEDULE AUDITION'),
                             onPressed: () => _manageAudition(a),
                           )),
+                        if (current == 'selected')
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.task_alt),
+                              label: const Text('CONFIRM COMPLETION / REVIEW'),
+                              onPressed: () => _confirmCastingAndReview(
+                                context, ApiService(), AuthStorage(), a['id'] as int,
+                              ),
+                            ),
+                          ),
                         if (current == 'submitted' || current == 'shortlisted')
                           Wrap(
                             spacing: 8,
@@ -2681,6 +2897,14 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                     trailing: Wrap(
                       spacing: 4,
                       children: [
+                        if (status == 'selected')
+                          IconButton(
+                            tooltip: 'Confirm completion and review',
+                            icon: const Icon(Icons.task_alt),
+                            onPressed: () => _confirmCastingAndReview(
+                              context, _api, _storage, item['id'] as int,
+                            ),
+                          ),
                         if (status == 'submitted' || status == 'shortlisted')
                           IconButton(
                             tooltip: 'Withdraw application',
@@ -2923,6 +3147,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       } else {
         _organization.text = data['organization_name'] as String? ?? '';
         _organizationType.text = data['organization_type'] as String? ?? '';
+      }
+      try {
+        final ratings = await _api.getUserRatingSummary(user['id'] as int);
+        _averageRating = (ratings['average_rating'] as num?)?.toDouble();
+        _reviewCount = ratings['review_count'] as int? ?? 0;
+      } on ApiException {
+        // Keep profile editing available if the optional rating summary fails.
       }
     } catch (e) {
       _error = e is ApiException ? e.message : 'Profile load nahi ho paaya.';
@@ -3629,6 +3860,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   final _api = ApiService();
   final _storage = AuthStorage();
   Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _ratings;
   String? _token;
   String? _error;
   bool _loading = true;
@@ -3650,7 +3882,18 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
         _token!,
         widget.artistUserId,
       );
-      if (mounted) setState(() => _profile = profile);
+      Map<String, dynamic>? ratings;
+      try {
+        ratings = await _api.getUserRatingSummary(widget.artistUserId);
+      } on ApiException {
+        // Public profile remains available if the optional ratings request fails.
+      }
+      if (mounted) {
+        setState(() {
+          _profile = profile;
+          _ratings = ratings;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = e is ApiException
@@ -3864,6 +4107,154 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                           'Languages',
                           profile['languages'] as String? ?? '',
                           Icons.language,
+                        ),
+                        const SizedBox(height: 12),
+                        JarvisGlassCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded, color: Color(0xFFFFD166), size: 30),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        ratingAverage == null
+                                            ? 'No ratings yet'
+                                            : ratingAverage.toStringAsFixed(1) + ' / 5',
+                                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${ratingCount} review${ratingCount == 1 ? '' : 's'}',
+                                      style: const TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'CASTING REVIEWS',
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    letterSpacing: 1.1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (reviews.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 10),
+                                    child: Text(
+                                      'Completed casting engagements ke reviews yahan dikhai denge.',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  )
+                                else
+                                  ...reviews.map((review) {
+                                    final stars = (review['rating'] as num?)?.toInt() ?? 0;
+                                    final comment = review['comment'] as String? ?? '';
+                                    final created = DateTime.tryParse(
+                                      review['created_at'] as String? ?? '',
+                                    );
+                                    final dateLabel = created == null
+                                        ? ''
+                                        : '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(.06),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: Colors.white12),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '★' * stars,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFFFD166),
+                                                    letterSpacing: 2,
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                const Text(
+                                                  'CASTING PARTICIPANT',
+                                                  style: TextStyle(
+                                                    color: Colors.white60,
+                                                    fontSize: 9,
+                                                    letterSpacing: .7,
+                                                  ),
+                                                ),
+                                                PopupMenuButton<String>(
+                                                  tooltip: 'Report review',
+                                                  icon: const Icon(
+                                                    Icons.flag_outlined,
+                                                    size: 18,
+                                                    color: Colors.white60,
+                                                  ),
+                                                  onSelected: (reason) => _reportReview(
+                                                    review['id'] as int,
+                                                    reason,
+                                                  ),
+                                                  itemBuilder: (context) => const [
+                                                    PopupMenuItem(
+                                                      value: 'harassment',
+                                                      child: Text('Harassment'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'hate_speech',
+                                                      child: Text('Hate speech'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'spam',
+                                                      child: Text('Spam'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'privacy',
+                                                      child: Text('Privacy concern'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'false_information',
+                                                      child: Text('False information'),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'other',
+                                                      child: Text('Other'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                            if (comment.trim().isNotEmpty) ...[
+                                              const SizedBox(height: 8),
+                                              Text(comment),
+                                            ],
+                                            if (dateLabel.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                dateLabel,
+                                                style: const TextStyle(
+                                                  color: Colors.white54,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
