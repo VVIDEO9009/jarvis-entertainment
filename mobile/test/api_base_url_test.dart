@@ -37,6 +37,16 @@ void main() {
       );
     });
 
+    test('rejects API URLs containing credentials or query parameters', () {
+      expect(
+        () => resolveApiBaseUrl(
+          isRelease: true,
+          configured: 'https://user:password@api.example.test?token=secret',
+        ),
+        throwsStateError,
+      );
+    });
+
     test('rejects malformed API URLs', () {
       expect(
         () => resolveApiBaseUrl(
