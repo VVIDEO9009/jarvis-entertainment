@@ -1414,27 +1414,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _loadTrustSafety() async {
+    if (mounted) {
+      setState(() {
+        _trustLoading = true;
+        _trustError = null;
+      });
+    }
+    final warnings = <String>[];
     try {
       final token = await _token();
-      final results = await Future.wait([
-        _api.getAdminHirerVerifications(token),
-        _api.getAdminCastingProjectReports(token),
-        _api.getAdminCastingReviewReports(token),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _hirerVerifications = results[0];
-        _projectReports = results[1];
-        _castingReviewReports = results[2];
-        _trustError = null;
-        _trustLoading = false;
-      });
+      // Load each moderation queue independently. A single unavailable endpoint
+      // must not hide the other Trust & Safety queues.
+      try {
+        final rows = await _api.getAdminHirerVerifications(token);
+        if (mounted) setState(() => _hirerVerifications = rows);
+      } catch (_) {
+        warnings.add('Hirer verification queue unavailable');
+      }
+      try {
+        final rows = await _api.getAdminCastingProjectReports(token);
+        if (mounted) setState(() => _projectReports = rows);
+      } catch (_) {
+        warnings.add('Casting project reports unavailable');
+      }
+      try {
+        final rows = await _api.getAdminCastingReviewReports(token);
+        if (mounted) setState(() => _castingReviewReports = rows);
+      } catch (_) {
+        warnings.add('Casting review reports unavailable');
+      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _trustError = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
-        _trustLoading = false;
-      });
+      warnings.add(e is ApiException ? e.message : 'Trust safety review load nahi hua.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _trustError = warnings.isEmpty ? null : warnings.join(' • ');
+          _trustLoading = false;
+        });
+      }
     }
   }
 
