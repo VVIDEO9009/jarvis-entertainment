@@ -885,6 +885,20 @@ class ApiService {
   );
 
 
+  Future<Map<String, dynamic>> getWallet(String token) =>
+      _send('GET', '/api/v1/wallet', token: token);
+
+  Future<List<Map<String, dynamic>>> getWalletTransactions(
+    String token, {int limit = 50, int offset = 0}
+  ) async {
+    final result = await _send(
+      'GET', '/api/v1/wallet/transactions?limit=$limit&offset=$offset',
+      token: token,
+    );
+    final rows = result['transactions'] as List? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
