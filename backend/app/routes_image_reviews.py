@@ -1,8 +1,5 @@
-import os
-from pathlib import Path
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -10,12 +7,10 @@ from .admin_security import get_admin_user
 from .database import get_db
 from .dependencies import get_current_user
 from .models import PortfolioImageReview, UploadedMedia, User
+from .media_storage import MediaStorageError, get_media_storage
 
 portfolio_router = APIRouter(prefix="/api/v1/portfolio/image-reviews", tags=["portfolio image reviews"])
 admin_router = APIRouter(prefix="/api/v1/admin/image-reviews", tags=["admin image reviews"])
-
-PRIVATE_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "private_uploads"
-QUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 
 class ArtistImageAppeal(BaseModel):
@@ -121,11 +116,14 @@ def get_quarantined_image(
     review = db.get(PortfolioImageReview, review_id)
     if review is None:
         raise HTTPException(status_code=404, detail="Image review not found.")
-    path = QUARANTINE_DIR / review.storage_name
-    if not path.is_file():
+    try:
+        media_data = get_media_storage().read(review.storage_name, quarantine=True)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Quarantined image is unavailable.")
-    return FileResponse(
-        path,
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
+    return Response(
+        content=media_data,
         media_type=review.mime_type,
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
@@ -153,16 +151,17 @@ def decide_image_review(
         review.appeal_review_note = review.review_note
         review.appeal_reviewed_by = admin.id
 
-    source = QUARANTINE_DIR / review.storage_name
-    destination = PRIVATE_UPLOAD_DIR / review.storage_name
+    storage = get_media_storage()
     moved = False
     if payload.decision == "approved":
         if review.uploaded_media_id is None:
-            if not source.is_file():
-                raise HTTPException(status_code=404, detail="Quarantined image is unavailable.")
-            PRIVATE_UPLOAD_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.replace(source, destination)
-            moved = True
+            try:
+                if not storage.exists(review.storage_name, quarantine=True):
+                    raise HTTPException(status_code=404, detail="Quarantined image is unavailable.")
+                storage.promote(review.storage_name)
+                moved = True
+            except MediaStorageError:
+                raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
             media = UploadedMedia(
                 owner_user_id=review.owner_user_id,
                 storage_name=review.storage_name,
@@ -179,9 +178,13 @@ def decide_image_review(
         db.commit()
     except Exception:
         db.rollback()
-        if moved and destination.exists():
-            QUARANTINE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.replace(destination, source)
+        if moved:
+            try:
+                storage.restore(review.storage_name)
+            except MediaStorageError:
+                # Keep the original database transaction error; storage recovery is
+                # observable through the provider and can be retried by operations.
+                pass
         raise
     db.refresh(review)
     return _review_response(review, str(request.base_url))
