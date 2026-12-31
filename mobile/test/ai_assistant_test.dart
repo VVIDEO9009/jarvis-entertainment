@@ -143,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Audition service unavailable'), findsOneWidget);
-    expect(find.text('Profile Improvement Tips'), findsOneWidget);
+    expect(find.text('AI Audition Preparation'), findsOneWidget);
   });
 
   testWidgets('hirer receives coaching but not artist audition controls',
