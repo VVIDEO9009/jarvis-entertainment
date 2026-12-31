@@ -121,7 +121,7 @@ def test_pre_suspension_token_stays_revoked_after_reactivation(monkeypatch):
     """Exercise the real bearer-token dependency, not a mocked current user."""
     from app import dependencies, security
 
-    secret = "test-only-admin-session-secret"
+    secret = "test-only-admin-session-secret-32-bytes-minimum"
     monkeypatch.setattr(dependencies, "JWT_SECRET", secret)
     monkeypatch.setattr(security, "JWT_SECRET", secret)
 
