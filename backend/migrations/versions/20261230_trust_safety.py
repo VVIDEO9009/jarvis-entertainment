@@ -1,7 +1,7 @@
 """Add hirer organization verification and casting project reports.
 
 Revision ID: 20261230_trust_safety
-Revises: 20261230_push_notification_outbox
+Revises: 20261230_push_outbox
 Create Date: 2026-12-30
 """
 from typing import Sequence, Union
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "20261230_trust_safety"
-down_revision: Union[str, None] = "20261230_push_notification_outbox"
+down_revision: Union[str, None] = "20261230_push_outbox"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
