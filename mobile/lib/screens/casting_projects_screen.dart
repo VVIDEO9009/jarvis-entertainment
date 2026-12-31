@@ -368,11 +368,11 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                         ),
                       )
                     : _projects.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
+                        ? SingleChildScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: Center(
                               child: JarvisGlassCard(
-                                padding: const EdgeInsets.all(24),
+                                padding: const EdgeInsets.all(18),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
