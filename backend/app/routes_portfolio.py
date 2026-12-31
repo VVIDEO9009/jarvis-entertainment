@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import or_
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
+from .admin_security import get_admin_user
 from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PhotoVerification, PortfolioImageReview, PortfolioItem, UploadedMedia, User, UserProfilePhoto
 from .image_safety import scan_image_for_contact_data
 
@@ -200,7 +202,34 @@ def get_private_upload(
             ),
         ).first() is not None
     )
-    if not (is_owner or public_profile_photo or is_public_to_hirer):
+    try:
+        get_admin_user(user)
+        is_admin = True
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        is_admin = False
+
+    pending_verification_media = (
+        is_admin
+        and db.query(PhotoVerification.id).filter(
+            PhotoVerification.status == "pending",
+            or_(
+                PhotoVerification.profile_photo_url.like(
+                    f"%/api/v1/portfolio/uploads/{upload_id}"
+                ),
+                PhotoVerification.selfie_url.like(
+                    f"%/api/v1/portfolio/uploads/{upload_id}"
+                ),
+            ),
+        ).first() is not None
+    )
+    if not (
+        is_owner
+        or public_profile_photo
+        or is_public_to_hirer
+        or pending_verification_media
+    ):
         raise HTTPException(status_code=404, detail="Image not found.")
     path = PRIVATE_UPLOAD_DIR / record.storage_name
     if not path.is_file():
