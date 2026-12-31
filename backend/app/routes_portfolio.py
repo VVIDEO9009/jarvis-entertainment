@@ -328,7 +328,7 @@ def get_private_upload(
         }
         if range_header:
             import re
-            match = re.fullmatch(r"bytes=(\\d*)-(\\d*)", range_header.strip())
+            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
             if not match or (not match.group(1) and not match.group(2)):
                 raise HTTPException(status_code=416, detail="Invalid byte range.")
             if match.group(1):
