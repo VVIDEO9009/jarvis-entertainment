@@ -164,9 +164,9 @@ def enhance_casting_matches(
 def _clean_brief_text(value: str | None, limit: int) -> str:
     """Bound hirer draft text and redact obvious contact details before provider use."""
     text = " ".join((value or "").split())[:limit]
-    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[contact removed]", text, flags=re.I)
-    text = re.sub(r"(?<!\\w)(?:\\+?\\d[\\d .()-]{8,}\\d)(?!\\w)", "[phone removed]", text)
-    text = re.sub(r"https?://\\S+|www\\.\\S+", "[link removed]", text, flags=re.I)
+    text = re.sub(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[contact removed]", text, flags=re.I)
+    text = re.sub(r"(?<!\w)(?:\+?\d[\d .()-]{8,}\d)(?!\w)", "[phone removed]", text)
+    text = re.sub(r"https?://\S+|www\.\S+", "[link removed]", text, flags=re.I)
     return text
 
 
