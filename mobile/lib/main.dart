@@ -1309,6 +1309,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   List<String> _tips = [];
   List<Map<String, dynamic>> _recommendations = [];
   Map<String, dynamic>? _auditionPlan;
+  final Set<String> _checkedAuditionItems = <String>{};
 
   @override
   void initState() {
@@ -1365,7 +1366,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         durationMinutes: _durationMinutes,
       );
       if (!mounted) return;
-      setState(() => _auditionPlan = result);
+      setState(() {
+        _auditionPlan = result;
+        _checkedAuditionItems.clear();
+      });
     } on ApiException catch (e) {
       if (mounted) setState(() => _auditionError = e.message);
     } catch (_) {
@@ -1406,8 +1410,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Text('Audition checklist', style: Theme.of(context).textTheme.titleMedium),
             ...checklist.map((item) => CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              value: false,
-              onChanged: (_) {},
+              value: _checkedAuditionItems.contains(item),
+              onChanged: (checked) => setState(() {
+                if (checked == true) {
+                  _checkedAuditionItems.add(item);
+                } else {
+                  _checkedAuditionItems.remove(item);
+                }
+              }),
               title: Text(item),
               controlAffinity: ListTileControlAffinity.leading,
             )),
