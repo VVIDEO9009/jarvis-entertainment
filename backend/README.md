@@ -111,7 +111,7 @@ MEDIA_STORAGE_SECRET_ACCESS_KEY=<bucket-scoped-secret>
 MEDIA_STORAGE_PREFIX=jarvis-entertainment
 ```
 
-The S3 adapter encrypts objects at rest, keeps object URLs private, and reads objects only after the API authorization checks. Quarantined uploads are stored under a separate private prefix and promoted only after admin approval. On Render, local storage is read-only for compatibility and all new uploads fail closed until the S3 settings are complete. Local development can continue using `UPLOAD_STORAGE_DIR`.
+R2 encrypts stored objects at rest, and the adapter keeps object URLs private, and reads objects only after the API authorization checks. Quarantined uploads are stored under a separate private prefix and promoted only after admin approval. On Render, local storage is read-only for compatibility and all new uploads fail closed until the S3 settings are complete. Local development can continue using `UPLOAD_STORAGE_DIR`.
 
 Cloudflare R2's published Standard free tier currently includes 10 GB-month storage, 1 million Class A requests, 10 million Class B requests, and free egress per month. Usage above those allowances can be billed; monitor the Cloudflare billing dashboard and configure usage alerts. See the official [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [R2 setup guide](https://developers.cloudflare.com/r2/get-started/).
 
