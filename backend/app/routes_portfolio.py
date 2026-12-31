@@ -186,9 +186,74 @@ async def upload_portfolio_image(
     )
 
 
+@router.post("/upload-video", response_model=UploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_portfolio_video(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Store a bounded, signature-checked video privately for an artist."""
+    require_artist(user)
+    max_bytes = 100 * 1024 * 1024
+    data = await file.read(max_bytes + 1)
+    await file.close()
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded video is empty.")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail="Video exceeds the 100 MB limit.")
+
+    declared_type = (file.content_type or "").lower().split(";", 1)[0].strip()
+    signatures = {
+        "video/mp4": (".mp4", lambda value: len(value) >= 12 and value[4:8] == b"ftyp"),
+        "video/quicktime": (".mov", lambda value: len(value) >= 12 and value[4:8] == b"ftyp"),
+        "video/webm": (".webm", lambda value: value.startswith(bytes.fromhex("1A45DFA3"))),
+    }
+    spec = signatures.get(declared_type)
+    if spec is None or not spec[1](data):
+        raise HTTPException(
+            status_code=415,
+            detail="Upload a valid MP4, MOV, or WebM video.",
+        )
+
+    mime_type, extension = declared_type, spec[0]
+    storage_name = f"{uuid.uuid4().hex}{extension}"
+    try:
+        storage = get_media_storage()
+        await run_in_threadpool(storage.save, storage_name, data, mime_type)
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Persistent private media storage is not configured.")
+
+    try:
+        record = UploadedMedia(
+            owner_user_id=user.id,
+            storage_name=storage_name,
+            mime_type=mime_type,
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    except Exception:
+        db.rollback()
+        try:
+            await run_in_threadpool(storage.delete, storage_name)
+        except MediaStorageError:
+            pass
+        raise
+
+    media_url = str(request.base_url).rstrip("/") + f"/api/v1/portfolio/uploads/{record.id}"
+    return UploadResponse(
+        upload_id=record.id,
+        media_url=media_url,
+        mime_type=mime_type,
+        max_size_bytes=max_bytes,
+    )
+
+
 @router.get("/uploads/{upload_id}")
 def get_private_upload(
     upload_id: int,
+    request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -253,20 +318,51 @@ def get_private_upload(
     ):
         raise HTTPException(status_code=404, detail="Image not found.")
     try:
-        path = _safe_media_path(record.storage_name)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Image file is unavailable.")
-    try:
-        media_data = get_media_storage().read(record.storage_name)
+        storage = get_media_storage()
+        media_size = storage.size(record.storage_name)
+        range_header = request.headers.get("range")
+        headers = {
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Accept-Ranges": "bytes",
+        }
+        if range_header:
+            import re
+            match = re.fullmatch(r"bytes=(\\d*)-(\\d*)", range_header.strip())
+            if not match or (not match.group(1) and not match.group(2)):
+                raise HTTPException(status_code=416, detail="Invalid byte range.")
+            if match.group(1):
+                start = int(match.group(1))
+                end = int(match.group(2)) if match.group(2) else media_size - 1
+            else:
+                suffix_length = int(match.group(2))
+                start = max(0, media_size - suffix_length)
+                end = media_size - 1
+            if start >= media_size or end < start:
+                raise HTTPException(
+                    status_code=416,
+                    detail="Requested byte range is not satisfiable.",
+                    headers={"Content-Range": f"bytes */{media_size}"},
+                )
+            end = min(end, media_size - 1)
+            media_data = storage.read_range(record.storage_name, start, end)
+            headers["Content-Range"] = f"bytes {start}-{end}/{media_size}"
+            headers["Content-Length"] = str(len(media_data))
+            return Response(
+                content=media_data,
+                status_code=206,
+                media_type=record.mime_type,
+                headers=headers,
+            )
+        media_data = storage.read(record.storage_name)
+        headers["Content-Length"] = str(len(media_data))
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="Image file is unavailable.")
+        raise HTTPException(status_code=404, detail="Media file is unavailable.")
     except MediaStorageError:
         raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
-    return Response(
-        content=media_data,
-        media_type=record.mime_type,
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Media file is unavailable.")
+    return Response(content=media_data, media_type=record.mime_type, headers=headers)
 
 
 
