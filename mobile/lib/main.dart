@@ -5,10 +5,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
 import 'wallet_screen.dart';
+import 'glass_ui.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
@@ -77,9 +79,9 @@ class JarvisEntertainmentApp extends StatelessWidget {
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white.withOpacity(.085),
+        color: Colors.white.withValues(alpha: .085),
         surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.black.withOpacity(.18),
+        shadowColor: Colors.black.withValues(alpha: .18),
         elevation: 0,
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         shape: RoundedRectangleBorder(
@@ -102,7 +104,7 @@ class JarvisEntertainmentApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white.withOpacity(.08),
+        fillColor: Colors.white.withValues(alpha: .08),
         hintStyle: TextStyle(color: Colors.white60),
         labelStyle: TextStyle(color: Colors.white70),
         enabledBorder: OutlineInputBorder(
@@ -161,7 +163,7 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text('Choose how you want to use JARVIS ENTERTAINMENT',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withOpacity(.75))),
+                    style: TextStyle(color: Colors.white.withValues(alpha: .75))),
                   const SizedBox(height: 30),
                   _GradientAuthButton(
                     label: 'I AM AN ARTIST',
@@ -173,8 +175,8 @@ class WelcomeScreen extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withOpacity(.5)),
-                        backgroundColor: Colors.white.withOpacity(.07),
+                        side: BorderSide(color: Colors.white.withValues(alpha: .5)),
+                        backgroundColor: Colors.white.withValues(alpha: .07),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                       onPressed: () => _openRegistration(context, 'hirer'),
@@ -187,7 +189,7 @@ class WelcomeScreen extends StatelessWidget {
                     alignment: WrapAlignment.center,
                     children: [
                       Text('Already have an account? ',
-                        style: TextStyle(color: Colors.white.withOpacity(.75))),
+                        style: TextStyle(color: Colors.white.withValues(alpha: .75))),
                       GestureDetector(
                         onTap: () => Navigator.push(context,
                           MaterialPageRoute(builder: (_) => const LoginScreen())),
@@ -498,7 +500,7 @@ Future<void> _resendVerification() async {
                     const SizedBox(height: 7),
                     Text('Sign in to continue your journey',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white.withOpacity(.76))),
+                      style: TextStyle(color: Colors.white.withValues(alpha: .76))),
                     const SizedBox(height: 30),
                     const _AuthLabel('Email Address'),
                     TextFormField(
@@ -543,7 +545,7 @@ Future<void> _resendVerification() async {
                     Wrap(
                       alignment: WrapAlignment.center,
                       children: [
-                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withOpacity(.75))),
+                        Text("Don't have an account? ", style: TextStyle(color: Colors.white.withValues(alpha: .75))),
                         GestureDetector(
                           onTap: () => Navigator.push(context,
                             MaterialPageRoute(builder: (_) => const WelcomeScreen())),
@@ -2910,7 +2912,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFB28AFF).withOpacity(.17),
+                        color: const Color(0xFFB28AFF).withValues(alpha: .17),
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: const Icon(Icons.movie_filter_outlined, color: Color(0xFFE0D2FF)),
@@ -3032,7 +3034,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                                           height: 42,
                                           decoration: BoxDecoration(
                                             borderRadius: BorderRadius.circular(14),
-                                            color: const Color(0xFFB28AFF).withOpacity(.17),
+                                            color: const Color(0xFFB28AFF).withValues(alpha: .17),
                                           ),
                                           child: const Icon(Icons.movie_creation_outlined, color: Color(0xFFE0D2FF)),
                                         ),
@@ -3152,9 +3154,9 @@ class _CastingMetaChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
     decoration: BoxDecoration(
-      color: Colors.white.withOpacity(.07),
+      color: Colors.white.withValues(alpha: .07),
       borderRadius: BorderRadius.circular(30),
-      border: Border.all(color: Colors.white.withOpacity(.15)),
+      border: Border.all(color: Colors.white.withValues(alpha: .15)),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -4270,7 +4272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             hint: 'Hindi, English, Awadhi...', maxLength: 500),
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(.055),
+                              color: Colors.white.withValues(alpha: .055),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: Colors.white24)),
                             child: SwitchListTile.adaptive(
@@ -4317,48 +4319,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 
-
-class JarvisGlassBackdrop extends StatelessWidget {
-  const JarvisGlassBackdrop({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF111827), Color(0xFF172554), Color(0xFF0F172A)],
-      ),
-    ),
-    child: SizedBox(
-      width: double.infinity,
-      height: double.infinity,
-      child: child,
-    ),
-  );
-}
-
-class JarvisGlassCard extends StatelessWidget {
-  const JarvisGlassCard({super.key, required this.child, this.padding, this.borderRadius, this.margin});
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-  final BorderRadiusGeometry? borderRadius;
-  final EdgeInsetsGeometry? margin;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: padding ?? const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .075),
-      borderRadius: borderRadius ?? BorderRadius.circular(18),
-      border: Border.all(color: Colors.white24),
-      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))],
-    ),
-    child: child,
-  );
-}
 
 class HirerVerificationScreen extends StatefulWidget {
   const HirerVerificationScreen({super.key});
@@ -4945,9 +4905,9 @@ class _ArtistDiscoveryChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     decoration: BoxDecoration(
-      color: Colors.white.withOpacity(.07),
+      color: Colors.white.withValues(alpha: .07),
       borderRadius: BorderRadius.circular(30),
-      border: Border.all(color: Colors.white.withOpacity(.15)),
+      border: Border.all(color: Colors.white.withValues(alpha: .15)),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -5119,7 +5079,7 @@ class _PublicArtistProfileScreenState extends State<PublicArtistProfileScreen> {
   Widget _profileTag(String label) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
   decoration: BoxDecoration(
-    color: Colors.white.withOpacity(.09),
+    color: Colors.white.withValues(alpha: .09),
     borderRadius: BorderRadius.circular(30),
     border: Border.all(color: Colors.white24),
   ),
@@ -5258,7 +5218,7 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                                         horizontal: 10, vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF9A62FF).withOpacity(.22),
+                                        color: const Color(0xFF9A62FF).withValues(alpha: .22),
                                         borderRadius: BorderRadius.circular(30),
                                         border: Border.all(color: Colors.white30),
                                       ),
@@ -5394,7 +5354,7 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                                         width: double.infinity,
                                         padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(.06),
+                                          color: Colors.white.withValues(alpha: .06),
                                           borderRadius: BorderRadius.circular(14),
                                           border: Border.all(color: Colors.white12),
                                         ),
@@ -5818,12 +5778,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Future<void> _preview(Map<String, dynamic> item) async {
     final type = item['media_type'] as String? ?? 'photo';
     final url = item['media_url'] as String? ?? '';
-    if (type != 'photo' || url.isEmpty) {
+    final title = item['title'] as String? ?? 'Portfolio work';
+
+    if (url.isEmpty) {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(item['title'] as String? ?? 'Portfolio work'),
-          content: SelectableText(url.isEmpty ? 'Media link available nahi hai.' : url),
+          title: Text(title),
+          content: const Text('Media link available nahi hai.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -5834,7 +5796,122 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       );
       return;
     }
-    final headers = _imageHeaders(url);
+
+    if (type == 'video' || type == 'showreel') {
+      final uri = Uri.tryParse(url);
+      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid video URL.')),
+        );
+        return;
+      }
+
+      final controller = VideoPlayerController.networkUrl(
+        uri,
+        httpHeaders: _imageHeaders(url) ?? const <String, String>{},
+      );
+      try {
+        await controller.initialize();
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.all(12),
+              child: JarvisGlassCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: Theme.of(dialogContext).textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close video preview',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: AspectRatio(
+                        aspectRatio: controller.value.aspectRatio > 0
+                            ? controller.value.aspectRatio
+                            : 16 / 9,
+                        child: VideoPlayer(controller),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    IconButton.filled(
+                      tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                      onPressed: () {
+                        setDialogState(() {
+                          if (controller.value.isPlaying) {
+                            controller.pause();
+                          } else {
+                            controller.play();
+                          }
+                        });
+                      },
+                      icon: Icon(
+                        controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      } catch (_) {
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Video preview unavailable'),
+              content: const Text(
+                'Video load nahi ho paaya. Link ya network access check karein.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('CLOSE'),
+                ),
+              ],
+            ),
+          );
+        }
+      } finally {
+        await controller.dispose();
+      }
+      return;
+    }
+
+    if (type != 'photo') {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: SelectableText(url),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CLOSE'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -5849,7 +5926,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      item['title'] as String? ?? 'Portfolio photo',
+                      title,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -5863,7 +5940,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 borderRadius: BorderRadius.circular(16),
                 child: Image.network(
                   url,
-                  headers: headers,
+                  headers: _imageHeaders(url),
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Padding(
                     padding: EdgeInsets.all(30),
@@ -5886,7 +5963,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         height: 118,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          color: Colors.white.withOpacity(.07),
+          color: Colors.white.withValues(alpha: .07),
         ),
         child: Center(
           child: Icon(
@@ -5907,7 +5984,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           headers: _imageHeaders(url),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Container(
-            color: Colors.white.withOpacity(.07),
+            color: Colors.white.withValues(alpha: .07),
             child: const Center(child: Icon(Icons.broken_image_outlined, size: 34)),
           ),
         ),
@@ -6077,7 +6154,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                                 child: Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                                   decoration: BoxDecoration(
-                                                    color: Colors.black.withOpacity(.55),
+                                                    color: Colors.black.withValues(alpha: .55),
                                                     borderRadius: BorderRadius.circular(20),
                                                   ),
                                                   child: Text(
@@ -6311,7 +6388,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white38),
-                    backgroundColor: Colors.white.withOpacity(.06),
+                    backgroundColor: Colors.white.withValues(alpha: .06),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   ),
@@ -7145,7 +7222,7 @@ class AuthEntryScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(colors: [Color(0xFFFF75C8), Color(0xFF875BFF)]),
-                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withOpacity(.35), blurRadius: 28)],
+                      boxShadow: [BoxShadow(color: const Color(0xFFFF75C8).withValues(alpha: .35), blurRadius: 28)],
                     ),
                     child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 42),
                   ),
@@ -7155,7 +7232,7 @@ class AuthEntryScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 23, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Colors.white)),
                   const SizedBox(height: 10),
                   Text('Talent meets opportunity.',
-                    style: TextStyle(color: Colors.white.withOpacity(.75), fontSize: 15)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 15)),
                   const SizedBox(height: 34),
                   _GradientAuthButton(
                     label: 'CREATE ACCOUNT',
@@ -7168,9 +7245,9 @@ class AuthEntryScreen extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withOpacity(.55)),
+                        side: BorderSide(color: Colors.white.withValues(alpha: .55)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        backgroundColor: Colors.white.withOpacity(.07),
+                        backgroundColor: Colors.white.withValues(alpha: .07),
                       ),
                       onPressed: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => const LoginScreen())),
@@ -7180,7 +7257,7 @@ class AuthEntryScreen extends StatelessWidget {
                   const SizedBox(height: 22),
                   Text('A creative space for artists and hirers',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withOpacity(.58), fontSize: 12)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12)),
                 ],
               ),
             ),
@@ -7260,7 +7337,7 @@ class _GlowOrb extends StatelessWidget {
     child: Container(
       width: size, height: size,
       decoration: BoxDecoration(shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: color.withOpacity(.32), blurRadius: 85, spreadRadius: 18)]),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: .32), blurRadius: 85, spreadRadius: 18)]),
     ),
   );
 }
@@ -7276,10 +7353,10 @@ class _FrostedPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.105),
+          color: Colors.white.withValues(alpha: .105),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withOpacity(.23)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 35, offset: const Offset(0, 18))],
+          border: Border.all(color: Colors.white.withValues(alpha: .23)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))],
         ),
         child: child,
       ),
@@ -7299,13 +7376,13 @@ class _AuthLabel extends StatelessWidget {
 
 InputDecoration _glassInput(String hint, IconData icon) => InputDecoration(
   hintText: hint,
-  hintStyle: TextStyle(color: Colors.white.withOpacity(.55)),
+  hintStyle: TextStyle(color: Colors.white.withValues(alpha: .55)),
   prefixIcon: Icon(icon, color: Colors.white70),
   filled: true,
-  fillColor: Colors.white.withOpacity(.09),
+  fillColor: Colors.white.withValues(alpha: .09),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(15),
-    borderSide: BorderSide(color: Colors.white.withOpacity(.20)),
+    borderSide: BorderSide(color: Colors.white.withValues(alpha: .20)),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(15),
@@ -7332,7 +7409,7 @@ class _GradientAuthButton extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [Color(0xFFEC62B6), Color(0xFF875BFF)]),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withOpacity(.3), blurRadius: 18, offset: const Offset(0, 8))],
+        boxShadow: [BoxShadow(color: const Color(0xFFDE55B4).withValues(alpha: .3), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: ElevatedButton(
         onPressed: onPressed,
