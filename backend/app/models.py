@@ -560,7 +560,7 @@ class WalletAccount(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -587,7 +587,7 @@ class WalletTransaction(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     wallet_id: Mapped[int] = mapped_column(
-        ForeignKey("wallet_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     direction: Mapped[str] = mapped_column(String(10), nullable=False)
     # Store INR in paise to avoid floating-point rounding errors.
