@@ -3523,15 +3523,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
-    final ImageProvider? profilePhotoImage =
-        _selectedProfilePhotoBytes != null
-            ? MemoryImage(_selectedProfilePhotoBytes!)
-            : (_profilePhotoUrl != null && _profilePhotoToken != null
-                ? NetworkImage(
-                    '${ApiService.baseUrl}$_profilePhotoUrl',
-                    headers: {'Authorization': 'Bearer $_profilePhotoToken'},
-                  )
-                : null);
+    ImageProvider<Object>? profilePhotoImage;
+    if (_selectedProfilePhotoBytes != null) {
+      profilePhotoImage =
+          MemoryImage(_selectedProfilePhotoBytes!) as ImageProvider<Object>;
+    } else if (_profilePhotoUrl != null && _profilePhotoToken != null) {
+      profilePhotoImage = NetworkImage(
+        '${ApiService.baseUrl}$_profilePhotoUrl',
+        headers: {'Authorization': 'Bearer $_profilePhotoToken'},
+      ) as ImageProvider<Object>;
+    }
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: _loading
