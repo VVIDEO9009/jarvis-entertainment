@@ -276,11 +276,39 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                           ),
                         ];
                         if (compact) {
-                          return Column(
+                          // Keep both short filters on one row to avoid a
+                          // vertical overflow on 320x568 phones.
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              fields[0],
-                              const SizedBox(height: 9),
-                              fields[1],
+                              Expanded(
+                                child: TextField(
+                                  controller: _category,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    labelText: 'Category',
+                                    prefixIcon: Icon(Icons.category_outlined),
+                                    prefixIconConstraints: BoxConstraints(minWidth: 34),
+                                    contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _city,
+                                  textInputAction: TextInputAction.search,
+                                  onSubmitted: (_) => _load(),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    labelText: 'City',
+                                    prefixIcon: Icon(Icons.location_city_outlined),
+                                    prefixIconConstraints: BoxConstraints(minWidth: 34),
+                                    contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                  ),
+                                ),
+                              ),
                             ],
                           );
                         }
