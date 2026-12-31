@@ -99,7 +99,11 @@ class S3MediaStorage:
     def read(self, name: str, quarantine: bool = False) -> bytes:
         try:
             result = self.client.get_object(Bucket=self.bucket, Key=self._key(name, quarantine))
-            return result["Body"].read()
+            body = result["Body"]
+            try:
+                return body.read()
+            finally:
+                body.close()
         except Exception as exc:
             response = getattr(exc, "response", {})
             code = str(response.get("Error", {}).get("Code", ""))
