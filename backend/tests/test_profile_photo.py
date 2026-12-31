@@ -59,6 +59,11 @@ def test_profile_photo_is_owner_managed_and_public_only_for_visible_artist(tmp_p
     db.commit()
     db.refresh(media)
     monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path)
+    from app.media_storage import LocalMediaStorage
+    monkeypatch.setattr(
+        routes_portfolio, "get_media_storage",
+        lambda: LocalMediaStorage(routes_portfolio.PRIVATE_UPLOAD_DIR),
+    )
     (tmp_path / media.storage_name).write_bytes(b"test-image-bytes")
     db.add_all([
         UserProfilePhoto(user_id=artist.id, uploaded_media_id=media.id),
