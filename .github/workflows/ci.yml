@@ -80,16 +80,6 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: mobile
         run: flutter pub get
-      - name: Commit resolved dependency lock
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add mobile/pubspec.lock
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(mobile): commit resolved Flutter lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
       - name: Export resolved Flutter dependency lock
         uses: actions/upload-artifact@v6
         with:
