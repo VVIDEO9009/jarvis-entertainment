@@ -39,6 +39,7 @@ void main() {
 
     final submitButton = find.text('CREATE ACCOUNT');
     await tester.ensureVisible(submitButton);
+    await tester.pumpAndSettle();
     await tester.tap(submitButton);
     await tester.pumpAndSettle();
 
