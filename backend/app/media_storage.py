@@ -50,6 +50,20 @@ class LocalMediaStorage:
             raise FileNotFoundError(name)
         return path.read_bytes()
 
+    def size(self, name: str, quarantine: bool = False) -> int:
+        path = self._path(name, quarantine)
+        if not path.is_file():
+            raise FileNotFoundError(name)
+        return path.stat().st_size
+
+    def read_range(self, name: str, start: int, end: int, quarantine: bool = False) -> bytes:
+        path = self._path(name, quarantine)
+        if not path.is_file():
+            raise FileNotFoundError(name)
+        with path.open("rb") as media_file:
+            media_file.seek(start)
+            return media_file.read(end - start + 1)
+
     def exists(self, name: str, quarantine: bool = False) -> bool:
         return self._path(name, quarantine).is_file()
 
@@ -112,6 +126,35 @@ class S3MediaStorage:
             if code in {"NoSuchKey", "404", "NotFound"}:
                 raise FileNotFoundError(name) from exc
             raise MediaStorageError("Could not read private media object.") from exc
+
+    def size(self, name: str, quarantine: bool = False) -> int:
+        key = self._key(name, quarantine)
+        try:
+            return int(self.client.head_object(Bucket=self.bucket, Key=key)["ContentLength"])
+        except Exception as exc:
+            response = getattr(exc, "response", {})
+            code = str(response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchKey", "404", "NotFound"}:
+                raise FileNotFoundError(name) from exc
+            raise MediaStorageError("Could not inspect private media object.") from exc
+
+    def read_range(self, name: str, start: int, end: int, quarantine: bool = False) -> bytes:
+        key = self._key(name, quarantine)
+        try:
+            result = self.client.get_object(
+                Bucket=self.bucket, Key=key, Range=f"bytes={start}-{end}"
+            )
+            body = result["Body"]
+            try:
+                return body.read()
+            finally:
+                body.close()
+        except Exception as exc:
+            response = getattr(exc, "response", {})
+            code = str(response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchKey", "404", "NotFound"}:
+                raise FileNotFoundError(name) from exc
+            raise MediaStorageError("Could not read private media range.") from exc
 
     def exists(self, name: str, quarantine: bool = False) -> bool:
         key = self._key(name, quarantine)
