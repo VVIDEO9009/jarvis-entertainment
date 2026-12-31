@@ -79,7 +79,7 @@ jobs:
           cache: true
       - name: Install Flutter dependencies
         working-directory: mobile
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Export resolved Flutter dependency lock
         uses: actions/upload-artifact@v6
         with:
@@ -127,7 +127,7 @@ jobs:
           cache: true
       - name: Install Flutter dependencies
         working-directory: mobile
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Build iOS without code signing
         working-directory: mobile
         run: flutter build ios --no-codesign
