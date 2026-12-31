@@ -1384,7 +1384,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _hirerVerifications = [];
   List<Map<String, dynamic>> _projectReports = [];
   bool _trustLoading = true;
-  String? _trustError;
+  String? _hirerVerificationError;
+  String? _projectReportsError;
+  String? _castingReviewReportsError;
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -1417,7 +1419,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) {
       setState(() {
         _trustLoading = true;
-        _trustError = null;
+        _hirerVerificationError = null;
+        _projectReportsError = null;
+        _castingReviewReportsError = null;
       });
     }
     final warnings = <String>[];
@@ -1429,29 +1433,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         final rows = await _api.getAdminHirerVerifications(token);
         if (mounted) setState(() => _hirerVerifications = rows);
       } catch (_) {
-        warnings.add('Hirer verification queue unavailable');
+        if (mounted) setState(() => _hirerVerificationError = 'Hirer verification queue unavailable.');
       }
       try {
         final rows = await _api.getAdminCastingProjectReports(token);
         if (mounted) setState(() => _projectReports = rows);
       } catch (_) {
-        warnings.add('Casting project reports unavailable');
+        if (mounted) setState(() => _projectReportsError = 'Casting project reports unavailable.');
       }
       try {
         final rows = await _api.getAdminCastingReviewReports(token);
         if (mounted) setState(() => _castingReviewReports = rows);
       } catch (_) {
-        warnings.add('Casting review reports unavailable');
+        if (mounted) setState(() => _castingReviewReportsError = 'Casting review reports unavailable.');
       }
     } catch (e) {
-      warnings.add(e is ApiException ? e.message : 'Trust safety review load nahi hua.');
+      final message = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
+      if (mounted) setState(() {
+        _hirerVerificationError = message;
+        _projectReportsError = message;
+        _castingReviewReportsError = message;
+      });
     } finally {
-      if (mounted) {
-        setState(() {
-          _trustError = warnings.isEmpty ? null : warnings.join(' • ');
-          _trustLoading = false;
-        });
-      }
+      if (mounted) setState(() => _trustLoading = false);
     }
   }
 
@@ -1944,11 +1948,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     leading: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                     title: Text('Loading trust and safety reviews...'),
                   ))
-                else if (_trustError != null)
+                else if (_hirerVerificationError != null)
                   JarvisGlassCard(child: ListTile(
                     leading: const Icon(Icons.warning_amber_outlined),
-                    title: const Text('Trust review unavailable'),
-                    subtitle: Text(_trustError!),
+                    title: const Text('Hirer verification queue unavailable'),
+                    subtitle: Text(_hirerVerificationError!),
                     trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
                   ))
                 else if (_hirerVerifications.isEmpty)
@@ -1985,7 +1989,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text('Casting Project Safety Reports',
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                if (!_trustLoading && _trustError == null && _projectReports.isEmpty)
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(title: Text('Loading project reports...')))
+                else if (_projectReportsError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Project reports unavailable'),
+                    subtitle: Text(_projectReportsError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_projectReports.isEmpty)
                   const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.flag_outlined),
                     title: Text('No pending casting project reports'),
@@ -2017,7 +2030,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text('Casting Review Reports',
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                if (_castingReviewReports.isEmpty)
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(title: Text('Loading casting review reports...')))
+                else if (_castingReviewReportsError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Casting review reports unavailable'),
+                    subtitle: Text(_castingReviewReportsError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_castingReviewReports.isEmpty)
                   const JarvisGlassCard(child: ListTile(
                     leading: Icon(Icons.rate_review_outlined),
                     title: Text('No pending casting review reports'),
