@@ -304,6 +304,8 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                     ),
                   ],
                 ),
+                    ),
+                  ),
                 ),
               ),
             )
