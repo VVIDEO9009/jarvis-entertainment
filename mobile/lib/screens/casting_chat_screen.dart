@@ -351,17 +351,18 @@ class _CastingChatScreenState extends State<CastingChatScreen> {
                           ),
                         )
                       : _messages.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(28),
+                          ? SingleChildScrollView(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
                                 child: JarvisGlassCard(
-                                  padding: const EdgeInsets.all(24),
+                                  padding: const EdgeInsets.all(16),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.forum_outlined, size: 44, color: Color(0xFFD8C5FF)),
-                                      const SizedBox(height: 12),
+                                      const Icon(Icons.forum_outlined, size: 36, color: Color(0xFFD8C5FF)),
+                                      const SizedBox(height: 8),
                                       Text('Conversation shuru karein',
+                                          textAlign: TextAlign.center,
                                           style: theme.textTheme.titleMedium),
                                       const SizedBox(height: 6),
                                       Text(
