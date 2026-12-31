@@ -5858,78 +5858,158 @@ class _ArtistAvailabilityScreenState extends State<ArtistAvailabilityScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('My Availability Calendar'),
-      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+      actions: [
+        IconButton(
+          tooltip: 'Refresh availability',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
     ),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text('Casting teams ko batayein ki aap kis din available hain ya busy. Aapki dates private rahengi jab tak availability sharing feature enable na ho.'),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: _chooseDate,
-              icon: const Icon(Icons.calendar_today),
-              label: Text(_dateKey(_selectedDate)),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _status,
-              decoration: const InputDecoration(labelText: 'Availability status'),
-              items: const [
-                DropdownMenuItem(value: 'available', child: Text('Available')),
-                DropdownMenuItem(value: 'unavailable', child: Text('Busy / Unavailable')),
-              ],
-              onChanged: (value) { if (value != null) setState(() => _status = value); },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              maxLength: 500,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
-                hintText: 'e.g. Morning only',
-              ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'SAVING...' : 'SAVE DATE'),
-            ),
-            const SizedBox(height: 24),
-            Text('Saved dates', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (_error != null) Text(_error!),
-            if (_entries.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text('Abhi koi date save nahi hai.'),
-              ),
-            ..._entries.map((item) {
-              final available = item['status'] == 'available';
-              return Card(
-                child: ListTile(
-                  leading: Icon(
-                    available ? Icons.event_available : Icons.event_busy,
-                    color: available ? Colors.green : Colors.orange,
-                  ),
-                  title: Text(item['available_date'] as String? ?? ''),
-                  subtitle: Text(
-                    (available ? 'Available' : 'Busy / Unavailable') +
-                    ((item['note'] as String?)?.isNotEmpty == true ? '\n${item['note']}' : ''),
-                  ),
-                  isThreeLine: (item['note'] as String?)?.isNotEmpty == true,
-                  trailing: IconButton(
-                    tooltip: 'Remove date',
-                    onPressed: () => _delete(item),
-                    icon: const Icon(Icons.delete_outline),
+    body: JarvisGlassBackdrop(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                JarvisGlassCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.event_available_rounded, color: Color(0xFFD8C5FF)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Set your availability',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Casting teams ko batayein ki aap kis din available hain ya busy. '
+                        'Aapki dates private rahengi jab tak availability sharing feature enable na ho.',
+                        style: TextStyle(color: Colors.white70, height: 1.4),
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: _chooseDate,
+                        icon: const Icon(Icons.calendar_today_rounded),
+                        label: Text(_dateKey(_selectedDate)),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _status,
+                        decoration: const InputDecoration(labelText: 'Availability status'),
+                        items: const [
+                          DropdownMenuItem(value: 'available', child: Text('Available')),
+                          DropdownMenuItem(value: 'unavailable', child: Text('Busy / Unavailable')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => _status = value);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _note,
+                        maxLength: 500,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Note (optional)',
+                          hintText: 'e.g. Morning only',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _saving ? null : _save,
+                          icon: _saving
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: Text(_saving ? 'SAVING...' : 'SAVE DATE'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }),
-          ],
-        ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Saved dates', style: Theme.of(context).textTheme.titleLarge),
+                    ),
+                    JarvisGlassCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      child: Text('${_entries.length} dates'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (_error != null)
+                  JarvisGlassCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.cloud_off_outlined, color: Colors.orangeAccent),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(_error!)),
+                        IconButton(
+                          tooltip: 'Retry',
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_entries.isEmpty && _error == null)
+                  const JarvisGlassCard(
+                    padding: EdgeInsets.all(22),
+                    child: Column(
+                      children: [
+                        Icon(Icons.calendar_month_outlined, size: 36, color: Color(0xFFD8C5FF)),
+                        SizedBox(height: 10),
+                        Text('Abhi koi date save nahi hai.'),
+                      ],
+                    ),
+                  ),
+                ..._entries.map((item) {
+                  final available = item['status'] == 'available';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: JarvisGlassCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      child: ListTile(
+                        leading: Icon(
+                          available ? Icons.event_available : Icons.event_busy,
+                          color: available ? Colors.green : Colors.orange,
+                        ),
+                        title: Text(item['available_date'] as String? ?? ''),
+                        subtitle: Text(
+                          (available ? 'Available' : 'Busy / Unavailable') +
+                          ((item['note'] as String?)?.isNotEmpty == true ? '\n${item['note']}' : ''),
+                        ),
+                        isThreeLine: (item['note'] as String?)?.isNotEmpty == true,
+                        trailing: IconButton(
+                          tooltip: 'Remove date',
+                          onPressed: () => _delete(item),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+    ),
   );
 }
 
