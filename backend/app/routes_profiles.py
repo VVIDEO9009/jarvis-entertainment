@@ -103,8 +103,11 @@ def update_profile_photo(
     if photo_changed:
         # A previously approved identity photo no longer matches the current profile photo.
         verification = db.query(PhotoVerification).filter_by(user_id=user.id).first()
-        if verification is not None:
-            db.delete(verification)
+        if verification is not None and verification.status == "approved":
+            # Preserve the review record, but invalidate approval for the replaced photo.
+            verification.status = "rejected"
+            verification.review_note = "Profile photo changed; submit a new photo verification request."
+            verification.reviewed_by = None
     db.commit()
     return {"profile_photo_url": f"/api/v1/portfolio/uploads/{media.id}"}
 
