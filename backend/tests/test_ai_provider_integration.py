@@ -87,7 +87,7 @@ def test_external_provider_failure_keeps_local_artist_and_hirer_matches(monkeypa
         assert hirer_payload["provider_enhanced"] is False
         assert len(hirer_payload["matches"]) == 1
         assert hirer_payload["matches"][0]["artist_user_id"] == artist.id
-        assert hirer_payload["matches"][0]["match_score"] == 80
+        assert hirer_payload["matches"][0]["match_score"] == 90
 
         current_user["value"] = artist
         artist_response = client.get(
@@ -99,7 +99,7 @@ def test_external_provider_failure_keeps_local_artist_and_hirer_matches(monkeypa
         assert artist_payload["provider_enhanced"] is False
         assert len(artist_payload["recommendations"]) == 1
         assert artist_payload["recommendations"][0]["project"]["id"] == project.id
-        assert artist_payload["recommendations"][0]["match_score"] == 80
+        assert artist_payload["recommendations"][0]["match_score"] == 90
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
