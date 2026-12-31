@@ -246,9 +246,52 @@ def _deliver_claimed_item(db: Session, outbox_id: int) -> str:
     return _schedule_outbox_retry(db, item, "provider_delivery_failed")
 
 
+def _fcm_static_configuration_available() -> bool:
+    """Check static FCM configuration without refreshing OAuth credentials."""
+    raw_credentials = os.getenv("FCM_SERVICE_ACCOUNT_JSON")
+    project_id = (os.getenv("FCM_PROJECT_ID") or "").strip()
+    if not raw_credentials or not project_id:
+        return False
+    try:
+        info = json.loads(raw_credentials)
+    except (ValueError, TypeError):
+        return False
+    return isinstance(info, dict) and info.get("project_id") == project_id
+
+
+def _reactivate_disabled_outbox_items(db: Session) -> int:
+    """Requeue items disabled only because FCM was not configured yet."""
+    if not _fcm_static_configuration_available():
+        return 0
+    now = datetime.now(timezone.utc)
+    count = (
+        db.query(PushNotificationOutbox)
+        .filter(
+            PushNotificationOutbox.status == "disabled",
+            PushNotificationOutbox.last_error == "fcm_not_configured",
+        )
+        .update(
+            {
+                PushNotificationOutbox.status: "pending",
+                PushNotificationOutbox.available_at: now,
+                PushNotificationOutbox.last_error: None,
+                PushNotificationOutbox.updated_at: now,
+            },
+            synchronize_session=False,
+        )
+    )
+    db.commit()
+    return count
+
 def process_outbox_batch(limit: int = 25) -> dict[str, int]:
     """Claim and process a bounded batch; safe to run in multiple worker processes."""
     counts = {"delivered": 0, "no_devices": 0, "disabled": 0, "retry_scheduled": 0, "failed": 0}
+    bootstrap_db: Session = SessionLocal()
+    try:
+        _reactivate_disabled_outbox_items(bootstrap_db)
+    finally:
+        bootstrap_db.close()
+
     for _ in range(max(1, min(limit, 100))):
         db: Session = SessionLocal()
         try:

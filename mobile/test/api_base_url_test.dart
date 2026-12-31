@@ -20,10 +20,10 @@ void main() {
       );
     });
 
-    test('rejects missing release configuration', () {
+    test('uses the deployed HTTPS backend when release configuration is omitted', () {
       expect(
-        () => resolveApiBaseUrl(isRelease: true, configured: ''),
-        throwsStateError,
+        resolveApiBaseUrl(isRelease: true, configured: ''),
+        'https://jarvis-entertainment-backend.onrender.com',
       );
     });
 

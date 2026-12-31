@@ -8,9 +8,9 @@ String resolveApiBaseUrl({
 }) {
   final candidate = configured.trim();
   if (candidate.isEmpty) {
-    if (isRelease) {
-      throw StateError('Release builds require API_BASE_URL with HTTPS.');
-    }
+    // Keep release APKs usable even when CI or a local build omits dart-define.
+    // Operators can still override this with a validated HTTPS API_BASE_URL.
+    if (isRelease) return 'https://jarvis-entertainment-backend.onrender.com';
     return 'http://10.0.2.2:8000';
   }
 

@@ -19,6 +19,7 @@ def test_health_endpoint_reports_ok():
     assert response.json() == {
         "status": "ok",
         "service": "jarvis-entertainment-api",
+        "database": "connected",
     }
 
 
