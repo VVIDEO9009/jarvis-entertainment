@@ -77,7 +77,7 @@ def test_matching_provider_sends_only_minimized_fields_and_validates_ids(monkeyp
 
     monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
     result = ai_provider.enhance_casting_matches(
-        context={"casting_title": "Short film", "casting_category": "Actor", "casting_city": "Lucknow"},
+        context={"casting_title": "Short film call 9876543210 private@example.com", "casting_category": "Actor", "casting_city": "Lucknow"},
         candidates=[_candidate()],
     )
     assert result == [{
@@ -100,6 +100,8 @@ def test_matching_provider_sends_only_minimized_fields_and_validates_ids(monkeyp
     assert "phone" not in sent
     assert "bio" not in sent
     assert "application_message" not in sent
+    assert "9876543210" not in sent
+    assert "private@example.com" not in sent
 
 
 def test_matching_provider_failure_falls_back_without_leaking(monkeypatch):
