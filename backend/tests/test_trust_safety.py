@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -205,5 +206,45 @@ def test_project_reports_are_private_deduplicated_and_admin_reviewed(monkeypatch
             json={"decision": "dismissed"},
         )
         assert repeat.status_code == 409
+    finally:
+        _cleanup(client, engine)
+
+
+def test_artist_discovery_excludes_expired_open_castings(monkeypatch):
+    client, engine, ids, headers = _setup(monkeypatch)
+    session_factory = sessionmaker(bind=engine)
+    db = session_factory()
+    try:
+        expired = CastingProject(
+            hirer_user_id=ids["hirer"],
+            title="Expired Casting",
+            category="Actor",
+            description="This casting deadline has already passed.",
+            city="Ayodhya",
+            status="open",
+            deadline=datetime.now(timezone.utc) - timedelta(days=1),
+        )
+        future = CastingProject(
+            hirer_user_id=ids["hirer"],
+            title="Future Casting",
+            category="Actor",
+            description="This casting is still accepting applications.",
+            city="Ayodhya",
+            status="open",
+            deadline=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        db.add_all([expired, future])
+        db.commit()
+        expired_id, future_id = expired.id, future.id
+    finally:
+        db.close()
+
+    try:
+        response = client.get("/api/v1/casting-projects/open", headers=headers["artist"])
+        assert response.status_code == 200
+        returned_ids = {item["id"] for item in response.json()}
+        assert expired_id not in returned_ids
+        assert future_id in returned_ids
+        assert ids["project"] in returned_ids
     finally:
         _cleanup(client, engine)
