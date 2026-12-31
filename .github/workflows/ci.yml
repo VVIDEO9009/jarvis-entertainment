@@ -80,6 +80,13 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Export resolved Flutter dependency lock
+        uses: actions/upload-artifact@v6
+        with:
+          name: jarvis-flutter-pubspec-lock
+          path: mobile/pubspec.lock
+          if-no-files-found: error
+          retention-days: 1
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
