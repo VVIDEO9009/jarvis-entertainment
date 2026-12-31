@@ -10,12 +10,13 @@ import 'push_notification_service.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
+bool? _currentUserIsArtist;
 
 void _openNotificationInbox([RemoteMessage? message]) {
   final navigator = jarvisNavigatorKey.currentState;
   if (navigator == null) return;
   navigator.push(
-    MaterialPageRoute(builder: (_) => const NotificationScreen()),
+    MaterialPageRoute(builder: (_) => NotificationScreen(isArtist: widget.user['role'] == 'artist')),
   );
 }
 
@@ -814,7 +815,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 }
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key});
+  const NotificationScreen({super.key, this.isArtist});
+  final bool? isArtist;
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -825,7 +827,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final _storage = AuthStorage();
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
-  bool _actionInProgress = false;
   String? _error;
 
   @override
@@ -845,58 +846,70 @@ class _NotificationScreenState extends State<NotificationScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error = 'Notifications load nahi ho paayi. Dobara koshish karein.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _markRead(Map<String, dynamic> notification) async {
-    if (_actionInProgress || notification['is_read'] == true) return;
-    final notificationId = notification['id'];
-    if (notificationId is! int) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Notification ID invalid hai.')),
-      );
-      return;
-    }
-    setState(() => _actionInProgress = true);
+    if (notification['is_read'] == true) return;
+    final token = await _storage.readToken();
+    if (token == null) return;
     try {
-      final token = await _storage.readToken();
-      if (token == null) throw ApiException('Please login again.');
-      await _api.markNotificationRead(token, notificationId);
+      await _api.markNotificationRead(token, notification['id'] as int);
       if (!mounted) return;
       await _load();
-    } catch (error) {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      final message = error is ApiException
-          ? error.message
-          : 'Notification update nahi ho paayi. Dobara koshish karein.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) setState(() => _actionInProgress = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
   Future<void> _markAllRead() async {
-    if (_actionInProgress || _notifications.every((item) => item['is_read'] == true)) return;
-    setState(() => _actionInProgress = true);
+    final token = await _storage.readToken();
+    if (token == null) return;
     try {
-      final token = await _storage.readToken();
-      if (token == null) throw ApiException('Please login again.');
       await _api.markAllNotificationsRead(token);
       if (!mounted) return;
       await _load();
-    } catch (error) {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      final message = error is ApiException
-          ? error.message
-          : 'Notifications update nahi ho paayi. Dobara koshish karein.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) setState(() => _actionInProgress = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> notification) async {
+    await _markRead(notification);
+    if (!mounted) return;
+
+    final relatedId = notification['related_id'] as int?;
+    final relatedType = notification['related_type']?.toString();
+    final kind = notification['kind']?.toString();
+    Widget? destination;
+
+    if (kind == 'message' && relatedId != null) {
+      destination = CastingChatScreen(
+        applicationId: relatedId,
+        title: notification['title']?.toString() ?? 'Casting chat',
+      );
+    } else if (relatedType == 'casting_project' &&
+        relatedId != null && widget.isArtist == false) {
+      destination = CastingApplicantsScreen(
+        projectId: relatedId,
+        projectTitle: notification['title']?.toString() ?? 'Casting project',
+      );
+    } else if (relatedType == 'casting_application' && widget.isArtist == true) {
+      destination = const MyApplicationsScreen();
+    } else if (relatedType == 'casting_application' && widget.isArtist == false) {
+      destination = const CastingProjectsScreen(isArtist: false);
+    }
+
+    if (destination != null) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destination!));
+    } else if (relatedId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Related section dashboard se open karein.')),
+      );
     }
   }
 
@@ -914,7 +927,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     appBar: AppBar(
       title: const Text('Notifications'),
       actions: [
-        TextButton(onPressed: _loading || _actionInProgress ? null : _markAllRead, child: const Text('Mark all read')),
+        TextButton(onPressed: _loading ? null : _markAllRead, child: const Text('Mark all read')),
       ],
     ),
     body: _loading
@@ -943,13 +956,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         style: TextStyle(fontWeight: isRead ? FontWeight.normal : FontWeight.bold)),
                       subtitle: Text(item['body']?.toString() ?? ''),
                       trailing: Text(_formatDate(item['created_at'])),
-                      onTap: _actionInProgress ? null : () => _markRead(item),
+                      onTap: () => _openNotification(item),
                     );
                   },
                 ),
           ),
   );
 }
+
 
 class RoleDashboard extends StatefulWidget {
   const RoleDashboard({super.key, required this.user});
@@ -965,6 +979,7 @@ class _RoleDashboardState extends State<RoleDashboard> {
   @override
   void initState() {
     super.initState();
+    _currentUserIsArtist = widget.user['role'] == 'artist';
     _checkAdmin();
     _loadUnreadNotifications();
   }
