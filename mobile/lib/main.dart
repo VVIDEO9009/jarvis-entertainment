@@ -1488,6 +1488,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _api.getAdminImageReviews(token, status: 'all'),
         _api.getAdminUsers(token),
         _api.getAdminAccountActions(token),
+        _api.getAdminCastingReviewReports(token),
       ]);
       final overview = results[0] as Map<String, dynamic>;
       final reports = results[1] as List<Map<String, dynamic>>;
@@ -1495,6 +1496,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final imageReviews = results[3] as List<Map<String, dynamic>>;
       final managedUsers = results[4] as List<Map<String, dynamic>>;
       final accountActions = results[5] as List<Map<String, dynamic>>;
+      final castingReviewReports = results[6] as List<Map<String, dynamic>>;
       if (!mounted) return;
       setState(() {
         _overview = overview;
@@ -3595,6 +3597,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 
+
+class JarvisGlassBackdrop extends StatelessWidget {
+  const JarvisGlassBackdrop({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF111827), Color(0xFF172554), Color(0xFF0F172A)],
+      ),
+    ),
+    child: SizedBox(
+      width: double.infinity,
+      height: double.infinity,
+      child: child,
+    ),
+  );
+}
 
 class JarvisGlassCard extends StatelessWidget {
   const JarvisGlassCard({super.key, required this.child, this.padding});
