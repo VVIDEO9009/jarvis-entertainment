@@ -344,14 +344,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 _field(_organization, 'Company / Organization name'),
                 const SizedBox(height: 14),
                 _field(_organizationType, 'Organization type'),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => const HirerVerificationScreen(),
-                            )),
-                            icon: const Icon(Icons.verified_user_outlined),
-                            label: const Text('HIRER ORGANIZATION VERIFICATION'),
-                          ),
+
               ],
               const SizedBox(height: 24),
               FilledButton(
@@ -3552,6 +3545,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _sectionTitle(Icons.business_center_outlined, 'ORGANIZATION DETAILS'),
                           _field(_organization, 'Organization name'),
                           _field(_organizationType, 'Organization type'),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const HirerVerificationScreen(),
+                            )),
+                            icon: const Icon(Icons.verified_user_outlined),
+                            label: const Text('HIRER ORGANIZATION VERIFICATION'),
+                          ),
                         ],
                         const SizedBox(height: 20),
                         _GradientAuthButton(
