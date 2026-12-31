@@ -367,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             child: SwitchListTile.adaptive(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                               value: _profilePublic,
-                              activeColor: const Color(0xFFFF8CCF),
+                              activeThumbColor: const Color(0xFFFF8CCF),
                               onChanged: (value) => setState(() => _profilePublic = value),
                               title: const Text('Public artist profile',
                                 style: TextStyle(color: Colors.white)),

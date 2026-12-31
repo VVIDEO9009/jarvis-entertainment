@@ -89,7 +89,7 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
           title: const Text('Report casting project'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<String>(
-              value: reason,
+              initialValue: reason,
               decoration: const InputDecoration(labelText: 'Reason'),
               items: reasons.entries.map((entry) => DropdownMenuItem(
                 value: entry.key, child: Text(entry.value),
