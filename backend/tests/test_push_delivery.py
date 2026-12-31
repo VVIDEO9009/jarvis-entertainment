@@ -324,3 +324,48 @@ def test_notification_with_no_active_devices_is_marked_no_devices():
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
+
+
+def test_disabled_outbox_items_are_reactivated_after_fcm_is_configured():
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+    db = TestingSession()
+    outbox = db.query(PushNotificationOutbox).filter_by(notification_id=notification_id).one()
+    outbox.status = "disabled"
+    outbox.last_error = "fcm_not_configured"
+    db.commit()
+    db.close()
+    with patch.dict("os.environ", {
+        "FCM_PROJECT_ID": "demo-project",
+        "FCM_SERVICE_ACCOUNT_JSON": '{"type":"service_account","project_id":"demo-project"}',
+    }):
+        verify = TestingSession()
+        try:
+            assert push_delivery._reactivate_disabled_outbox_items(verify) == 1
+            outbox = verify.query(PushNotificationOutbox).filter_by(notification_id=notification_id).one()
+            assert outbox.status == "pending"
+            assert outbox.last_error is None
+        finally:
+            verify.close()
+            Base.metadata.drop_all(bind=engine)
+            engine.dispose()
+
+
+def test_disabled_outbox_items_stay_disabled_without_fcm_configuration(monkeypatch):
+    engine, TestingSession, notification_id = _outbox_test_db()
+    from app.models import PushNotificationOutbox
+    monkeypatch.delenv("FCM_PROJECT_ID", raising=False)
+    monkeypatch.delenv("FCM_SERVICE_ACCOUNT_JSON", raising=False)
+    db = TestingSession()
+    outbox = db.query(PushNotificationOutbox).filter_by(notification_id=notification_id).one()
+    outbox.status = "disabled"
+    outbox.last_error = "fcm_not_configured"
+    db.commit()
+    try:
+        assert push_delivery._reactivate_disabled_outbox_items(db) == 0
+        db.refresh(outbox)
+        assert outbox.status == "disabled"
+    finally:
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
