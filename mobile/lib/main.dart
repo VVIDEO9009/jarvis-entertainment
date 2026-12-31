@@ -1424,7 +1424,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _castingReviewReportsError = null;
       });
     }
-    final warnings = <String>[];
     try {
       final token = await _token();
       // Load each moderation queue independently. A single unavailable endpoint
