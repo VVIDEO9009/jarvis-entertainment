@@ -1,14 +1,28 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .ai_engine import profile_coaching, score_artist_for_project
+from .ai_engine import (
+    audition_preparation, profile_coaching, profile_completion, score_artist_for_project,
+)
 from .ai_provider import enhance_casting_matches
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, CastingApplication, CastingProject, HirerProfile, PortfolioItem, User
+from .models import (
+    ArtistProfile, ArtistProfileBio, ArtistProfileDetails, CastingApplication,
+    CastingProject, HirerProfile, PortfolioItem, User,
+)
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI assistant"])
+
+
+class AuditionPrepRequest(BaseModel):
+    audition_brief: str | None = Field(default=None, max_length=1200)
+    audition_format: Literal["online", "offline"] = "online"
+    duration_minutes: int = Field(default=10, ge=1, le=30)
 
 
 @router.get("/recommendations")
@@ -200,16 +214,31 @@ def get_profile_coaching(
 ):
     if user.role == "artist":
         profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
+        details = db.query(ArtistProfileDetails).filter_by(artist_user_id=user.id).first()
+        bio = db.query(ArtistProfileBio).filter_by(artist_user_id=user.id).first()
         count = db.query(PortfolioItem).filter_by(
             artist_user_id=user.id, is_public=True
         ).count()
+        category = profile.category if profile else None
+        city = profile.city if profile else None
+        experience_years = details.experience_years if details else 0
+        skills = details.skills if details else None
+        bio_text = bio.bio if bio else None
+        languages = bio.languages if bio else None
         tips = profile_coaching(
-            role="artist",
-            category=profile.category if profile else None,
-            city=profile.city if profile else None,
-            portfolio_count=count,
+            role="artist", category=category, city=city, portfolio_count=count,
+            experience_years=experience_years, skills=skills, bio=bio_text,
+            languages=languages,
         )
-        return {"engine": "jarvis-local-coach-v1", "tips": tips}
+        completion = profile_completion(
+            category=category, city=city, experience_years=experience_years,
+            skills=skills, bio=bio_text, languages=languages, portfolio_count=count,
+        )
+        return {
+            "engine": "jarvis-local-profile-coach-v2",
+            "tips": tips,
+            **completion,
+        }
     if user.role != "hirer":
         raise HTTPException(status_code=403, detail="Artist or hirer account required.")
     hirer = db.query(HirerProfile).filter_by(user_id=user.id).first()
@@ -218,3 +247,20 @@ def get_profile_coaching(
         organization_name=hirer.organization_name if hirer else None,
     )
     return {"engine": "jarvis-local-coach-v1", "tips": tips}
+
+
+@router.post("/audition-prep")
+def prepare_for_audition(
+    payload: AuditionPrepRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "artist":
+        raise HTTPException(status_code=403, detail="Artist account required.")
+    profile = db.query(ArtistProfile).filter_by(user_id=user.id).first()
+    return audition_preparation(
+        category=profile.category if profile else None,
+        brief=payload.audition_brief,
+        audition_format=payload.audition_format,
+        duration_minutes=payload.duration_minutes,
+    )
