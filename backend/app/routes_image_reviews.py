@@ -156,28 +156,29 @@ def decide_image_review(
     except MediaStorageError:
         raise HTTPException(status_code=503, detail="Persistent private media storage is not configured.")
     moved = False
-    if payload.decision == "approved":
-        if review.uploaded_media_id is None:
-            try:
-                if not storage.exists(review.storage_name, quarantine=True):
-                    raise HTTPException(status_code=404, detail="Quarantined image is unavailable.")
-                storage.promote(review.storage_name)
-                moved = True
-            except MediaStorageError:
-                raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
-            media = UploadedMedia(
-                owner_user_id=review.owner_user_id,
-                storage_name=review.storage_name,
-                mime_type=review.mime_type,
-            )
-            db.add(media)
-            db.flush()
-            review.uploaded_media_id = media.id
-        review.status = "approved"
-    else:
-        review.status = "rejected"
-
     try:
+        if payload.decision == "approved":
+            if review.uploaded_media_id is None:
+                try:
+                    if not storage.exists(review.storage_name, quarantine=True):
+                        raise HTTPException(status_code=404, detail="Quarantined image is unavailable.")
+                    storage.promote(review.storage_name)
+                    moved = True
+                except MediaStorageError:
+                    raise HTTPException(status_code=503, detail="Private media storage is temporarily unavailable.")
+                media = UploadedMedia(
+                    owner_user_id=review.owner_user_id,
+                    storage_name=review.storage_name,
+                    mime_type=review.mime_type,
+                )
+                db.add(media)
+                # Flush is part of the same storage/database transaction boundary:
+                # if it fails after promotion, restore the quarantined object.
+                db.flush()
+                review.uploaded_media_id = media.id
+            review.status = "approved"
+        else:
+            review.status = "rejected"
         db.commit()
     except Exception:
         db.rollback()
