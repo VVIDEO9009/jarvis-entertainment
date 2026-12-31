@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -274,7 +275,14 @@ def apply_to_casting_project(
         related_type="casting_project",
         related_id=project.id,
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="You have already applied to this project.",
+        )
     db.refresh(application)
     return application
 
@@ -493,7 +501,16 @@ def schedule_or_reschedule_audition(
         related_type="casting_application",
         related_id=application.id,
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # Another concurrent request may have created the unique invitation.
+        # Return a conflict instead of exposing an unhandled database error.
+        raise HTTPException(
+            status_code=409,
+            detail="The audition invitation changed concurrently. Refresh and try again.",
+        )
     db.refresh(invitation)
     return invitation
 

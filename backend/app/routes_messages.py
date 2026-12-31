@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from .database import get_db
 from .dependencies import get_current_user
@@ -239,7 +240,14 @@ def report_casting_message(
         details=details or None,
     )
     db.add(report)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="You have already reported this message.",
+        )
     db.refresh(report)
     return report
 
@@ -298,7 +306,14 @@ def block_casting_participant(
         blocker_user_id=user.id,
         blocked_user_id=other_user_id,
     ))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This participant is already blocked.",
+        )
     return {"blocked": True, "application_id": application.id}
 
 
