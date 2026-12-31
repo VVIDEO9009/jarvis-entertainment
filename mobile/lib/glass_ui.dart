@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared ambient background used by authenticated app surfaces.
 class JarvisGlassBackdrop extends StatelessWidget {
@@ -61,7 +61,7 @@ class _GlowOrb extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: color.withOpacity(.30),
+                  color: color.withValues(alpha: .30),
                   blurRadius: 88,
                   spreadRadius: 18,
                 ),
@@ -97,12 +97,12 @@ class JarvisGlassCard extends StatelessWidget {
             child: Container(
               padding: padding,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(.085),
+                color: Colors.white.withValues(alpha: .085),
                 borderRadius: BorderRadius.circular(borderRadius),
-                border: Border.all(color: Colors.white.withOpacity(.20)),
+                border: Border.all(color: Colors.white.withValues(alpha: .20)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(.16),
+                    color: Colors.black.withValues(alpha: .16),
                     blurRadius: 24,
                     offset: const Offset(0, 10),
                   ),
