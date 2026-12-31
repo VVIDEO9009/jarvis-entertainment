@@ -4420,6 +4420,7 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
     final city = profile?['city'] as String? ?? '';
     final experience = profile?['experience_years'] as int? ?? 0;
     final photoUrl = profile?['profile_photo_url'] as String? ?? '';
+    final isVerified = profile?['is_verified'] as bool? ?? false;
     final followers = profile?['followers_count']?.toString() ?? '—';
     final fans = profile?['fans_count']?.toString() ?? '—';
     final ratingAverage = (_ratings?['average_rating'] as num?)?.toDouble();
@@ -4503,14 +4504,20 @@ Widget _profileMetric(String label, String value, {IconData? icon}) {
                                         borderRadius: BorderRadius.circular(30),
                                         border: Border.all(color: Colors.white30),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.verified_outlined,
-                                            size: 14, color: Color(0xFFFFA5DA)),
-                                          SizedBox(width: 5),
-                                          Text('ARTIST',
-                                            style: TextStyle(
+                                          Icon(
+                                            isVerified ? Icons.verified : Icons.person_outline,
+                                            size: 14,
+                                            color: isVerified
+                                                ? const Color(0xFF55D6B0)
+                                                : const Color(0xFFFFA5DA),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            isVerified ? 'VERIFIED' : 'ARTIST',
+                                            style: const TextStyle(
                                               fontSize: 10, letterSpacing: 1,
                                               fontWeight: FontWeight.w700,
                                             ),
