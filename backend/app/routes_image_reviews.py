@@ -151,7 +151,10 @@ def decide_image_review(
         review.appeal_review_note = review.review_note
         review.appeal_reviewed_by = admin.id
 
-    storage = get_media_storage()
+    try:
+        storage = get_media_storage()
+    except MediaStorageError:
+        raise HTTPException(status_code=503, detail="Persistent private media storage is not configured.")
     moved = False
     if payload.decision == "approved":
         if review.uploaded_media_id is None:
