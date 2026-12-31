@@ -56,11 +56,18 @@ class FakeS3:
         key = (kwargs["Bucket"], kwargs["Key"])
         if key not in self.objects:
             raise FakeNotFound()
-        return {"Body": BytesIO(self.objects[key])}
+        data = self.objects[key]
+        byte_range = kwargs.get("Range")
+        if byte_range:
+            bounds = byte_range.removeprefix("bytes=").split("-", 1)
+            data = data[int(bounds[0]):int(bounds[1]) + 1]
+        return {"Body": BytesIO(data)}
 
     def head_object(self, **kwargs):
-        if (kwargs["Bucket"], kwargs["Key"]) not in self.objects:
+        key = (kwargs["Bucket"], kwargs["Key"])
+        if key not in self.objects:
             raise FakeNotFound()
+        return {"ContentLength": len(self.objects[key])}
 
     def delete_object(self, **kwargs):
         self.objects.pop((kwargs["Bucket"], kwargs["Key"]), None)
@@ -121,3 +128,26 @@ def test_s3_backend_requires_all_private_credentials(monkeypatch):
             get_media_storage()
     finally:
         get_media_storage.cache_clear()
+
+
+
+def test_s3_storage_supports_size_and_byte_range_reads():
+    client = FakeS3()
+    storage = S3MediaStorage(client, "private-bucket", "jarvis")
+    storage.save("showreel.mp4", b"0123456789", "video/mp4")
+
+    assert storage.size("showreel.mp4") == 10
+    assert storage.read_range("showreel.mp4", 2, 5) == b"2345"
+    range_call = next(
+        call[1] for call in client.calls
+        if call[0] == "get" and "Range" in call[1]
+    )
+    assert range_call["Range"] == "bytes=2-5"
+
+
+def test_s3_storage_reports_missing_object_for_size_and_range():
+    storage = S3MediaStorage(FakeS3(), "private-bucket")
+    with pytest.raises(FileNotFoundError):
+        storage.size("missing.mp4")
+    with pytest.raises(FileNotFoundError):
+        storage.read_range("missing.mp4", 0, 10)
