@@ -331,6 +331,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 _field(_organization, 'Company / Organization name'),
                 const SizedBox(height: 14),
                 _field(_organizationType, 'Organization type'),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const HirerVerificationScreen(),
+                            )),
+                            icon: const Icon(Icons.verified_user_outlined),
+                            label: const Text('HIRER ORGANIZATION VERIFICATION'),
+                          ),
               ],
               const SizedBox(height: 24),
               FilledButton(
@@ -1242,6 +1250,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _imageReviews = [];
   List<Map<String, dynamic>> _managedUsers = [];
   List<Map<String, dynamic>> _accountActions = [];
+  List<Map<String, dynamic>> _hirerVerifications = [];
+  List<Map<String, dynamic>> _projectReports = [];
+  bool _trustLoading = true;
+  String? _trustError;
   bool _loading = true;
   bool _actionBusy = false;
   String? _error;
@@ -1270,7 +1282,69 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _load();
   }
 
+  Future<void> _loadTrustSafety() async {
+    try {
+      final token = await _token();
+      final results = await Future.wait([
+        _api.getAdminHirerVerifications(token),
+        _api.getAdminCastingProjectReports(token),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _hirerVerifications = results[0];
+        _projectReports = results[1];
+        _trustError = null;
+        _trustLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _trustError = e is ApiException ? e.message : 'Trust safety review load nahi hua.';
+        _trustLoading = false;
+      });
+    }
+  }
+
+  Future<void> _reviewTrustItem({required int id, required bool verification, required String decision}) async {
+    if (_actionBusy) return;
+    final noteController = TextEditingController();
+    final note = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(verification
+          ? (decision == 'approved' ? 'Approve hirer organization' : 'Reject hirer verification')
+          : (decision == 'resolved' ? 'Resolve project report' : 'Dismiss project report')),
+        content: TextField(
+          controller: noteController, maxLength: 500, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Admin review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, noteController.text.trim()), child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (verification) {
+        await _api.reviewAdminHirerVerification(
+          token: await _token(), verificationId: id, decision: decision, reviewNote: note);
+      } else {
+        await _api.reviewAdminCastingProjectReport(
+          token: await _token(), reportId: id, decision: decision, reviewNote: note);
+      }
+      await _loadTrustSafety();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
+  }
+
   Future<void> _load() async {
+    _loadTrustSafety();
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final token = await _token();
@@ -1654,6 +1728,84 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 )),
                 const SizedBox(height: 20),
+                Text('Hirer Organization Verification',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_trustLoading)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    title: Text('Loading trust and safety reviews...'),
+                  ))
+                else if (_trustError != null)
+                  JarvisGlassCard(child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Trust review unavailable'),
+                    subtitle: Text(_trustError!),
+                    trailing: TextButton(onPressed: _loadTrustSafety, child: const Text('RETRY')),
+                  ))
+                else if (_hirerVerifications.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.verified_user_outlined),
+                    title: Text('No pending hirer verifications'),
+                  )),
+                ..._hirerVerifications.map((verification) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(verification['organization_name']?.toString() ?? 'Organization',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('${verification['organization_type']} • Hirer #${verification['hirer_user_id']}'),
+                      Text(verification['website_url']?.toString() ?? ''),
+                      Text('Public reference: ${verification['public_reference'] ?? ''}'),
+                      if ((verification['review_note'] as String? ?? '').isNotEmpty)
+                        Text('Previous note: ${verification['review_note']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'rejected'),
+                          child: const Text('REJECT')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: verification['id'] as int, verification: true, decision: 'approved'),
+                          child: const Text('APPROVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
+                Text('Casting Project Safety Reports',
+                  style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (!_trustLoading && _trustError == null && _projectReports.isEmpty)
+                  const JarvisGlassCard(child: ListTile(
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('No pending casting project reports'),
+                  )),
+                ..._projectReports.map((report) => JarvisGlassCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(report['project_title']?.toString() ?? 'Casting project',
+                        style: Theme.of(context).textTheme.titleMedium),
+                      Text('Reporter: ${report['reporter_name']} • ${report['reason']}'),
+                      if ((report['details'] as String? ?? '').isNotEmpty)
+                        Text('Details: ${report['details']}'),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, children: [
+                        OutlinedButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'dismissed'),
+                          child: const Text('DISMISS')),
+                        FilledButton(
+                          onPressed: _actionBusy ? null : () => _reviewTrustItem(
+                            id: report['id'] as int, verification: false, decision: 'resolved'),
+                          child: const Text('RESOLVE')),
+                      ]),
+                    ]),
+                  ),
+                )),
+                const SizedBox(height: 20),
                 Text('Pending Photo Verifications',
                   style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
@@ -1952,6 +2104,79 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
   }
 
 
+  Future<void> _reportProject(Map<String, dynamic> project) async {
+    const reasons = <String, String>{
+      'suspicious_payment': 'Suspicious payment request',
+      'fake_listing': 'Fake or misleading casting',
+      'misleading_details': 'Misleading project details',
+      'off_platform_contact': 'Requests contact outside JARVIS',
+      'other': 'Other safety concern',
+    };
+    String reason = reasons.keys.first;
+    final details = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report casting project'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: reason,
+              decoration: const InputDecoration(labelText: 'Reason'),
+              items: reasons.entries.map((entry) => DropdownMenuItem(
+                value: entry.key, child: Text(entry.value),
+              )).toList(),
+              onChanged: (value) {
+                if (value != null) setDialogState(() => reason = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: details,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Additional details (optional)',
+              ),
+            ),
+            const Text('Reports are private and reviewed by the JARVIS team.'),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('SUBMIT REPORT'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      details.dispose();
+      return;
+    }
+    try {
+      await _api.reportCastingProject(
+        token: await _token(),
+        projectId: project['id'] as int,
+        reason: reason,
+        details: details.text,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report privately submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      details.dispose();
+    }
+  }
+
   Future<void> _apply(Map<String, dynamic> project) async {
     final controller = TextEditingController();
     final message = await showDialog<String>(
@@ -2051,10 +2276,21 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       '${deadline == null ? '' : '\nDeadline: $deadline'}',
                       maxLines: 5, overflow: TextOverflow.ellipsis),
                     isThreeLine: true,
+                    leading: widget.isArtist && p['hirer_verified'] == true
+                      ? const Icon(Icons.verified, color: Colors.lightBlueAccent)
+                      : null,
                     trailing: widget.isArtist
-                      ? FilledButton(
-                          onPressed: () => _apply(p),
-                          child: const Text('APPLY'))
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton(
+                              onPressed: () => _apply(p),
+                              child: const Text('APPLY')),
+                            TextButton(
+                              onPressed: () => _reportProject(p),
+                              child: const Text('REPORT')),
+                          ],
+                        )
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2896,6 +3132,188 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+
+
+class HirerVerificationScreen extends StatefulWidget {
+  const HirerVerificationScreen({super.key});
+
+  @override
+  State<HirerVerificationScreen> createState() => _HirerVerificationScreenState();
+}
+
+class _HirerVerificationScreenState extends State<HirerVerificationScreen> {
+  final _api = ApiService();
+  final _storage = AuthStorage();
+  final _formKey = GlobalKey<FormState>();
+  final _organization = TextEditingController();
+  final _type = TextEditingController();
+  final _website = TextEditingController();
+  final _reference = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String _status = 'not_submitted';
+  String? _reviewNote;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _organization.dispose();
+    _type.dispose();
+    _website.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<String> _token() async {
+    final token = await _storage.readToken();
+    if (token == null) throw ApiException('Session expire ho gaya. Dobara login karein.');
+    return token;
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await _api.getMyHirerVerification(await _token());
+      if (!mounted) return;
+      setState(() {
+        _status = data['status'] as String? ?? 'not_submitted';
+        _organization.text = data['organization_name'] as String? ?? '';
+        _type.text = data['organization_type'] as String? ?? '';
+        _website.text = data['website_url'] as String? ?? '';
+        _reviewNote = data['review_note'] as String?;
+      });
+    } catch (e) {
+      _error = e is ApiException ? e.message : 'Verification status load nahi hua.';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await _api.submitHirerVerification(
+        token: await _token(),
+        organizationName: _organization.text,
+        organizationType: _type.text,
+        websiteUrl: _website.text,
+        publicReference: _reference.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _status = 'pending';
+        _reviewNote = null;
+        _reference.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification request Admin review ke liye submit ho gayi.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label, {String? Function(String?)? validator}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextFormField(
+          controller: controller,
+          decoration: InputDecoration(labelText: label),
+          validator: validator,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Organization verification')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ))
+        : ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              JarvisGlassCard(
+                padding: const EdgeInsets.all(18),
+                child: Row(children: [
+                  Icon(
+                    _status == 'approved' ? Icons.verified : Icons.shield_outlined,
+                    color: _status == 'approved' ? const Color(0xFF55D6B0) : Colors.white70,
+                    size: 30,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _status == 'approved' ? 'Verified hirer'
+                          : _status == 'pending' ? 'Under Admin review'
+                          : _status == 'rejected' ? 'More information required'
+                          : 'Build trust with artists',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _status == 'approved' ? 'Your organization verification is approved.'
+                          : _status == 'pending' ? 'Your request is pending. The verified badge appears only after approval.'
+                          : _status == 'rejected' ? (_reviewNote ?? 'You can update the details and submit again.')
+                          : 'Submit public organization details for a manual review.',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  )),
+                ]),
+              ),
+              if (_status != 'approved' && _status != 'pending') ...[
+                const SizedBox(height: 18),
+                Form(
+                  key: _formKey,
+                  child: JarvisGlassCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(children: [
+                      _field(_organization, 'Organization name *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization name likhein' : null),
+                      _field(_type, 'Organization type *', validator: (v) =>
+                        v == null || v.trim().length < 2 ? 'Organization type likhein' : null),
+                      _field(_website, 'Public website (HTTPS) *', validator: (v) {
+                        final uri = Uri.tryParse(v?.trim() ?? '');
+                        return uri == null || uri.scheme != 'https' || uri.host.isEmpty
+                          ? 'Valid HTTPS website link dein' : null;
+                      }),
+                      _field(_reference, 'Public business reference *', validator: (v) =>
+                        v == null || v.trim().length < 5 ? 'Public reference detail likhein' : null),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Aadhaar, PAN, passwords, bank/payment details ya private identity documents submit na karein.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _submit,
+                          child: Text(_saving ? 'SUBMITTING...' : 'SUBMIT FOR REVIEW'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+  );
+}
 
 
 class PublicArtistPortfolioScreen extends StatefulWidget {
