@@ -127,7 +127,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
                 const SizedBox(height: 14),
                 const _AuthLabel('Media Type'),
                 DropdownButtonFormField<String>(
-                  value: _type,
+                  initialValue: _type,
                   dropdownColor: const Color(0xFF292344),
                   style: const TextStyle(color: Colors.white),
                   decoration: const InputDecoration(labelText: 'Media type'),
@@ -197,7 +197,7 @@ class _AddPortfolioItemScreenState extends State<AddPortfolioItemScreen> {
           _FrostedPanel(
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: const Color(0xFFFF8BCF),
+              activeThumbColor: const Color(0xFFFF8BCF),
               title: const Text('Public portfolio item', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               subtitle: const Text('Public item artist discovery mein dikhaya ja sakta hai.',
                 style: TextStyle(color: Colors.white70)),
