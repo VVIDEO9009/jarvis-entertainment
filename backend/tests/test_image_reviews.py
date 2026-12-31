@@ -46,10 +46,10 @@ def test_flagged_image_quarantine_reject_appeal_and_approval(monkeypatch, tmp_pa
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: artist
     app.dependency_overrides[get_admin_user] = lambda: admin
-    monkeypatch.setattr(routes_portfolio, "PRIVATE_UPLOAD_DIR", tmp_path / "private")
-    monkeypatch.setattr(routes_portfolio, "QUARANTINE_DIR", tmp_path / "private" / "quarantine")
-    monkeypatch.setattr(routes_image_reviews, "PRIVATE_UPLOAD_DIR", tmp_path / "private")
-    monkeypatch.setattr(routes_image_reviews, "QUARANTINE_DIR", tmp_path / "private" / "quarantine")
+    from app.media_storage import LocalMediaStorage
+    test_storage = LocalMediaStorage(tmp_path / "private")
+    monkeypatch.setattr(routes_portfolio, "get_media_storage", lambda: test_storage)
+    monkeypatch.setattr(routes_image_reviews, "get_media_storage", lambda: test_storage)
     monkeypatch.setattr(routes_portfolio, "scan_image_for_contact_data", lambda _data: ["phone"])
 
     image = BytesIO()
