@@ -175,7 +175,7 @@ def get_private_upload(
 
     is_owner = record.owner_user_id == user.id
     public_profile_photo = (
-        user.role == "hirer"
+        user.role in {"artist", "hirer"}
         and db.query(UserProfilePhoto.id)
         .join(User, User.id == UserProfilePhoto.user_id)
         .outerjoin(
