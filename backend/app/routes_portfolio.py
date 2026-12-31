@@ -32,7 +32,7 @@ QUARANTINE_DIR = PRIVATE_UPLOAD_DIR / "quarantine"
 
 def _safe_media_path(storage_name: str) -> Path:
     """Resolve a database media name without allowing traversal or symlink escape."""
-    if not storage_name or Path(storage_name).name != storage_name:
+    if not storage_name or storage_name in {".", ".."} or Path(storage_name).name != storage_name:
         raise ValueError("Invalid media storage name.")
     candidate = PRIVATE_UPLOAD_DIR / storage_name
     if candidate.parent.resolve() != PRIVATE_UPLOAD_DIR:
