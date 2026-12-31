@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import models  # noqa: F401 - registers SQLAlchemy models
 from .database import Base, engine
@@ -101,7 +103,15 @@ async def root():
 
 @app.get("/api/v1/health")
 async def health():
+    """Readiness check: confirm the API process and database are both usable."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Database is unavailable.")
     return {
         "status": "ok",
         "service": "jarvis-entertainment-api",
+        "database": "connected",
     }
