@@ -336,7 +336,6 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                   ),
                 ),
               ),
-            )
           else
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
