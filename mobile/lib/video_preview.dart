@@ -1,7 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'glass_ui.dart';
+
+/// Allows HTTPS everywhere and HTTP only in non-release builds.
+bool isAllowedVideoPreviewUri(Uri? uri, {required bool isRelease}) =>
+    uri != null &&
+    uri.hasAuthority &&
+    uri.host.isNotEmpty &&
+    (uri.scheme == 'https' || (!isRelease && uri.scheme == 'http'));
 
 /// Opens a real network-backed preview for portfolio videos and showreels.
 Future<void> showVideoPreview({
@@ -11,7 +19,7 @@ Future<void> showVideoPreview({
   Map<String, String>? headers,
 }) async {
   final uri = Uri.tryParse(url);
-  if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+  if (uri == null || !isAllowedVideoPreviewUri(uri, isRelease: kReleaseMode)) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(content: Text('Invalid video URL.')),
     );

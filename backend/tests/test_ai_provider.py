@@ -216,3 +216,58 @@ def test_provider_limits_reasons_and_falls_back_for_empty_candidates(monkeypatch
         "reasons": ["first", "second", "third"],
     }]
     assert ai_provider.enhance_casting_matches(context={}, candidates=[]) is None
+
+
+
+def test_casting_brief_provider_redacts_contacts_and_validates_response(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    monkeypatch.delenv("AI_API_BASE_URL", raising=False)
+    captured = {}
+
+    def fake_post(_url, **kwargs):
+        captured.update(kwargs)
+        return FakeResponse({"choices": [{"message": {"content": json.dumps({
+            "suggested_title": "Short Film Actor",
+            "improved_description": "Seeking an actor for a short film.",
+            "checklist": ["Add audition deadline."],
+            "fairness_notes": ["Use role-related criteria."],
+        })}}]})
+
+    monkeypatch.setattr(ai_provider.httpx, "post", fake_post)
+    result = ai_provider.enhance_casting_brief(
+        title="Actor wanted",
+        category="Acting",
+        description="Contact producer@example.com or 9876543210. Seeking an actor.",
+        city="Ayodhya",
+    )
+    assert result["suggested_title"] == "Short Film Actor"
+    sent = captured["json"]["messages"][1]["content"]
+    assert "producer@example.com" not in sent
+    assert "9876543210" not in sent
+    assert "[contact removed]" in sent
+    assert "[phone removed]" in sent
+    assert captured["follow_redirects"] is False
+    assert captured["timeout"].connect == 3.0
+
+
+def test_casting_brief_provider_disabled_without_credentials(monkeypatch):
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    assert ai_provider.enhance_casting_brief(
+        title="Actor wanted", category="Acting",
+        description="Seeking an actor for a short film project.",
+    ) is None
+
+
+def test_casting_brief_provider_rejects_malformed_response(monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    monkeypatch.setattr(
+        ai_provider.httpx, "post",
+        lambda *a, **k: FakeResponse({"choices": [{"message": {"content": '{"suggested_title": "Missing description"}'}}]}),
+    )
+    assert ai_provider.enhance_casting_brief(
+        title="Actor wanted", category="Acting",
+        description="Seeking an actor for a short film project.",
+    ) is None

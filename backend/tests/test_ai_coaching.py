@@ -162,3 +162,47 @@ def test_audition_prep_rejects_oversized_brief():
         json={"audition_brief": "x" * 1201, "audition_format": "online", "duration_minutes": 5},
     )
     assert response.status_code in (401, 422)
+
+
+def test_casting_brief_provider_requires_explicit_per_request_opt_in(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import routes_ai
+    from app.dependencies import get_current_user
+
+    calls = []
+    monkeypatch.setattr(
+        routes_ai,
+        "enhance_casting_brief",
+        lambda **kwargs: calls.append(kwargs) or {
+            "suggested_title": "Improved title",
+            "improved_description": "Improved description.",
+            "checklist": [],
+            "fairness_notes": [],
+        },
+    )
+    previous_user = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role="hirer")
+    payload = {
+        "title": "Actor wanted",
+        "category": "Acting",
+        "description": "Seeking an actor for a short film project.",
+    }
+    try:
+        local_response = client.post("/api/v1/ai/casting-brief-coach", json=payload)
+        assert local_response.status_code == 200
+        assert local_response.json()["provider_enhanced"] is False
+        assert calls == []
+
+        opted_in_response = client.post(
+            "/api/v1/ai/casting-brief-coach?use_external_ai=true",
+            json=payload,
+        )
+        assert opted_in_response.status_code == 200
+        assert opted_in_response.json()["provider_enhanced"] is True
+        assert len(calls) == 1
+    finally:
+        if previous_user is None:
+            app.dependency_overrides.pop(get_current_user, None)
+        else:
+            app.dependency_overrides[get_current_user] = previous_user

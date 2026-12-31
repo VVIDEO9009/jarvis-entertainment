@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -109,7 +110,9 @@ def browse_open_casting_projects(
     if user.role != "artist":
         raise HTTPException(status_code=403, detail="Artist account required.")
     query = db.query(CastingProject).join(User, CastingProject.hirer_user_id == User.id).filter(
-        CastingProject.status == "open", User.is_active.is_(True)
+        CastingProject.status == "open",
+        User.is_active.is_(True),
+        or_(CastingProject.deadline.is_(None), CastingProject.deadline > datetime.now(timezone.utc)),
     )
     if q and q.strip():
         query = query.filter(CastingProject.title.ilike("%" + q.strip() + "%"))

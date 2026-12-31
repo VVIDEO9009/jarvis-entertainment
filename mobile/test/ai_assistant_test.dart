@@ -167,7 +167,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Please login again.'), findsOneWidget);
+    expect(find.text('Session expire ho gaya. Dobara login karein.'), findsOneWidget);
     expect(api.auditionCalls, 0);
   });
 }
