@@ -227,10 +227,14 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
                       children: [
                         const Icon(Icons.tune_rounded, color: Color(0xFFD8C5FF)),
                         const SizedBox(width: 9),
-                        Text(
-                          'Find your next opportunity',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Text(
+                            'Find your next opportunity',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],
