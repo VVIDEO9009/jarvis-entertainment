@@ -31,10 +31,9 @@ class LocalMediaStorage:
         name = _validate_name(name)
         directory = self.root / "quarantine" if quarantine else self.root
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        expected_directory = self.root / "quarantine" if quarantine else self.root
         path = directory / name
-        if path.is_symlink() or path.parent.resolve() not in {
-            self.root.resolve(), (self.root / "quarantine").resolve()
-        }:
+        if directory.is_symlink() or directory.resolve() != expected_directory.resolve() or path.is_symlink():
             raise ValueError("Unsafe media path.")
         return path
 
@@ -58,6 +57,8 @@ class LocalMediaStorage:
         self._path(name, quarantine).unlink(missing_ok=True)
 
     def promote(self, name: str) -> None:
+        if not self.writes_enabled:
+            raise MediaStorageError("Persistent media storage is not configured on this host.")
         source = self._path(name, quarantine=True)
         destination = self._path(name)
         if not source.is_file():
@@ -65,6 +66,8 @@ class LocalMediaStorage:
         os.replace(source, destination)
 
     def restore(self, name: str) -> None:
+        if not self.writes_enabled:
+            raise MediaStorageError("Persistent media storage is not configured on this host.")
         source = self._path(name)
         destination = self._path(name, quarantine=True)
         if source.is_file():
@@ -89,7 +92,6 @@ class S3MediaStorage:
                 Key=self._key(name, quarantine),
                 Body=data,
                 ContentType=content_type,
-                ServerSideEncryption="AES256",
             )
         except Exception as exc:
             raise MediaStorageError("Could not save private media object.") from exc
@@ -171,7 +173,7 @@ def get_media_storage():
     access_key = os.getenv("MEDIA_STORAGE_ACCESS_KEY_ID", "").strip()
     secret_key = os.getenv("MEDIA_STORAGE_SECRET_ACCESS_KEY", "").strip()
     region = os.getenv("MEDIA_STORAGE_REGION", "auto").strip()
-    if not all((bucket, endpoint, access_key, secret_key)):
+    if not all((bucket, endpoint, access_key, secret_key)) or not endpoint.startswith("https://"):
         raise MediaStorageError("Private object storage is not fully configured.")
 
     try:
