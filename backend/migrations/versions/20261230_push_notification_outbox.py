@@ -1,6 +1,6 @@
 """Create device-token registry and durable push notification outbox.
 
-Revision ID: 20261230_push_notification_outbox
+Revision ID: 20261230_push_outbox
 Revises: 20261229_in_app_notifications
 Create Date: 2026-12-30
 """
@@ -9,7 +9,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = "20261230_push_notification_outbox"
+revision: str = "20261230_push_outbox"
 down_revision: Union[str, None] = "20261229_in_app_notifications"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

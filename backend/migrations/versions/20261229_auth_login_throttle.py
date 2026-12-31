@@ -1,7 +1,7 @@
 """Add persistent login throttling buckets.
 
 Revision ID: 20261229_auth_login_throttle
-Revises:
+Revises: 20261229_initial_schema
 Create Date: 2026-12-29
 """
 from typing import Sequence, Union
@@ -10,15 +10,12 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "20261229_auth_login_throttle"
-down_revision: Union[str, None] = None
+down_revision: Union[str, None] = "20261229_initial_schema"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # This is an additive migration on top of the application's existing
-    # create_all-managed schema, not a generated baseline. It is safe both when
-    # the table is absent and when startup already created it from model metadata.
     if sa.inspect(op.get_bind()).has_table("auth_login_attempts"):
         return
     op.create_table(

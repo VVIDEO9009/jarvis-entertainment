@@ -6,12 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
-# New commits supersede older CI runs for the same branch/PR.
 concurrency:
   group: jarvis-entertainment-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# CI only reads source code; it must never push commits back to the repository.
 permissions:
   contents: read
 
@@ -48,7 +46,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
       - name: Compile Python source
-        run: python -m compileall -q backend/app
+        run: python -m compileall -q backend/app backend/migrations
+      - name: Upgrade a fresh PostgreSQL database to the latest schema
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/jarvis_migration_test
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres jarvis_migration_test
+          alembic upgrade head
+          alembic current
       - name: Run backend smoke tests
         working-directory: backend
         env:
@@ -62,13 +68,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Java for Android builds
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
@@ -109,8 +114,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
