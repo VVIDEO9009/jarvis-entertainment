@@ -5,12 +5,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:video_player/video_player.dart';
 import 'api_service.dart';
 import 'auth_storage.dart';
 import 'push_notification_service.dart';
 import 'wallet_screen.dart';
 import 'glass_ui.dart';
+import 'video_preview.dart';
 
 
 final GlobalKey<NavigatorState> jarvisNavigatorKey = GlobalKey<NavigatorState>();
@@ -5797,103 +5797,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       return;
     }
 
-    if (type == 'video' || type == 'showreel') {
-      final uri = Uri.tryParse(url);
-      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Invalid video URL.')),
-        );
-        return;
-      }
-
-      final controller = VideoPlayerController.networkUrl(
-        uri,
-        httpHeaders: _imageHeaders(url) ?? const <String, String>{},
-      );
-      try {
-        await controller.initialize();
-        if (!mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => StatefulBuilder(
-            builder: (dialogContext, setDialogState) => Dialog(
-              backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.all(12),
-              child: JarvisGlassCard(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: Theme.of(dialogContext).textTheme.titleMedium,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Close video preview',
-                          onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: AspectRatio(
-                        aspectRatio: controller.value.aspectRatio > 0
-                            ? controller.value.aspectRatio
-                            : 16 / 9,
-                        child: VideoPlayer(controller),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    IconButton.filled(
-                      tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
-                      onPressed: () {
-                        setDialogState(() {
-                          if (controller.value.isPlaying) {
-                            controller.pause();
-                          } else {
-                            controller.play();
-                          }
-                        });
-                      },
-                      icon: Icon(
-                        controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      } catch (_) {
-        if (mounted) {
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('Video preview unavailable'),
-              content: const Text(
-                'Video load nahi ho paaya. Link ya network access check karein.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('CLOSE'),
-                ),
-              ],
-            ),
-          );
-        }
-      } finally {
-        await controller.dispose();
-      }
-      return;
-    }
+    await showVideoPreview(
+      context: context,
+      title: title,
+      url: url,
+      headers: _imageHeaders(url),
+    );
+    return;
 
     if (type != 'photo') {
       await showDialog<void>(
