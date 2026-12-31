@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .dependencies import get_current_user
-from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PortfolioImageReview, PortfolioItem, UploadedMedia, User
+from .models import ArtistProfile, ArtistProfileBio, ArtistProfileDetails, ArtistProfileVisibility, PhotoVerification, PortfolioImageReview, PortfolioItem, UploadedMedia, User, UserProfilePhoto
 from .image_safety import scan_image_for_contact_data
 
 router = APIRouter(prefix="/api/v1/portfolio", tags=["artist portfolio"])
@@ -74,8 +74,9 @@ async def upload_portfolio_image(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Store a validated image privately; only its owning artist can retrieve it."""
-    require_artist(user)
+    """Store a validated image privately for an artist or hirer account."""
+    if user.role not in {"artist", "hirer"}:
+        raise HTTPException(status_code=403, detail="A member profile is required.")
     data = await file.read(MAX_IMAGE_BYTES + 1)
     await file.close()
     if not data:
@@ -172,7 +173,23 @@ def get_private_upload(
     if record is None:
         raise HTTPException(status_code=404, detail="Image not found.")
 
-    is_owner = user.role == "artist" and record.owner_user_id == user.id
+    is_owner = record.owner_user_id == user.id
+    public_profile_photo = (
+        user.role == "hirer"
+        and db.query(UserProfilePhoto.id)
+        .join(User, User.id == UserProfilePhoto.user_id)
+        .outerjoin(
+            ArtistProfileVisibility,
+            ArtistProfileVisibility.artist_user_id == User.id,
+        )
+        .filter(
+            UserProfilePhoto.uploaded_media_id == upload_id,
+            User.role == "artist",
+            User.is_active.is_(True),
+            (ArtistProfileVisibility.id.is_(None)) | (ArtistProfileVisibility.is_public.is_(True)),
+        )
+        .first() is not None
+    )
     is_public_to_hirer = (
         user.role == "hirer"
         and db.query(PortfolioItem.id).filter(
@@ -183,7 +200,7 @@ def get_private_upload(
             ),
         ).first() is not None
     )
-    if not (is_owner or is_public_to_hirer):
+    if not (is_owner or public_profile_photo or is_public_to_hirer):
         raise HTTPException(status_code=404, detail="Image not found.")
     path = PRIVATE_UPLOAD_DIR / record.storage_name
     if not path.is_file():
@@ -276,6 +293,8 @@ def get_public_artist_profile(
         raise HTTPException(status_code=404, detail="Public artist profile not found.")
 
     profile = db.query(ArtistProfile).filter_by(user_id=artist.id).first()
+    profile_photo = db.query(UserProfilePhoto).filter_by(user_id=artist.id).first()
+    verification = db.query(PhotoVerification).filter_by(user_id=artist.id).first()
     details = db.query(ArtistProfileDetails).filter_by(artist_user_id=artist.id).first()
     bio = db.query(ArtistProfileBio).filter_by(artist_user_id=artist.id).first()
     items = (
@@ -293,6 +312,11 @@ def get_public_artist_profile(
     return {
         "artist_user_id": artist.id,
         "artist_name": artist.full_name,
+        "is_verified": bool(verification and verification.status == "approved"),
+        "profile_photo_url": (
+            f"/api/v1/portfolio/uploads/{profile_photo.uploaded_media_id}"
+            if profile_photo else None
+        ),
         "category": profile.category if profile else None,
         "city": profile.city if profile else None,
         "experience_years": details.experience_years if details else 0,
