@@ -66,3 +66,45 @@ def test_hirer_coach_suggests_organization_completion():
         portfolio_count=0, organization_name=None,
     )
     assert any("organization name" in tip.lower() for tip in tips)
+
+
+def test_artist_match_caps_portfolio_bonus_and_total_score():
+    score, reasons = score_artist_for_project(
+        artist_category="Actor",
+        artist_city="Ayodhya",
+        portfolio_count=100,
+        project_category="Actor",
+        project_city="Ayodhya",
+        project_text="Actor casting",
+    )
+    assert score == 100
+    assert any("portfolio" in reason.lower() for reason in reasons)
+
+
+def test_artist_match_does_not_award_location_match_for_blank_city():
+    score, reasons = score_artist_for_project(
+        artist_category="Actor",
+        artist_city="",
+        portfolio_count=0,
+        project_category="Actor",
+        project_city="Ayodhya",
+    )
+    assert score == 60
+    assert not any("same city" in reason.lower() for reason in reasons)
+
+
+def test_artist_profile_coach_uses_only_actionable_missing_profile_fields():
+    tips = profile_coaching(
+        role="artist",
+        category="Actor",
+        city="Ayodhya",
+        portfolio_count=1,
+        experience_years=0,
+        skills=" ",
+        bio=None,
+        languages="Hindi",
+    )
+    assert any("experience" in tip.lower() for tip in tips)
+    assert any("skills" in tip.lower() for tip in tips)
+    assert any("bio" in tip.lower() for tip in tips)
+    assert not any("add your current city" in tip.lower() for tip in tips)
