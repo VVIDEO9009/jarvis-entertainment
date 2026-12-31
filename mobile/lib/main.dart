@@ -3523,7 +3523,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final title = widget.isArtist ? 'My Artist Profile' : 'Organization Profile';
-    final ImageProvider<Object>? profilePhotoImage =
+    final ImageProvider? profilePhotoImage =
         _selectedProfilePhotoBytes != null
             ? MemoryImage(_selectedProfilePhotoBytes!)
             : (_profilePhotoUrl != null && _profilePhotoToken != null
