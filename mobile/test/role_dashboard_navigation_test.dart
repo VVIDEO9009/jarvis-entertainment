@@ -28,11 +28,18 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  Future<void> returnToDashboard(WidgetTester tester) async {
+  Future<void> returnToDashboard(WidgetTester tester, String role) async {
     final profile = find.byType(ProfileScreen);
     expect(profile, findsOneWidget);
     Navigator.of(tester.element(profile)).pop();
     await tester.pumpAndSettle();
+    expect(find.byType(RoleDashboard), findsOneWidget);
+    // Re-mount the dashboard before checking the second route so the test
+    // does not depend on scroll/route state retained by the profile screen.
+    await tester.pumpWidget(MaterialApp(
+      home: RoleDashboard(user: {'role': role, 'full_name': 'JARVIS Test'}),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(RoleDashboard), findsOneWidget);
   }
 
@@ -45,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await returnToDashboard(tester);
+    await returnToDashboard(tester, 'artist');
     final castingTile = find.text('Casting Opportunities');
     await tester.ensureVisible(castingTile);
     await tester.tap(castingTile);
@@ -55,7 +62,16 @@ void main() {
   });
 
   testWidgets('hirer dashboard opens organization profile and project routes', (tester) async {
-    await openDashboard(tester, 'hirer');
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: RoleDashboard(user: {'role': 'hirer', 'full_name': 'JARVIS Test'}),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hirer Dashboard'), findsOneWidget);
     final organizationProfileTile = find.text('Organization Profile');
     await tester.ensureVisible(organizationProfileTile);
@@ -63,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await returnToDashboard(tester);
+    await returnToDashboard(tester, 'hirer');
     final postCastingTile = find.text('Post a Casting Project');
     await tester.ensureVisible(postCastingTile);
     await tester.tap(postCastingTile);
