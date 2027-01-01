@@ -759,32 +759,6 @@ class _AuthBackdrop extends StatelessWidget {
   );
 }
 
-class _GlowOrb extends StatelessWidget {
-  const _GlowOrb({required this.size, required this.color});
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: SizedBox(
-      width: size,
-      height: size,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: .30),
-              blurRadius: 88,
-              spreadRadius: 18,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class _FrostedPanel extends StatelessWidget {
   const _FrostedPanel({required this.child});
   final Widget child;
