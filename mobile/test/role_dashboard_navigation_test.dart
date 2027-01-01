@@ -31,8 +31,10 @@ void main() {
   testWidgets('artist dashboard opens profile and casting routes', (tester) async {
     await openDashboard(tester, 'artist');
     expect(find.text('Artist Dashboard'), findsOneWidget);
-    await tester.tap(find.text('My Artist Profile'));
-    await tester.pump(const Duration(milliseconds: 500));
+    final artistProfileTile = find.text('My Artist Profile');
+    await tester.ensureVisible(artistProfileTile);
+    await tester.tap(artistProfileTile);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pageBack();
@@ -46,8 +48,10 @@ void main() {
   testWidgets('hirer dashboard opens organization profile and project routes', (tester) async {
     await openDashboard(tester, 'hirer');
     expect(find.text('Hirer Dashboard'), findsOneWidget);
-    await tester.tap(find.text('Organization Profile'));
-    await tester.pump(const Duration(milliseconds: 500));
+    final organizationProfileTile = find.text('Organization Profile');
+    await tester.ensureVisible(organizationProfileTile);
+    await tester.tap(organizationProfileTile);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pageBack();
