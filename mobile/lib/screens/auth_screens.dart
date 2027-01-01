@@ -746,58 +746,16 @@ class _GlobalFrostedBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
-          ),
-        ),
-      ),
-      const Positioned(
-        top: -105,
-        right: -85,
-        child: _GlowOrb(size: 280, color: Color(0xFF8C4DFF)),
-      ),
-      const Positioned(
-        bottom: 20,
-        left: -105,
-        child: _GlowOrb(size: 270, color: Color(0xFFE34DAF)),
-      ),
-      const Positioned(
-        top: 270,
-        left: 65,
-        child: _GlowOrb(size: 110, color: Color(0xFF4F9CFF)),
-      ),
-      child,
-    ],
-  );
+  Widget build(BuildContext context) => JarvisGlassBackdrop(child: child);
 }
 
 class _AuthBackdrop extends StatelessWidget {
   const _AuthBackdrop({required this.child});
   final Widget child;
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF100D25), Color(0xFF27204C), Color(0xFF120F22)],
-          ),
-        )),
-        Positioned(top: -100, right: -75, child: _GlowOrb(size: 270, color: Color(0xFF8C4DFF))),
-        Positioned(bottom: 35, left: -100, child: _GlowOrb(size: 260, color: Color(0xFFE34DAF))),
-        Positioned(top: 260, left: 80, child: _GlowOrb(size: 100, color: Color(0xFF4F9CFF))),
-        child,
-      ],
-    ),
+    body: JarvisGlassBackdrop(child: child),
   );
 }
 
@@ -805,12 +763,24 @@ class _GlowOrb extends StatelessWidget {
   const _GlowOrb({required this.size, required this.color});
   final double size;
   final Color color;
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size, height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: color.withValues(alpha: .32), blurRadius: 85, spreadRadius: 18)]),
+    child: SizedBox(
+      width: size,
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: .30),
+              blurRadius: 88,
+              spreadRadius: 18,
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -818,22 +788,12 @@ class _GlowOrb extends StatelessWidget {
 class _FrostedPanel extends StatelessWidget {
   const _FrostedPanel({required this.child});
   final Widget child;
+
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) => JarvisGlassCard(
+    padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
     borderRadius: BorderRadius.circular(28),
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .105),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withValues(alpha: .23)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 35, offset: const Offset(0, 18))],
-        ),
-        child: child,
-      ),
-    ),
+    child: child,
   );
 }
 
