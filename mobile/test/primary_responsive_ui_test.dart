@@ -21,6 +21,10 @@ void main() {
   };
 
   final screens = <String, Widget Function()>{
+    'Artist Dashboard': () => const RoleDashboard(user: {'role': 'artist', 'full_name': 'Test Artist'}),
+    'Hirer Dashboard': () => const RoleDashboard(user: {'role': 'hirer', 'full_name': 'Test Hirer'}),
+    'Admin Dashboard': () => const AdminDashboardScreen(),
+    'Wallet': () => const WalletScreen(),
     'Profile': () => const ProfileScreen(isArtist: true),
     'Casting': () => const CastingProjectsScreen(isArtist: true),
     'Portfolio': () => const PortfolioScreen(),
