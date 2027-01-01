@@ -28,21 +28,28 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
+  Future<void> returnToDashboard(WidgetTester tester) async {
+    final profile = find.byType(ProfileScreen);
+    expect(profile, findsOneWidget);
+    Navigator.of(tester.element(profile)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(RoleDashboard), findsOneWidget);
+  }
+
   testWidgets('artist dashboard opens profile and casting routes', (tester) async {
     await openDashboard(tester, 'artist');
     expect(find.text('Artist Dashboard'), findsOneWidget);
     final artistProfileTile = find.text('My Artist Profile');
     await tester.ensureVisible(artistProfileTile);
     await tester.tap(artistProfileTile);
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.pageBack();
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await returnToDashboard(tester);
     final castingTile = find.text('Casting Opportunities');
     await tester.ensureVisible(castingTile);
     await tester.tap(castingTile);
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(find.byType(CastingProjectsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -53,15 +60,14 @@ void main() {
     final organizationProfileTile = find.text('Organization Profile');
     await tester.ensureVisible(organizationProfileTile);
     await tester.tap(organizationProfileTile);
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.pageBack();
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await returnToDashboard(tester);
     final postCastingTile = find.text('Post a Casting Project');
     await tester.ensureVisible(postCastingTile);
     await tester.tap(postCastingTile);
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(find.byType(CastingProjectsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
