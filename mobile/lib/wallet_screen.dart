@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api_service.dart';
 import 'auth_storage.dart';
+import 'glass_ui.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key, this.api, this.storage});
@@ -108,7 +109,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   ]),
                 ),
                 const SizedBox(height: 14),
-                const Card(
+                const JarvisGlassCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: ListTile(
                     leading: Icon(Icons.info_outline),
                     title: Text('Wallet is in read-only preview'),
@@ -119,7 +121,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 Text('Transaction history', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_transactions.isEmpty)
-                  const Card(child: ListTile(
+                  const JarvisGlassCard(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: ListTile(
                     leading: Icon(Icons.receipt_long_outlined),
                     title: Text('No transactions yet'),
                     subtitle: Text('Your wallet activity will appear here.'),
@@ -130,7 +132,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   final isCredit = direction == 'credit';
                   final description = tx['description']?.toString();
                   final reference = tx['provider_reference']?.toString();
-                  return Card(
+                  return JarvisGlassCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: Colors.white10,
