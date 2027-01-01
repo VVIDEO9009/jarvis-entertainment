@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis_entertainment/main.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (call) async => null,
+    );
+  });
+
+  Future<void> openDashboard(WidgetTester tester, String role) async {
+    await tester.view.setPhysicalSize(const Size(320, 568));
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: RoleDashboard(user: {'role': role, 'full_name': 'JARVIS Test'}),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('artist dashboard opens profile and casting routes', (tester) async {
+    await openDashboard(tester, 'artist');
+    expect(find.text('Artist Dashboard'), findsOneWidget);
+    await tester.tap(find.text('My Artist Profile'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Casting Opportunities'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CastingProjectsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hirer dashboard opens organization profile and project routes', (tester) async {
+    await openDashboard(tester, 'hirer');
+    expect(find.text('Hirer Dashboard'), findsOneWidget);
+    await tester.tap(find.text('Organization Profile'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Post a Casting Project'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CastingProjectsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('admin dashboard renders a recoverable session state on compact phone', (tester) async {
+    await tester.view.setPhysicalSize(const Size(320, 568));
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(const MaterialApp(home: AdminDashboardScreen()));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminDashboardScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
