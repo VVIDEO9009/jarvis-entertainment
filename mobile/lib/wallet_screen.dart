@@ -70,22 +70,25 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('My Wallet')),
-    body: _loading
-      ? const Center(child: CircularProgressIndicator())
-      : _error != null
-        ? Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.account_balance_wallet_outlined, size: 42),
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
-            ]),
-          ))
-        : RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
+    body: JarvisGlassBackdrop(
+      child: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: JarvisGlassCard(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.account_balance_wallet_outlined, size: 42),
+                  const SizedBox(height: 12),
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+                ]),
+              ),
+            ))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
@@ -153,5 +156,6 @@ class _WalletScreenState extends State<WalletScreen> {
               ],
             ),
           ),
+    ),
   );
 }
