@@ -206,11 +206,37 @@ class _RoleDashboardState extends State<RoleDashboard> {
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => AiAssistantScreen(isArtist: isArtist))),
           ),
-          const Card(child: ListTile(
-            leading: Icon(Icons.shield_outlined),
-            title: Text('Secure Casting Communication'),
-            subtitle: Text('Chat sirf project application ke andar available hai. Private contact details share na karein.'),
-          )),
+          JarvisGlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.shield_outlined, color: Color(0xFFD8C5FF)),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Secure Casting Communication',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Chat sirf project application ke andar available hai. Private contact details share na karein.',
+                        softWrap: true,
+                        style: TextStyle(color: Colors.white70, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
