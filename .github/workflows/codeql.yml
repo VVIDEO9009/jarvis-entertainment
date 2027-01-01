@@ -82,7 +82,7 @@ jobs:
       - name: Generate iOS workspace and resolve CocoaPods dependencies
         if: matrix.language == 'swift'
         working-directory: mobile
-        run: flutter build ios --simulator --no-codesign
+        run: flutter build ios --config-only --no-codesign
 
       - name: Clean and build iOS workspace under CodeQL tracing
         if: matrix.language == 'swift'
