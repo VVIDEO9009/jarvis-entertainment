@@ -15,7 +15,7 @@ void main() {
   });
 
   Future<void> openDashboard(WidgetTester tester, String role) async {
-    await tester.view.setPhysicalSize(const Size(320, 568));
+    tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -59,7 +59,7 @@ void main() {
   });
 
   testWidgets('admin dashboard renders a recoverable session state on compact phone', (tester) async {
-    await tester.view.setPhysicalSize(const Size(320, 568));
+    tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
       tester.view.resetPhysicalSize();
