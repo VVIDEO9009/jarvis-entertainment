@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis_entertainment/main.dart';
+import 'package:jarvis_entertainment/wallet_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
