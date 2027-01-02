@@ -352,31 +352,50 @@ class _CastingProjectsScreenState extends State<CastingProjectsScreen> {
               )
           else
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                MediaQuery.sizeOf(context).height < 600 ? 8 : 14,
+                14,
+                4,
+              ),
               child: JarvisGlassCard(
-                padding: const EdgeInsets.all(17),
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).height < 600 ? 11 : 17,
+                ),
                 borderRadius: BorderRadius.circular(22),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      width: MediaQuery.sizeOf(context).height < 600 ? 40 : 46,
+                      height: MediaQuery.sizeOf(context).height < 600 ? 40 : 46,
                       decoration: BoxDecoration(
                         color: const Color(0xFFB28AFF).withValues(alpha: .17),
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: const Icon(Icons.movie_filter_outlined, color: Color(0xFFE0D2FF)),
                     ),
-                    const SizedBox(width: 13),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Your casting workspace',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          Text(
+                            'Your casting workspace',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                           const SizedBox(height: 3),
-                          const Text('Manage projects, review applicants and schedule auditions.',
-                            style: TextStyle(color: Colors.white70, height: 1.35)),
+                          const Text(
+                            'Manage projects, review applicants and schedule auditions.',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white70, height: 1.25),
+                          ),
                         ],
                       ),
                     ),
