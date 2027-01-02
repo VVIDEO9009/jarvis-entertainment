@@ -38,21 +38,42 @@ def _auto_create_tables_enabled() -> bool:
     }
 
 
+def _bounded_int_env(name: str, default: int, *, minimum: int, maximum: int) -> int:
+    """Read a bounded integer setting; invalid values safely fall back to default."""
+    try:
+        value = int(os.getenv(name, str(default)).strip())
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(value, maximum))
+
+
+def _push_worker_settings() -> tuple[int, int]:
+    """Use the same poll and batch settings as the standalone push worker."""
+    poll_seconds = _bounded_int_env(
+        "PUSH_WORKER_POLL_SECONDS", 5, minimum=1, maximum=300
+    )
+    batch_size = _bounded_int_env(
+        "PUSH_WORKER_BATCH_SIZE", 25, minimum=1, maximum=100
+    )
+    return poll_seconds, batch_size
+
+
 logger = logging.getLogger(__name__)
 
 
 async def _run_push_outbox_worker() -> None:
     """Poll the durable outbox without blocking FastAPI's event loop."""
     from .push_delivery import process_outbox_batch
-    interval = max(5, int(os.getenv("PUSH_WORKER_INTERVAL_SECONDS", "10")))
+
+    poll_seconds, batch_size = _push_worker_settings()
     while True:
         try:
-            counts = await asyncio.to_thread(process_outbox_batch, 25)
+            counts = await asyncio.to_thread(process_outbox_batch, batch_size)
             if any(counts.values()):
                 logger.info("Push outbox batch completed: %s", counts)
         except Exception:
             logger.exception("Push outbox worker iteration failed")
-        await asyncio.sleep(interval)
+        await asyncio.sleep(poll_seconds)
 
 
 @asynccontextmanager
