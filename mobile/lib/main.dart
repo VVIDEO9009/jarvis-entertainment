@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -90,15 +89,23 @@ class JarvisEntertainmentApp extends StatelessWidget {
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white.withValues(alpha: .085),
+        color: Colors.white.withValues(alpha: .095),
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.black.withValues(alpha: .18),
         elevation: 0,
+        clipBehavior: Clip.antiAlias,
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white24),
+          side: BorderSide(color: Colors.white.withValues(alpha: .22)),
         ),
+      ),
+      visualDensity: VisualDensity.standard,
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF292044),
+        contentTextStyle: const TextStyle(color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: Colors.white70,
