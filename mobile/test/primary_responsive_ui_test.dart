@@ -28,6 +28,7 @@ void main() {
     'Wallet': () => const WalletScreen(),
     'Profile': () => const ProfileScreen(isArtist: true),
     'Casting': () => const CastingProjectsScreen(isArtist: true),
+    'Hirer Projects': () => const CastingProjectsScreen(isArtist: false),
     'Portfolio': () => const PortfolioScreen(),
     'Messaging': () => const CastingChatScreen(
       applicationId: 1,
